@@ -117,3 +117,50 @@ test("alone-time observations distinguish independence, a claim, observation, co
   assert.equal(classifyAloneTimeObservation("She panics and is destructive when left alone."), "significant_distress");
   assert.equal(classifyAloneTimeObservation("A friendly, calm dog."), "unknown");
 });
+
+test("qualitative observed comfort influences alone-time ranking without claiming duration capacity", () => {
+  const dog = {
+    id: "observed-alone",
+    description: "Her foster reports she was left alone for short periods and settled calmly.",
+  };
+  const [match] = computeRankedMatches([dog], {
+    alone_time: "8_plus",
+    energy_preference: "flexible",
+  });
+  const contribution = match.breakdown.contributions.find(({ questionId }) => questionId === "alone_time");
+  assert.ok(contribution);
+  assert.ok(contribution.evidenceStrength < 0.5);
+  assert.equal(contribution.rawCompatibility, 0.53);
+  assert.match(contribution.explanation, /does not confirm your selected hours/);
+  assert.match(match.breakdown.compatibilityCautions.join(" "), /does not establish the hours/);
+
+  const [shortRoutineMatch] = computeRankedMatches([dog], { alone_time: "lt4" });
+  const shortRoutineContribution = shortRoutineMatch.breakdown.contributions.find(({ questionId }) => questionId === "alone_time");
+  assert.equal(shortRoutineContribution.rawCompatibility, 0.72);
+});
+
+test("explicit observed-alone biography evidence retains its source when an AI trait conflicts", () => {
+  const [match] = computeRankedMatches([{
+    id: "source-conflict",
+    description: "Her foster reports she was left alone briefly and settled calmly.",
+    ai_traits: { alone_time_observation: { value: "significant_distress", confidence: 0.95 } },
+  }], { alone_time: "8_plus" });
+  const contribution = match.breakdown.contributions.find(({ questionId }) => questionId === "alone_time");
+  assert.equal(contribution.source, "bio_explicit");
+  assert.match(contribution.explanation, /does not confirm your selected hours/);
+});
+
+test("general independence and unknown alone-time information do not score as routine compatibility", () => {
+  for (const description of ["An independent dog who settles on her own.", "Friendly and calm."]) {
+    const [match] = computeRankedMatches([{ description }], { alone_time: "8_plus" });
+    assert.equal(match.breakdown.contributions.some(({ questionId }) => questionId === "alone_time"), false);
+  }
+});
+
+test("separation concerns are not counted twice when adopter already declines separation needs", () => {
+  const [match] = computeRankedMatches([
+    { description: "She has separation anxiety and is working on alone time." },
+  ], { alone_time: "6_8", separation_anxiety_willingness: "no" });
+  assert.equal(match.breakdown.contributions.some(({ questionId }) => questionId === "alone_time"), false);
+  assert.ok(match.breakdown.contributions.some(({ questionId }) => questionId === "separation_anxiety_willingness"));
+});

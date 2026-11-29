@@ -127,6 +127,14 @@ test.describe("premium dog profile", () => {
     await expect(page.getByRole("region", { name: "Shelter-confirmed" })).toContainText("Good with dogs");
   });
 
+  test("discloses play activities as listing mentions rather than a routine-fit guarantee", async ({ page }) => {
+    await page.goto(`/dog/${richDog.id}?from=dogs`, { waitUntil: "domcontentloaded" });
+    const note = page.getByRole("note").filter({ hasText: "Play interests mentioned in the listing" });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText("puzzle brain games");
+    await expect(note).toContainText("does not establish how often the dog chooses these activities");
+  });
+
   test("save control is accessible, announced, and survives reload", async ({ page }) => {
     await page.goto(`/dog/${richDog.id}`, { waitUntil: "domcontentloaded" });
 
@@ -282,3 +290,24 @@ for (const [label, viewport] of [
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test.describe("shelter apartment caution", () => {
+  const apartmentCautionDog = {
+    ...richDog,
+    id: "e2e-doug-apartment-caution",
+    external_id: "e2e-doug-apartment-caution",
+    rescuegroups_id: "e2e-doug-apartment-caution",
+    name: "Doug",
+    description: "Doug may not be the best fit for apartment living. Please ask us about your setup.",
+  };
+  test.use({ scenario: { dogs: [apartmentCautionDog] } });
+
+  test("preserves a qualified shelter note without presenting it as an incompatibility", async ({ page }) => {
+    await page.goto(`/dog/${apartmentCautionDog.id}?from=dogs`, { waitUntil: "domcontentloaded" });
+    const note = page.getByRole("note", { name: "Shelter apartment suitability note" });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText("may not be the best fit");
+    await expect(note).toContainText("Ask the shelter how this caution applies to your home.");
+    await expect(page.getByText("Not compatible with apartment living", { exact: true })).toHaveCount(0);
+  });
+});

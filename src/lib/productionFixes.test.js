@@ -81,7 +81,7 @@ test("allergy quiz options use the database constraint values", () => {
   assert.equal(canonicalizeAllergySensitivity("none"), "no_allergies");
 });
 
-test("the refined scoreable set excludes weekend activity and unsupported questions", () => {
+test("the refined scoreable set keeps play style ranking-only and excludes unsupported questions", () => {
   assert.equal(Object.keys(MATCH_WEIGHTS).length, 17);
   for (const unsupported of [
     "landlord_restrictions",
@@ -90,7 +90,6 @@ test("the refined scoreable set excludes weekend activity and unsupported questi
     "behavior_tolerance",
     "adoption_city",
     "adoption_travel_radius",
-    "play_styles",
     "stairs",
     "monthly_pet_budget_range",
     "medical_needs_ok",
@@ -102,6 +101,8 @@ test("the refined scoreable set excludes weekend activity and unsupported questi
   }
   assert.equal(questionAffectsMatchRanking("size_preference"), true);
   assert.equal(questionAffectsMatchRanking("daily_walk_minutes"), true);
+  assert.equal(Object.hasOwn(MATCH_WEIGHTS, "play_styles"), false);
+  assert.equal(questionAffectsMatchRanking("play_styles"), true);
 });
 
 test("confirmed child incompatibility removes the dog from eligible results", () => {

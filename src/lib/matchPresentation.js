@@ -70,7 +70,18 @@ export function getRankingSignalKey(row) {
   const score = Number.isFinite(Number(row?.scorePct)) ? Number(row.scorePct) : -1;
   const coverage = Number(row?.breakdown?.coverageComponent || 0);
   const rawCompatibility = Number(row?.breakdown?.rawCompatibility || 0);
-  return JSON.stringify([score, coverage, rawCompatibility]);
+  const rankingPreference = Number(row?.breakdown?.rankingPreferenceScore || 0);
+  return JSON.stringify([score, coverage, rawCompatibility, rankingPreference]);
+}
+
+// Keep qualified shelter cautions visible without turning them into scored
+// incompatibilities. Deliberately excludes direct restrictions, which have
+// their own authoritative handling.
+export function getShelterApartmentCaution(dog) {
+  const description = String(dog?.description || "");
+  const qualifiedApartmentCaution = /\b(?:may|might|could)\s+not\s+be\s+(?:the\s+)?(?:best|good|ideal)\s+(?:fit|match)\s+(?:for\s+)?(?:apartment\s+living|apartments?)\b/i;
+  if (!qualifiedApartmentCaution.test(description)) return "";
+  return "The shelter says apartment living may not be the best fit. Ask the shelter how this caution applies to your home.";
 }
 
 export function evidenceSourceLabel(source) {

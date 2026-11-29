@@ -349,7 +349,7 @@ export const ALL_QUESTIONS = [
     refineSection: "Care & Lifestyle",
     type: QUESTION_TYPES.MULTI,
     title: "Preferred play style",
-    description: "Pick all play styles you'd enjoy.",
+    description: "Pick all play styles you'd enjoy. An activity mentioned in a dog's listing can break close ranking ties, but does not change the fit score.",
     // ✅ no_preference is exclusive
     exclusiveValues: ["no_preference"],
     options: [
