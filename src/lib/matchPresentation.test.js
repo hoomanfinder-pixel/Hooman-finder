@@ -8,6 +8,7 @@ import {
   getFitScoreScope,
   getPositiveEvidenceItems,
   getRankingSignalKey,
+  getShelterApartmentCaution,
   getTradeoffEvidenceItems,
   hasRealFitScore,
 } from "./matchPresentation.js";
@@ -62,7 +63,7 @@ test("fit-score scope names scored preferences without inventing confidence", ()
   );
 });
 
-test("exact ranking ties use score, evidence coverage, and raw compatibility only", () => {
+test("exact ranking tie key includes bounded ranking-only preferences", () => {
   const alpha = {
     dog: { name: "Alpha" },
     scorePct: 100,
@@ -74,10 +75,22 @@ test("exact ranking ties use score, evidence coverage, and raw compatibility onl
     breakdown: { coverageComponent: 0.8, rawCompatibility: 1 },
   };
   const lowerScore = { ...alpha, scorePct: 99 };
+  const preferred = { ...alpha, breakdown: { ...alpha.breakdown, rankingPreferenceScore: 0.5 } };
 
   assert.equal(getRankingSignalKey(alpha), getRankingSignalKey(zulu));
   assert.notEqual(getRankingSignalKey(alpha), getRankingSignalKey(lowerCoverage));
   assert.notEqual(getRankingSignalKey(alpha), getRankingSignalKey(lowerScore));
+  assert.notEqual(getRankingSignalKey(alpha), getRankingSignalKey(preferred));
+});
+
+test("qualified apartment cautions stay source-backed notes rather than incompatibilities", () => {
+  assert.match(
+    getShelterApartmentCaution({ description: "Doug may not be the best fit for apartment living." }),
+    /shelter says apartment living may not be the best fit/i
+  );
+  assert.equal(getShelterApartmentCaution({ description: "No apartments; fenced yard required." }), "");
+  assert.equal(getShelterApartmentCaution({ description: "Would prefer a fenced yard and a quiet home." }), "");
+  assert.equal(getShelterApartmentCaution({ description: "Has lived in an apartment before." }), "");
 });
 
 test("evidence labels distinguish listed, biography, estimated, and unknown data", () => {

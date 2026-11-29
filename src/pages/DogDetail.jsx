@@ -30,10 +30,12 @@ import { decodeHtmlEntities } from "../utils/decodeHtmlEntities";
 import { hasUsefulBioValue, getTraitDisplay } from "../lib/traitDisplay";
 import { getChildTraitDisplay } from "../lib/childCompatibility";
 import { resolveAloneTimeEvidence } from "../lib/aloneTimeEvidence";
+import { extractPlayStyleEvidence } from "../lib/playStyleEvidence";
 import {
   formatFitScore,
   getEvidenceLabels,
   getFitScoreScope,
+  getShelterApartmentCaution,
   getPositiveEvidenceItems,
   getTradeoffEvidenceItems,
   hasRealFitScore,
@@ -691,6 +693,7 @@ export default function DogDetail() {
   const aiTraits = parseAiTraits(dog.ai_traits);
   const aiDisclosure = getAiDisclosure(aiTraits);
   const aloneTimeEvidence = resolveAloneTimeEvidence(dog);
+  const playStyleEvidence = extractPlayStyleEvidence(dog.description);
   const aloneTimeProfileTraits = [];
   if (aloneTimeEvidence.structuredHours !== null) {
     aloneTimeProfileTraits.push({
@@ -872,6 +875,7 @@ export default function DogDetail() {
   const matchTradeoffs = getTradeoffEvidenceItems(quizMatch?.breakdown, 2);
   const matchEvidenceLabels = getEvidenceLabels(quizMatch?.breakdown);
   const fitScoreScope = getFitScoreScope(quizMatch?.breakdown);
+  const shelterApartmentCaution = getShelterApartmentCaution(dog);
   const matchCautions = Array.isArray(quizMatch?.breakdown?.compatibilityCautions)
     ? quizMatch.breakdown.compatibilityCautions.filter(Boolean)
     : [];
@@ -1301,6 +1305,13 @@ export default function DogDetail() {
           </div>
         </section>
 
+        {shelterApartmentCaution ? (
+          <aside className="mt-4 rounded-2xl border-2 border-amber-500 bg-amber-50 px-4 py-3 text-sm font-bold leading-6 text-amber-950 sm:px-5" role="note" aria-label="Shelter apartment suitability note">
+            <span className="mr-1 font-black">Shelter apartment note:</span>
+            {" "}{shelterApartmentCaution}
+          </aside>
+        ) : null}
+
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
 
           {hasQuizMatch ? (
@@ -1426,6 +1437,13 @@ export default function DogDetail() {
                 <EvidenceGroup title="Still unknown" tone="unknown" items={unknownTraits} />
               </div>
             </div>
+
+            {playStyleEvidence.styles.length ? (
+              <p className="mt-5 rounded-2xl border border-[#183D35]/10 bg-[#F5F1E9] px-4 py-3 text-sm leading-6 text-[#6F6A66]" role="note">
+                <span className="font-bold text-[#183D35]">Play interests mentioned in the listing:</span>{" "}
+                {playStyleEvidence.styles.map((style) => style.replaceAll("_", " ")).join(", ")}. This reflects listing wording; it does not establish how often the dog chooses these activities or how they will fit your routine.
+              </p>
+            ) : null}
 
             <p className="mt-5 rounded-2xl bg-[#F5F1E9] px-4 py-3 text-sm leading-6 text-[#6F6A66]">
               Estimates can help you form questions, but they are not guarantees. Confirm behavior, home fit, and current needs with the shelter or rescue.

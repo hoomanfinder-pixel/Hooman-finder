@@ -6,7 +6,8 @@ import {
   hasSpecificChildAgeBand,
   resolveChildCompatibility,
 } from "./childCompatibility.js";
-import { resolveAloneTimeEvidence } from "./aloneTimeEvidence.js";
+import { classifyAloneTimeObservation, resolveAloneTimeEvidence } from "./aloneTimeEvidence.js";
+import { extractPlayStyleEvidence } from "./playStyleEvidence.js";
 
 // Match scoring has three deliberately separate layers:
 // 1. rawCompatibilityPct: compatibility after source/confidence adjustment,
@@ -46,6 +47,10 @@ export const MATCH_WEIGHTS = {
   allergy_sensitivity: 2,
   shedding_preference: 1,
 };
+
+// Play interests break close ranking ties only. They never affect percentages,
+// evidence coverage, recommendation tiers, or eligibility.
+export const RANKING_PREFERENCE_WEIGHTS = Object.freeze({ play_styles: 0.5 });
 
 const REASON_LABELS = {
   size_preference: "Size preference",
@@ -88,7 +93,7 @@ const ACTIVE_PREFERENCE_LABELS = {
 };
 
 export function questionAffectsMatchRanking(questionId) {
-  return Object.hasOwn(MATCH_WEIGHTS, questionId);
+  return Object.hasOwn(MATCH_WEIGHTS, questionId) || Object.hasOwn(RANKING_PREFERENCE_WEIGHTS, questionId);
 }
 
 const DEFAULT_AI_CONFIDENCE = 0.35;
@@ -765,12 +770,15 @@ function scoreQuestion(questionId, answer, dog, answersById = {}, matchOptions =
         ? structuredCredit(confirmedRaw)
         : bioRaw !== null
           ? bioExplicitCredit(bioRaw, Number.isFinite(bioConfidence) ? bioConfidence : 0.82)
-          : null;
+          : qualitativeAloneTimeCredit(dog, answersById);
       const fitLanguage = evidence?.rawCompatibility > 0.5 ? "may fit" : "may not fit";
+      const qualitative = confirmedRaw === null && bioRaw === null && evidence !== null;
       return result(
         questionId,
         evidence,
-        evidence?.source === "structured"
+        qualitative
+          ? "Qualitative alone-time information can inform fit, but does not confirm your selected hours; ask the rescue about your routine"
+          : evidence?.source === "structured"
           ? `Shelter-listed alone-time duration ${fitLanguage} your weekday routine`
           : `Biography-stated alone-time duration ${fitLanguage} your weekday routine; confirm the hours with the rescue`
       );
@@ -927,6 +935,55 @@ function aloneTimeConfirmationCautions(dog, answers) {
   return [];
 }
 
+function qualitativeAloneTimeCredit(dog, answers) {
+  const evidence = resolveAloneTimeEvidence(dog);
+  if (evidence.conflict || evidence.structuredHours !== null || evidence.bioHours !== null) return null;
+
+  const rawByObservation = {
+    observed_comfort: { lt4: 0.72, "4_6": 0.66, "6_8": 0.59, "8_plus": 0.53 },
+    alone_comfort_claim: { lt4: 0.62, "4_6": 0.59, "6_8": 0.55, "8_plus": 0.52 },
+    separation_concern: 0.3,
+    significant_distress: 0.16,
+  };
+  const observationCredit = rawByObservation[evidence.observation];
+  const routine = String(answers?.alone_time ?? "").toLowerCase();
+  const raw = typeof observationCredit === "object"
+    ? observationCredit[routine] ?? 0.55
+    : observationCredit;
+  if (raw === undefined) return null;
+
+  if (
+    ["separation_concern", "significant_distress"].includes(evidence.observation) &&
+    String(answers?.separation_anxiety_willingness ?? "").toLowerCase() === "no"
+  ) {
+    return null;
+  }
+
+  const bioObservation = classifyAloneTimeObservation(dog?.description, {});
+  if (bioObservation === evidence.observation) {
+    return bioExplicitCredit(raw, evidence.observation === "observed_comfort" ? 0.55 : 0.45);
+  }
+
+  const trait = evidence.observationEvidence;
+  const confidence = Number(trait?.confidence);
+  if (trait?.value === evidence.observation && Number.isFinite(confidence) && confidence > 0) {
+    return adjustedAiCredit(dog, "alone_time_observation", raw);
+  }
+  return null;
+}
+
+function getPlayStyleRankingPreference(dog, answers) {
+  const selected = normalizeAnswerList(answers?.play_styles).filter((value) => value !== "no_preference");
+  if (!selected.length) return { score: 0, matched: [] };
+  const evidence = extractPlayStyleEvidence(dog?.description);
+  const matched = selected.filter((style) => evidence.styles.includes(style));
+  if (!matched.length) return { score: 0, matched: [] };
+  return {
+    score: RANKING_PREFERENCE_WEIGHTS.play_styles * matched.length / selected.length,
+    matched,
+  };
+}
+
 function confirmedYardRequirementCautions(dog, answers) {
   const yardType = confirmedYardRequirementType(dog);
   if (String(answers?.yard ?? "").toLowerCase() !== "no" || !yardType) return [];
@@ -954,6 +1011,29 @@ export function matchTierFromActivePct(scorePct, { limitedInformation = false } 
   return { label: "Potential fit", pillClass: "bg-gray-800 text-white" };
 }
 
+// Within the existing Good-fit score band, a sufficiently documented result
+// ranks ahead of a Limited-information result. This changes ordering only;
+// score, recommendation tier, and eligibility are left untouched.
+export function compareRankedMatchRows(a, b) {
+  const aPct = Number.isFinite(Number(a?.scorePct)) ? Number(a.scorePct) : -1;
+  const bPct = Number.isFinite(Number(b?.scorePct)) ? Number(b.scorePct) : -1;
+  const sameGoodFitBand = aPct >= 70 && aPct < 85 && bPct >= 70 && bPct < 85;
+  const aLimited = a?.breakdown?.limitedInformation === true;
+  const bLimited = b?.breakdown?.limitedInformation === true;
+  if (sameGoodFitBand && aLimited !== bLimited) return aLimited ? 1 : -1;
+  if (bPct !== aPct) return bPct - aPct;
+  const aCoverage = Number(a?.breakdown?.coverageComponent || 0);
+  const bCoverage = Number(b?.breakdown?.coverageComponent || 0);
+  if (bCoverage !== aCoverage) return bCoverage - aCoverage;
+  const aRaw = Number(a?.breakdown?.rawCompatibility || 0);
+  const bRaw = Number(b?.breakdown?.rawCompatibility || 0);
+  if (bRaw !== aRaw) return bRaw - aRaw;
+  const aPreference = Number(a?.breakdown?.rankingPreferenceScore || 0);
+  const bPreference = Number(b?.breakdown?.rankingPreferenceScore || 0);
+  if (bPreference !== aPreference) return bPreference - aPreference;
+  return String(a?.dog?.name ?? "").localeCompare(String(b?.dog?.name ?? ""));
+}
+
 export function computeRankedMatches(dogs, answersById, matchOptions = {}) {
   const dogList = Array.isArray(dogs) ? dogs : [];
   const completedAnswerCount = completedScoreableAnswerCount(answersById);
@@ -964,6 +1044,7 @@ export function computeRankedMatches(dogs, answersById, matchOptions = {}) {
     // sizes. Unknown sizes remain eligible and are presented as unverified.
     .filter((dog) => matchesSelectedSize(dog, answersById?.size_preference))
     .map((dog) => {
+    const playStylePreference = getPlayStyleRankingPreference(dog, answersById);
     const questionResults = Object.keys(MATCH_WEIGHTS).map((questionId) => scoreQuestion(questionId, answersById?.[questionId], dog, answersById, matchOptions));
     const requested = questionResults.filter((entry) => entry.requested);
     const contributions = requested.map((entry) => entry.contribution).filter(Boolean);
@@ -1053,6 +1134,10 @@ export function computeRankedMatches(dogs, answersById, matchOptions = {}) {
         activePreferenceIds,
         activePreferenceLabels,
         completedAnswerCount,
+        rankingPreferenceScore: playStylePreference.score,
+        rankingPreferenceReasons: playStylePreference.matched.length
+          ? [`Listing mentions ${playStylePreference.matched.map((style) => style.replaceAll("_", " ")).join(", ")}; this small ranking preference does not change compatibility or confidence.`]
+          : [],
         possible: knownWeight,
         enoughQuizInfo: meaningfulScoreAvailable,
         contributions,
@@ -1075,18 +1160,7 @@ export function computeRankedMatches(dogs, answersById, matchOptions = {}) {
     };
     });
 
-  rows.sort((a, b) => {
-    const aPct = Number.isFinite(Number(a.scorePct)) ? Number(a.scorePct) : -1;
-    const bPct = Number.isFinite(Number(b.scorePct)) ? Number(b.scorePct) : -1;
-    if (bPct !== aPct) return bPct - aPct;
-    const aCoverage = Number(a.breakdown?.coverageComponent || 0);
-    const bCoverage = Number(b.breakdown?.coverageComponent || 0);
-    if (bCoverage !== aCoverage) return bCoverage - aCoverage;
-    const aRaw = Number(a.breakdown?.rawCompatibility || 0);
-    const bRaw = Number(b.breakdown?.rawCompatibility || 0);
-    if (bRaw !== aRaw) return bRaw - aRaw;
-    return String(a.dog?.name ?? "").localeCompare(String(b.dog?.name ?? ""));
-  });
+  rows.sort(compareRankedMatchRows);
 
   return rows;
 }

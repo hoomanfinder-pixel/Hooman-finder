@@ -16,6 +16,7 @@ import {
   formatFitScore,
   getEvidenceLabels,
   getFitScoreScope,
+  getShelterApartmentCaution,
   getTradeoffEvidenceItems,
   hasRealFitScore,
 } from "../lib/matchPresentation";
@@ -237,6 +238,7 @@ function getMatchState({ dog, scorePct, breakdown }) {
         "Home setup, stairs, and alone-time needs",
         "Kids, cats, dogs, and other pet compatibility",
       ],
+      cautions,
       note: "For now, this is a browse suggestion. It is not a true lifestyle match score yet.",
       pillText: "Quiz needed",
       showScoreCircle: false,
@@ -255,6 +257,7 @@ function getMatchState({ dog, scorePct, breakdown }) {
         "More info about kids, cats, or other dogs",
         "More notes about home setup and routine",
       ],
+      cautions,
       note: "We avoid guessing when rescue/shelter info is limited.",
       pillText: "Info limited",
       showScoreCircle: false,
@@ -272,6 +275,7 @@ function getMatchState({ dog, scorePct, breakdown }) {
       "Home setup and daily routine",
       "Pet, kid, and experience preferences",
     ],
+    cautions,
     note: "A real match score needs both your quiz answers and available dog details.",
     pillText: "More info needed",
     showScoreCircle: false,
@@ -402,6 +406,7 @@ export default function DogCard({
   const imgSrc = imageFailed ? "" : rawImgSrc;
   const imgAlt = dogPhotoAlt(dog);
   const cardVariant = showMatch ? "match" : variant;
+  const shelterApartmentCaution = getShelterApartmentCaution(dog);
 
   const matchState = useMemo(
     () => getMatchState({ dog, scorePct, breakdown }),
@@ -547,6 +552,11 @@ export default function DogCard({
                   <p className="mt-3 text-sm font-semibold leading-6 text-[#6F6A66]">
                     {matchState.subhead}
                   </p>
+                  {shelterApartmentCaution ? (
+                    <p className="mt-3 rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold leading-5 text-amber-950" role="note">
+                      <span className="font-black">Shelter apartment note:</span> {shelterApartmentCaution}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="mt-5 border-t border-[#183D35]/10 pt-5">
@@ -790,6 +800,12 @@ export default function DogCard({
             {breakdown?.limitedInformation === true ? (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-950 ring-1 ring-amber-300">
                 Limited listing information — some active preferences could not be assessed.
+              </p>
+            ) : null}
+
+            {shelterApartmentCaution ? (
+              <p className="mt-3 rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold leading-5 text-amber-950" role="note">
+                <span className="font-black">Shelter apartment note:</span> {shelterApartmentCaution}
               </p>
             ) : null}
 
