@@ -103,3 +103,35 @@ for (const [label, viewport] of [
     await expect(getResultCard(page, "Lumi")).toBeVisible();
   });
 }
+
+test.describe("qualified apartment caution on matching cards", () => {
+  const doug = {
+    ...premiumResultCardDogs[0],
+    id: "e2e-doug-apartment-result",
+    external_id: "e2e-doug-apartment-result",
+    rescuegroups_id: "e2e-doug-apartment-result",
+    name: "Doug",
+    size: "Medium",
+    age_years: 4,
+    age_text: "4 years",
+    description: "He can be vocal at times, so apartment living may not be the best fit.",
+  };
+  test.use({ scenario: { dogs: [doug] } });
+
+  test("renders Doug's qualified shelter caution without labeling him incompatible", async ({ page }) => {
+    await openResultsWithAnswers(page, "e2e-doug-apartment-result", {
+      size_preference: ["medium"],
+      age_preference: ["adult"],
+      housing_type: "apartment",
+      yard: "no",
+    });
+
+    const card = getResultCard(page, "Doug");
+    await expect(card).toBeVisible();
+    const note = card.getByRole("note");
+    await expect(note).toBeVisible();
+    await expect(note).toContainText("The shelter says apartment living may not be the best fit.");
+    await expect(note).toContainText("Ask the shelter how this caution applies to your home.");
+    await expect(page.getByText("Not compatible with apartment living", { exact: true })).toHaveCount(0);
+  });
+});
