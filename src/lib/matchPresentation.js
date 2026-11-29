@@ -78,9 +78,22 @@ export function getRankingSignalKey(row) {
 // incompatibilities. Deliberately excludes direct restrictions, which have
 // their own authoritative handling.
 export function getShelterApartmentCaution(dog) {
-  const description = String(dog?.description || "");
-  const qualifiedApartmentCaution = /\b(?:may|might|could)\s+not\s+be\s+(?:the\s+)?(?:best|good|ideal)\s+(?:fit|match)\s+(?:for\s+)?(?:apartment\s+living|apartments?)\b/i;
-  if (!qualifiedApartmentCaution.test(description)) return "";
+  const description = String(dog?.description || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, " ");
+  const qualifiedCautionPatterns = [
+    /\b(?:may|might|could)\s+not\s+be\s+(?:(?:the|a)\s+)?(?:best|good|ideal)\s+(?:fit|match)\s+(?:for\s+)?(?:apartment\s+living|apartments?)\b/i,
+    /\b(?:apartment\s+living|apartments?)\s+(?:may|might|could)\s+not\s+be\s+(?:(?:the|a)\s+)?(?:best|good|ideal)\s+(?:fit|match)\b/i,
+  ];
+  const deniedCautionContext = /\b(?:no\s+(?:concern|indication|evidence|reason)(?:\s+that)?|not\s+(?:true|accurate|the\s+case)(?:\s+that)?|(?:does\s+not|doesn't|did\s+not|didn't|is\s+not|isn't)\s+(?:say|suggest|indicate|state|report))\s+[^.!?]{0,120}$/i;
+  const sentences = description.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const hasQualifiedCaution = sentences.some((sentence) => qualifiedCautionPatterns.some((pattern) => {
+    const match = pattern.exec(sentence);
+    if (!match) return false;
+    return !deniedCautionContext.test(sentence.slice(0, match.index));
+  }));
+  if (!hasQualifiedCaution) return "";
   return "The shelter says apartment living may not be the best fit. Ask the shelter how this caution applies to your home.";
 }
 

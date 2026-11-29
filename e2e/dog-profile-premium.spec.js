@@ -298,7 +298,7 @@ test.describe("shelter apartment caution", () => {
     external_id: "e2e-doug-apartment-caution",
     rescuegroups_id: "e2e-doug-apartment-caution",
     name: "Doug",
-    description: "Doug may not be the best fit for apartment living. Please ask us about your setup.",
+    description: "He can be vocal at times, so apartment living may not be the best fit.",
   };
   test.use({ scenario: { dogs: [apartmentCautionDog] } });
 

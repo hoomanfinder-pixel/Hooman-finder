@@ -83,14 +83,31 @@ test("exact ranking tie key includes bounded ranking-only preferences", () => {
   assert.notEqual(getRankingSignalKey(alpha), getRankingSignalKey(preferred));
 });
 
-test("qualified apartment cautions stay source-backed notes rather than incompatibilities", () => {
+test("qualified apartment cautions recognize both word orders as source notes", () => {
+  const caution = /shelter says apartment living may not be the best fit/i;
   assert.match(
     getShelterApartmentCaution({ description: "Doug may not be the best fit for apartment living." }),
-    /shelter says apartment living may not be the best fit/i
+    caution
   );
-  assert.equal(getShelterApartmentCaution({ description: "No apartments; fenced yard required." }), "");
-  assert.equal(getShelterApartmentCaution({ description: "Would prefer a fenced yard and a quiet home." }), "");
-  assert.equal(getShelterApartmentCaution({ description: "Has lived in an apartment before." }), "");
+  assert.match(
+    getShelterApartmentCaution({ description: "He can be vocal at times, so apartment living may not be the best fit." }),
+    caution
+  );
+});
+
+test("apartment caution resolver ignores denials, positive claims, and unrelated housing preferences", () => {
+  for (const description of [
+    "No apartments; fenced yard required.",
+    "Apartment living may be the best fit.",
+    "Apartments could be a good fit.",
+    "There is no concern that apartment living may not be the best fit.",
+    "It is not true that apartment living may not be the best fit.",
+    "The shelter does not say that apartment living may not be the best fit.",
+    "Would prefer a fenced yard and a quiet home.",
+    "Has lived in an apartment before.",
+  ]) {
+    assert.equal(getShelterApartmentCaution({ description }), "", description);
+  }
 });
 
 test("evidence labels distinguish listed, biography, estimated, and unknown data", () => {
