@@ -6,49 +6,140 @@ const fs = require("fs");
 const path = require("path");
 const { createClient } = require("@supabase/supabase-js");
 const { ensureShelterForSource } = require("./rescuegroups-shelter-utils.cjs");
+const { validateSelection, verifyRescueGroupsAuthorization } = require("./dry-run-rescuegroups-pilot.cjs");
 
-const INPUT = path.join(process.cwd(), "reports", "rescuegroups-pilot-selection.json");
-const DISABLED_REASON = "Controlled multistate pilot: registered pending cohort activation";
+const INPUT = process.env.RG_PILOT_SELECTION_PATH || path.join(process.cwd(), "reports", "rescuegroups-pilot-selection.json");
+const QUALIFICATION_INPUT = process.env.RG_PILOT_DRY_RUN_REPORT_PATH || null;
+const DISABLED_REASON = "Controlled multistate pilot: registered pending separately approved activation";
 const MODES = new Set(["status", "register-disabled", "enable-cohort", "disable-cohort"]);
+const EMERGENCY_CONFIRMATION = "YES-I-MEAN-DISABLE";
 
 function parseArguments(argv) {
   const mode = argv[2] || "status";
   const cohortArgument = argv.find((value) => value.startsWith("--cohort="));
+  const orgIdsArgument = argv.find((value) => value.startsWith("--org-ids="));
+  const confirmArgument = argv.find((value) => value.startsWith("--confirm-production-change="));
+  const quarantineArgument = argv.find((value) => value.startsWith("--emergency-quarantine="));
   const cohort = cohortArgument?.slice("--cohort=".length).trim().toUpperCase() || null;
-  if (!MODES.has(mode)) throw new Error(`Unsupported mode ${mode}.`);
-  if (["enable-cohort", "disable-cohort"].includes(mode) && !cohort) {
-    throw new Error(`${mode} requires --cohort=A, B, or C.`);
-  }
-  return { mode, cohort };
+  const orgIds = orgIdsArgument?.slice("--org-ids=".length).split(",").map((value) => value.trim()).filter(Boolean) || [];
+  const confirmation = confirmArgument?.slice("--confirm-production-change=".length) || null;
+  const quarantineConfirmation = quarantineArgument?.slice("--emergency-quarantine=".length) || null;
+  if (!MODES.has(mode)) throw new Error("unsupported_mode");
+  if (mode === "enable-cohort" && !cohort && orgIds.length === 0) throw new Error("activation_requires_explicit_scope");
+  if (mode === "disable-cohort" && (orgIds.length === 0 && !cohort || quarantineConfirmation !== EMERGENCY_CONFIRMATION)) throw new Error("emergency_quarantine_confirmation_required");
+  return { mode, cohort, orgIds: [...new Set(orgIds)], confirmation, quarantineConfirmation };
 }
 
-async function loadStatus(client, selection) {
-  const ids = selection.selected.map((org) => org.org_id);
-  const { data, error } = await client
-    .from("ingestion_sources")
-    .select("id,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_sync_status,last_sync_attempt_at,last_successful_sync_at,last_error,disabled_reason")
+function parseList(value) {
+  return String(value || "").split(",").map((entry) => entry.trim()).filter(Boolean);
+}
+
+function fail(code) {
+  const error = new Error(code);
+  error.code = code;
+  throw error;
+}
+
+function verifySourceChangeAuthorization(env, orgIds, action, now = Date.now()) {
+  // A separate, scoped owner approval is required in addition to source
+  // qualification and data-use authorization. Values are not generated here.
+  const status = env.RG_SOURCE_CHANGE_AUTHORIZATION_STATUS;
+  const reference = String(env.RG_SOURCE_CHANGE_AUTHORIZATION_ID || "").trim();
+  const issuedAt = Date.parse(env.RG_SOURCE_CHANGE_AUTHORIZATION_ISSUED_AT || "");
+  const expiresAt = Date.parse(env.RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT || "");
+  const actions = parseList(env.RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS);
+  const authorizedOrgIds = parseList(env.RG_SOURCE_CHANGE_AUTHORIZED_ORG_IDS);
+  if (status !== "verified" || !reference || !Number.isFinite(issuedAt) || issuedAt > now || !Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > issuedAt + 30 * 24 * 60 * 60 * 1000) fail("source_change_authorization_missing_expired_or_unverified");
+  if (!actions.includes(action) || orgIds.some((id) => !authorizedOrgIds.includes(id))) fail("source_change_authorization_scope_mismatch");
+  return { reference, expiresAt: new Date(expiresAt).toISOString(), action };
+}
+
+function selectedForMutation(selection, args) {
+  if (args.mode === "register-disabled") return selection.selected;
+  if (args.mode === "enable-cohort") {
+    if (args.cohort) {
+      const cohort = selection.cohorts.find((entry) => entry.name === args.cohort);
+      if (!cohort) fail("cohort_not_found");
+      return cohort.organizations;
+    }
+    const ids = new Set(args.orgIds);
+    const rows = selection.selected.filter((org) => ids.has(String(org.org_id)));
+    if (rows.length !== ids.size) fail("activation_scope_not_in_qualified_selection");
+    return rows;
+  }
+  return [];
+}
+
+function validateQualificationReport(report, selection, organizations, now = Date.now()) {
+  if (!report || typeof report !== "object" || !report.summary || !Array.isArray(report.organizations)) fail("qualification_report_missing_or_malformed");
+  const generatedAt = Date.parse(report.generated_at || "");
+  if (!Number.isFinite(generatedAt) || now - generatedAt < -5 * 60_000 || now - generatedAt > 24 * 60 * 60 * 1000) fail("qualification_report_expired_or_invalid");
+  const expectedFingerprint = `${selection.generated_at}:${selection.selected.map((org) => String(org.org_id)).sort().join(",")}`;
+  if (report.mode !== "READ ONLY — NO SOURCE REGISTRATION, ACTIVATION, OR PUBLICATION" || report.selection_fingerprint !== expectedFingerprint || report.selection_generated_at !== selection.generated_at) fail("qualification_report_does_not_match_selection");
+  if (Number(report.summary.potential_duplicates) !== 0 || Number(report.summary.shelter_ambiguities_or_conflicts) !== 0) fail("qualification_safety_checks_failed");
+  if (Number(report.summary.exact_expected_public_increase) < 1 || Number(report.summary.exact_expected_public_increase) > 250) fail("qualification_candidate_limit_exceeded");
+  const qualifiedById = new Map(report.organizations.map((row) => [String(row.org_id), row]));
+  const selectedIds = selection.selected.map((org) => String(org.org_id)).sort();
+  if (qualifiedById.size !== selectedIds.length || [...qualifiedById.keys()].sort().some((id, index) => id !== selectedIds[index])) fail("qualification_scope_mismatch");
+  if (organizations.some((org) => !qualifiedById.has(String(org.org_id)))) fail("organization_missing_from_qualification_report");
+  if (organizations.some((org) => Number(qualifiedById.get(String(org.org_id)).fetched) < 1 || Number(qualifiedById.get(String(org.org_id)).accepted) < 1)) fail("source_has_no_current_eligible_roster");
+  if (report.organizations.length !== selection.selected.length) fail("qualification_scope_mismatch");
+  return true;
+}
+
+function validateOperation({ args, selection, qualificationReport, env, now = Date.now() }) {
+  if (args.mode === "status") return { mode: "status", organizationIds: selection?.selected?.map((org) => String(org.org_id)) || [] };
+  if (args.mode === "disable-cohort") {
+    if (args.quarantineConfirmation !== EMERGENCY_CONFIRMATION) fail("emergency_quarantine_confirmation_required");
+    let organizationIds = args.orgIds;
+    if (!organizationIds.length && args.cohort) {
+      const cohort = selection?.cohorts?.find((entry) => entry.name === args.cohort);
+      if (!cohort?.organizations?.length) fail("quarantine_cohort_not_found");
+      organizationIds = cohort.organizations.map((org) => String(org.org_id));
+    }
+    if (!organizationIds.length) fail("emergency_quarantine_confirmation_required");
+    return { mode: "disable-cohort", organizationIds, emergency: true };
+  }
+  const selectionInfo = validateSelection(selection, { now });
+  const organizations = selectedForMutation(selection, args);
+  const organizationIds = organizations.map((org) => String(org.org_id));
+  if (args.mode === "register-disabled" || args.mode === "enable-cohort") {
+    validateQualificationReport(qualificationReport, selection, selection.mode === "register-disabled" ? selection.selected : organizations, now);
+    verifyRescueGroupsAuthorization(env, organizationIds, now, "source-management");
+    const action = args.mode === "register-disabled" ? "register-disabled" : "enable-cohort";
+    verifySourceChangeAuthorization(env, organizationIds, action, now);
+    const expectedConfirmation = args.mode === "register-disabled" ? "REGISTER-DISABLED" : "ENABLE";
+    if (args.confirmation !== expectedConfirmation) fail("explicit_production_change_confirmation_required");
+  }
+  if (selectionInfo.organizationIds.length > 2 || selectionInfo.candidateDogs > 250) fail("selection_limit_exceeded");
+  return { mode: args.mode, organizationIds, emergency: false };
+}
+
+async function loadStatus(client, organizations) {
+  const ids = organizations.map((org) => String(org.org_id));
+  if (!ids.length) return [];
+  const { data, error } = await client.from("ingestion_sources")
+    .select("id,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_sync_status,last_sync_attempt_at,last_successful_sync_at,disabled_reason")
     .eq("source_type", "rescuegroups")
     .in("external_org_id", ids);
-  if (error) throw error;
+  if (error) fail("source_registry_read_failed");
   return data || [];
 }
 
-async function registerDisabled(client, selection) {
-  const existing = await loadStatus(client, selection);
-  if (existing.length > 0) {
-    throw new Error(`Refusing registration because ${existing.length} selected organizations already exist in the registry.`);
-  }
-
-  for (const org of selection.selected) {
+async function registerDisabled(client, organizations) {
+  const existing = await loadStatus(client, organizations);
+  if (existing.length > 0) fail("selected_source_already_registered");
+  for (const org of organizations) {
+    const city = org.organization_city || org.city || null;
     const shelterId = await ensureShelterForSource(client, {
       rescuegroups_org_id: org.org_id,
       name: org.name,
-      city: org.city,
+      city,
       state: org.state,
       website: org.organization_url,
       apply_url: org.organization_url,
     });
-    if (!shelterId) throw new Error(`Could not resolve shelter for ${org.name} (${org.org_id}).`);
+    if (!shelterId) fail("shelter_resolution_failed");
     const { error } = await client.from("ingestion_sources").insert({
       source_type: "rescuegroups",
       external_org_id: org.org_id,
@@ -59,66 +150,89 @@ async function registerDisabled(client, selection) {
       last_sync_status: "disabled",
       disabled_reason: DISABLED_REASON,
     });
-    if (error) throw new Error(`Could not register ${org.name} (${org.org_id}): ${error.message}`);
-    console.log(`Registered disabled: ${org.name} (${org.org_id}) -> ${shelterId}`);
+    if (error) fail("source_registration_failed");
   }
 }
 
-async function setCohortState(client, selection, cohortName, enabled) {
-  const cohort = selection.cohorts.find((entry) => entry.name === cohortName);
-  if (!cohort) throw new Error(`Unknown cohort ${cohortName}.`);
-  const expectedIds = cohort.organizations.map((org) => String(org.org_id));
-  const status = await loadStatus(client, selection);
+async function setCohortState(client, organizations, enabled) {
+  const status = await loadStatus(client, organizations);
   const byId = new Map(status.map((row) => [String(row.external_org_id), row]));
-  const missing = expectedIds.filter((id) => !byId.has(id));
-  if (missing.length > 0) throw new Error(`Cohort ${cohortName} has unregistered organizations: ${missing.join(", ")}`);
-
-  for (const id of expectedIds) {
-    const row = byId.get(id);
-    if (enabled && row.enabled && row.publication_eligible) {
-      console.log(`Already enabled: ${row.display_name} (${id})`);
-      continue;
-    }
+  const missing = organizations.map((org) => String(org.org_id)).filter((id) => !byId.has(id));
+  if (missing.length) fail("source_not_registered");
+  for (const org of organizations) {
+    const row = byId.get(String(org.org_id));
     const update = enabled
       ? { enabled: true, publication_eligible: true, last_sync_status: "never", disabled_reason: null }
-      : { enabled: false, publication_eligible: false, last_sync_status: "disabled", disabled_reason: `Controlled pilot cohort ${cohortName} disabled by operator` };
+      : { enabled: false, publication_eligible: false, last_sync_status: "disabled", disabled_reason: "Controlled pilot source disabled by operator" };
     const { error } = await client.from("ingestion_sources").update(update).eq("id", row.id);
-    if (error) throw new Error(`Could not ${enabled ? "enable" : "disable"} ${row.display_name}: ${error.message}`);
-    console.log(`${enabled ? "Enabled" : "Disabled"}: ${row.display_name} (${id})`);
+    if (error) fail(enabled ? "source_activation_failed" : "source_quarantine_failed");
   }
 }
 
-async function main() {
-  for (const key of ["VITE_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
-    if (!process.env[key]) throw new Error(`Missing ${key}.`);
+async function quarantineByOrgIds(client, orgIds) {
+  const { data, error } = await client.from("ingestion_sources")
+    .select("id,external_org_id")
+    .eq("source_type", "rescuegroups")
+    .in("external_org_id", orgIds);
+  if (error) fail("source_registry_read_failed");
+  const byExternalId = new Map((data || []).map((row) => [String(row.external_org_id), row]));
+  if (orgIds.some((id) => !byExternalId.has(id))) fail("quarantine_source_not_registered");
+  for (const id of orgIds) {
+    const row = byExternalId.get(id);
+    const { error: updateError } = await client.from("ingestion_sources").update({
+      enabled: false,
+      publication_eligible: false,
+      last_sync_status: "disabled",
+      disabled_reason: "Emergency quarantine: explicitly disabled by operator",
+    }).eq("id", row.id);
+    if (updateError) fail("source_quarantine_failed");
   }
-  const { mode, cohort } = parseArguments(process.argv);
-  const selection = JSON.parse(fs.readFileSync(INPUT, "utf8"));
-  const client = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+}
 
-  if (mode === "register-disabled") await registerDisabled(client, selection);
-  if (mode === "enable-cohort") await setCohortState(client, selection, cohort, true);
-  if (mode === "disable-cohort") await setCohortState(client, selection, cohort, false);
-
-  const status = await loadStatus(client, selection);
-  console.log(JSON.stringify({
-    mode,
+async function runManager({ args, selection, qualificationReport, env = process.env, now = Date.now(), createDbClient = createClient } = {}) {
+  const plan = validateOperation({ args, selection, qualificationReport, env, now });
+  if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) fail("missing_database_configuration");
+  const client = createDbClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (plan.mode === "register-disabled") await registerDisabled(client, selectedForMutation(selection, args));
+  if (plan.mode === "enable-cohort") await setCohortState(client, selectedForMutation(selection, args), true);
+  if (plan.mode === "disable-cohort") await quarantineByOrgIds(client, plan.organizationIds);
+  const organizations = plan.mode === "disable-cohort"
+    ? plan.organizationIds.map((org_id) => ({ org_id }))
+    : (selection?.selected || []).filter((org) => plan.organizationIds.includes(String(org.org_id)));
+  const status = await loadStatus(client, organizations);
+  return {
+    mode: plan.mode,
     registered: status.length,
     enabled: status.filter((row) => row.enabled).length,
     publication_eligible: status.filter((row) => row.publication_eligible).length,
     success: status.filter((row) => row.last_sync_status === "success").length,
     failed: status.filter((row) => ["failed", "partial"].includes(row.last_sync_status)).length,
-    sources: status.sort((a, b) => a.external_org_id.localeCompare(b.external_org_id)),
-  }, null, 2));
+  };
+}
+
+function main() {
+  const args = parseArguments(process.argv);
+  const selection = args.mode === "disable-cohort" && args.orgIds.length > 0 ? null : JSON.parse(fs.readFileSync(INPUT, "utf8"));
+  const qualificationReport = ["register-disabled", "enable-cohort"].includes(args.mode)
+    ? JSON.parse(fs.readFileSync(QUALIFICATION_INPUT || "", "utf8"))
+    : null;
+  return runManager({ args, selection, qualificationReport }).then((result) => {
+    console.log(JSON.stringify(result, null, 2));
+  });
 }
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(`Pilot management failed: ${error.message}`);
-    process.exit(1);
+    console.error(JSON.stringify({ source_management: "failed_closed", code: String(error?.code || "unexpected_error").slice(0, 100) }));
+    process.exitCode = 1;
   });
 }
 
-module.exports = { parseArguments };
+module.exports = {
+  EMERGENCY_CONFIRMATION,
+  parseArguments,
+  runManager,
+  validateOperation,
+  validateQualificationReport,
+  verifySourceChangeAuthorization,
+};
