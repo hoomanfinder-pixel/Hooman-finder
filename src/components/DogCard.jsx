@@ -630,9 +630,9 @@ export default function DogCard({
         <Link
           to={dogLink}
           state={linkState}
-          className="group grid grid-cols-[92px_1fr_auto] items-center gap-3 rounded-[1.35rem] border border-[#183D35]/10 bg-white/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md sm:grid-cols-[116px_1fr_auto] sm:p-3"
+          className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[1.35rem] border border-[#183D35]/10 bg-white/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#946B42] sm:grid-cols-[116px_1fr_auto] sm:p-3"
         >
-          <div className="relative aspect-square overflow-hidden rounded-[1.05rem] bg-[#EFE8DC]">
+          <div className="relative col-span-2 aspect-[16/10] w-full overflow-hidden rounded-[1.05rem] bg-[#EFE8DC] sm:col-span-1 sm:aspect-square sm:w-[116px]">
             {imgSrc ? (
               <img
                 src={imgSrc}

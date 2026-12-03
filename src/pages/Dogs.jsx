@@ -5,6 +5,7 @@ import DogCard from "../components/DogCard";
 import DogGridSkeleton from "../components/DogGridSkeleton";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
+import SiteNavMenu from "../components/SiteNavMenu";
 import Breadcrumbs, { StructuredData } from "../components/Breadcrumbs";
 import { breadcrumbJsonLd } from "../lib/structuredData";
 import { filterPublicDogs } from "../lib/dogVisibility";
@@ -349,7 +350,9 @@ export default function Dogs() {
           <button
             type="button"
             onClick={toggleFilters}
-            className="mx-auto inline-flex min-h-10 w-full max-w-[11rem] items-center justify-center rounded-full bg-[#183D35] px-4 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F3C982] shadow-sm transition hover:bg-[#12332C]"
+            aria-expanded={filtersOpen}
+            aria-controls="browse-filters"
+            className="mx-auto inline-flex min-h-11 w-full max-w-[11rem] items-center justify-center rounded-full bg-[#183D35] px-4 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F3C982] shadow-sm transition hover:bg-[#12332C]"
           >
             Filter
             {activeFilterCount > 0 ? (
@@ -360,6 +363,7 @@ export default function Dogs() {
           </button>
 
           <div className="flex items-center justify-end gap-2">
+            <SiteNavMenu />
             <Link
               to="/saved"
               className="hidden rounded-full border border-[#C7D4BB] bg-white px-3.5 py-2 text-[11px] font-bold text-[#183D35] hover:bg-[#EFE8DC] sm:inline-flex"
@@ -385,7 +389,7 @@ export default function Dogs() {
             { label: "Dogs", to: "/dogs" },
           ]}
         />
-        <section className="pb-1.5">
+        <section className="pb-1.5" data-site-reveal>
           <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#6F6A66]">
             Available dogs
           </p>
@@ -403,12 +407,15 @@ export default function Dogs() {
 
         {filtersOpen ? (
           <section
+            id="browse-filters"
             ref={filtersRef}
+            role="region"
+            aria-labelledby="browse-filter-title"
             className="max-w-full min-w-0 scroll-mt-20 overflow-hidden rounded-[1.5rem] border border-[#C7D4BB] bg-white p-4 shadow-lg shadow-[#183D35]/5 sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">
+                <h2 id="browse-filter-title" className="font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">
                   Narrow your search
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-[#6F6A66]">
@@ -419,7 +426,7 @@ export default function Dogs() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="shrink-0 text-xs font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
+                className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
               >
                 Reset
               </button>
@@ -504,7 +511,7 @@ export default function Dogs() {
               </label>
             </div>
 
-            <div className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-1">
+            <div className="mt-4 flex max-w-full flex-wrap gap-2 pb-1">
               {[
                 ["Hypoallergenic", hypoOnly, setHypoOnly],
                 ["Potty trained", pottyOnly, setPottyOnly],
@@ -515,7 +522,7 @@ export default function Dogs() {
                 <label
                   key={label}
                   className={[
-                    "shrink-0 rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-[0.14em]",
+                    "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-[0.14em]",
                     checked
                       ? "border-[#183D35] bg-[#183D35] text-[#F3C982]"
                       : "border-[#C7D4BB] bg-[#F5F1E9] text-[#6F6A66]",
@@ -535,7 +542,7 @@ export default function Dogs() {
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
-              className="mt-4 mb-2 w-full rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982] hover:bg-[#12332C]"
+              className="mt-4 mb-2 min-h-11 w-full rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982] hover:bg-[#12332C]"
               style={{ marginBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
             >
               Show {filteredDogs.length} dogs
@@ -581,33 +588,39 @@ export default function Dogs() {
           <DogGridSkeleton count={6} />
         ) : filteredDogs.length === 0 && !loadError ? (
           <div className="mt-5 rounded-[1.35rem] border border-[#C7D4BB] bg-white/60 p-5">
-            <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
-              No dogs match those filters yet.
+              <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
+                {activeFilterCount > 0
+                  ? "No dogs match those filters yet."
+                  : "No adoptable dogs are available right now."}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-[#6F6A66]">
-              Try clearing a few filters or taking the matching quiz.
+              {activeFilterCount > 0
+                ? "Try clearing a few filters or taking the matching quiz."
+                : "The public catalog is empty at the moment. Check back as shelters update their listings."}
             </p>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="rounded-2xl bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982]"
-              >
-                Clear filters
-              </button>
-
-              <Link
-                to="/quiz"
-                className="rounded-2xl border border-[#183D35] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.16em] text-[#183D35]"
-              >
+              {activeFilterCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982]"
+                >
+                  Clear filters
+                </button>
+              ) : (
+                <Link to="/" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982]">
+                  Go to Hooman Finder home
+                </Link>
+              )}
+              <Link to="/quiz" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#183D35]/20 px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.16em] text-[#183D35]">
                 Take quiz
               </Link>
             </div>
           </div>
         ) : filteredDogs.length > 0 ? (
-          <section className="mt-4 sm:mt-6">
+          <section className="mt-4 sm:mt-6" data-site-reveal>
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm font-semibold text-[#6F6A66]">
                 <span className="font-bold text-[#183D35]">{filteredDogs.length}</span> available dogs
@@ -617,14 +630,14 @@ export default function Dogs() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
+                  className="inline-flex min-h-11 items-center text-[11px] font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
                 >
                   Clear
                 </button>
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {visibleDogs.map((dog) => (
                 <DogCard
                   key={dog.id}

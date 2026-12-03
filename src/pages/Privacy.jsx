@@ -21,9 +21,9 @@ export default function Privacy() {
         </h1>
         <p className="mt-2 text-sm text-[#6F6A66]">Last updated: August 9, 2026</p>
 
-        <div className="mt-6 space-y-6 rounded-2xl border border-[#C7D4BB] bg-white p-6 text-[#6F6A66] shadow-sm">
+        <div className="mt-6 divide-y divide-[#183D35]/12 border-y border-[#183D35]/12 text-[#6F6A66]">
           <section>
-            <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">What Hooman Finder Does</h2>
+            <h2 className="pt-5 font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">What Hooman Finder Does</h2>
             <p className="mt-2">
               Hooman Finder helps users browse adoptable dogs and use a quiz to suggest
               potential lifestyle matches. Adoption availability and dog details come from
@@ -31,7 +31,7 @@ export default function Privacy() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Analytics</h2>
             <p className="mt-2">
               We use Google Analytics to understand visits and how people navigate the site.
@@ -42,7 +42,7 @@ export default function Privacy() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Information We Use</h2>
             <p className="mt-2">
               Quiz answers and saved dogs are stored locally in your browser so you can revisit
@@ -51,7 +51,7 @@ export default function Privacy() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Adoption Details</h2>
             <p className="mt-2">
               Hooman Finder does not process adoptions, make rescue decisions, or guarantee
@@ -59,7 +59,7 @@ export default function Privacy() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Contact</h2>
             <p className="mt-2">
               Questions about this policy can be sent to{" "}

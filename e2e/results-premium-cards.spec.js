@@ -18,7 +18,7 @@ async function openResultsWithAnswers(page, sessionId, answersById) {
     { id: sessionId, answers: answersById }
   );
   await page.goto(`/results?session=${sessionId}`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meet your kind of dog." })).toBeVisible();
 }
 
 test.use({ scenario: { dogs: premiumResultCardDogs } });
@@ -82,6 +82,25 @@ test("save control is dog-specific, stateful, announced, and keeps the storage f
     .toBe('["e2e-premium-estimated"]');
 });
 
+test("results explain partial lifestyle progress without implying complete personalization", async ({ page }) => {
+  await openResultsWithAnswers(page, "e2e-result-lifestyle-progress", {
+    size_preference: ["medium"],
+    age_preference: ["adult"],
+    kids_in_home: ["no_children"],
+    pets_in_home: ["none"],
+    potty_requirement: "flexible",
+    dog_social_preference: "flexible",
+    first_time_owner: "yes",
+  });
+
+  await expect(page.getByText("Lifestyle profile")).toBeVisible();
+  await expect(page.getByText("2 of 24 answered")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Lifestyle questionnaire progress" }))
+    .toHaveAttribute("aria-valuetext", "2 of 24 lifestyle questions answered");
+  await expect(page.getByRole("button", { name: "Refine my matches" })).toBeVisible();
+  await expect(page.getByText("More about your lifestyle can help refine these matches.")).toBeVisible();
+});
+
 for (const [label, viewport] of [
   ["320px mobile", { width: 320, height: 760 }],
   ["390px mobile", { width: 390, height: 844 }],
@@ -133,5 +152,23 @@ test.describe("qualified apartment caution on matching cards", () => {
     await expect(note).toContainText("The shelter says apartment living may not be the best fit.");
     await expect(note).toContainText("Ask the shelter how this caution applies to your home.");
     await expect(page.getByText("Not compatible with apartment living", { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe("results with no available listings", () => {
+  test.use({ scenario: { dogs: [] } });
+
+  test("explains the empty inventory state and offers useful next steps", async ({ page }) => {
+    await openResultsWithAnswers(page, "e2e-no-available-result-dogs", {
+      size_preference: ["medium"],
+      age_preference: ["adult"],
+      kids_in_home: ["no_children"],
+      pets_in_home: ["none"],
+      potty_requirement: "flexible",
+    });
+
+    await expect(page.getByRole("heading", { name: "No dogs are available to match right now." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Browse dogs" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Refine my matches" })).toBeVisible();
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "./fixtures/dogs.js";
 import {
   answerEssentialQuiz,
+  advanceQuizToQuestion,
   completeEssentialQuiz,
   expect,
   expectDecodedImage,
@@ -44,7 +45,7 @@ async function openResultsWithAnswers(page, sessionId, answersById) {
     { id: sessionId, answers: answersById }
   );
   await page.goto(`/results?session=${sessionId}`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meet your kind of dog." })).toBeVisible();
 }
 
 async function expectConfirmedConflictExcluded(page, incompatibleName, unknownName) {
@@ -138,8 +139,9 @@ test.describe("editing child ages preserves older-children-only exclusions", () 
 
     await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
-    await page.getByRole("button", { name: "Under 3", exact: true }).click();
-    await page.getByRole("button", { name: "3 to 5", exact: true }).click();
+  await advanceQuizToQuestion(page, "kids_in_home");
+    await page.locator('[data-quiz-question="kids_in_home"] label').filter({ hasText: "Under 3" }).click();
+    await page.locator('[data-quiz-question="kids_in_home"] label').filter({ hasText: "3 to 5" }).click();
     await page.getByRole("button", { name: "Update Matches", exact: true }).click();
 
     await expect(getResultCard(page, "Older Child Fit")).toHaveCount(0);
@@ -228,11 +230,12 @@ test.describe("alone-time preference ranking", () => {
       waitUntil: "domcontentloaded",
     });
     await answerEssentialQuiz(page);
-    await page.getByRole("button", { name: "Deeper questions →" }).click();
+    await page.getByRole("button", { name: "Personalize my matches", exact: true }).click();
     await expect(page).toHaveURL(/mode=refine/);
     await page.getByRole("button", { name: /Care & Lifestyle/ }).click();
-    await page.getByRole("button", { name: "8+ hours", exact: true }).click();
-    await page.getByRole("button", { name: "See My Matches" }).click();
+    await advanceQuizToQuestion(page, "alone_time");
+    await page.locator('[data-quiz-question="alone_time"] label').filter({ hasText: "8+ hours" }).click();
+    await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
     await expect(page).toHaveURL(/\/results\?session=e2e-alone-time/);
     await expectValidMatchPercentages(page);
@@ -313,6 +316,8 @@ test.describe("deeper quiz scoring", () => {
     await openResultsWithAnswers(page, sessionId, {
       size_preference: ["medium"],
       age_preference: ["adult"],
+      kids_in_home: ["no_children"],
+      pets_in_home: ["none"],
       potty_requirement: "flexible",
     });
 
@@ -336,16 +341,19 @@ test.describe("deeper quiz scoring", () => {
     await expect(page.getByText("Top potential fit")).toHaveCount(0);
     await expect(page.getByText("#2 potential fit")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Refine your matches", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=refine&edit=1`));
+    await page.getByRole("button", { name: "Refine my matches", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=refine`));
     await page.getByRole("button", { name: /Care & Lifestyle/ }).click();
 
+    await advanceQuizToQuestion(page, "daily_walk_minutes");
+    await page.locator('[data-quiz-question="daily_walk_minutes"] label').filter({ hasText: "15 to 30 minutes/day" }).click();
+    await page.getByRole("button", { name: /Care & Lifestyle/ }).click();
+    await advanceQuizToQuestion(page, "weekend_activity_style");
     const unscoredQuestion = page.locator('[data-quiz-question="weekend_activity_style"]');
     await expect(unscoredQuestion).toContainText(
       "Saved for context · does not currently affect fit scores or ranking."
     );
-    await page.getByRole("button", { name: "15 to 30 minutes/day", exact: true }).click();
-    await page.getByRole("button", { name: "Update Matches", exact: true }).click();
+    await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
     await expect(page).toHaveURL(new RegExp(`/results\\?session=${sessionId}`));
     await expect(

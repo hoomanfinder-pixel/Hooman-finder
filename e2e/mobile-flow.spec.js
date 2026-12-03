@@ -16,36 +16,33 @@ test("mobile homepage to quiz to results stays usable without horizontal overflo
 }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(
-    page.getByRole("heading", { name: "Find a rescue dog who fits your life." })
+    page.getByRole("heading", { name: "Find your kind of dog." })
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  await page.getByRole("link", { name: "Take the Matching Quiz", exact: true }).click();
+  await page.locator("[data-home-primary-cta]").click();
   await expect(page).toHaveURL(/\/quiz$/);
   await expect(
     page.getByRole("heading", { name: "Find an adoptable dog that fits your lifestyle" })
   ).toBeVisible();
 
-  const firstAnswer = page.getByRole("button", {
-    name: "Any size / flexible",
-    exact: true,
-  });
+  const firstAnswer = page.locator('[data-quiz-question="size_preference"] label').filter({ hasText: "Any size / flexible" });
   await expect(firstAnswer).toBeVisible();
   await expect(firstAnswer).toBeEnabled();
-  await expect(page.getByRole("button", { name: "See My Matches" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expectNoHorizontalOverflow(page);
 
   await answerEssentialQuiz(page);
-  const seeMatches = page.getByRole("button", { name: "See My Matches" });
+  const seeMatches = page.getByRole("button", { name: "See my matches", exact: true });
   await expect(seeMatches).toBeVisible();
   await seeMatches.click();
 
   await expect(page).toHaveURL(/\/results\?session=/);
   await expect(
-    page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })
+    page.getByRole("heading", { name: "Meet your kind of dog." })
   ).toBeVisible();
   await expectValidMatchPercentages(page);
-  await expect(page.getByRole("button", { name: "Refine your matches", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refine my matches", exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   const editQuiz = page.getByRole("button", { name: "Edit Quiz", exact: true });

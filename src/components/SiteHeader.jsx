@@ -1,6 +1,7 @@
 // src/components/SiteHeader.jsx
 import React from "react";
 import { Link } from "react-router-dom";
+import SiteNavMenu from "./SiteNavMenu";
 
 const CTA_VARIANTS = {
   primary: "bg-[#183D35] text-[#F3C982] hover:bg-[#12332C]",
@@ -44,12 +45,14 @@ export default function SiteHeader({ back = null, ctas = [] }) {
 
         {ctas.length ? (
           <div className="flex items-center gap-2">
+            <SiteNavMenu />
             {ctas.map((cta) => (
               <Link
                 key={cta.label}
                 to={cta.to}
                 className={[
-                  "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition",
+                  "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition sm:px-4 sm:text-[13px]",
+                  cta.variant === "secondary" ? "max-[359px]:hidden" : "",
                   CTA_VARIANTS[cta.variant] || CTA_VARIANTS.secondary,
                 ].join(" ")}
               >
@@ -57,7 +60,7 @@ export default function SiteHeader({ back = null, ctas = [] }) {
               </Link>
             ))}
           </div>
-        ) : null}
+        ) : <SiteNavMenu />}
       </div>
     </header>
   );
