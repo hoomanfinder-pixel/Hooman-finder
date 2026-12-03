@@ -52,6 +52,7 @@ export default function SiteHeader({ back = null, ctas = [] }) {
                 to={cta.to}
                 className={[
                   "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition sm:px-4 sm:text-[13px]",
+                  cta.variant === "secondary" ? "max-[359px]:hidden" : "",
                   CTA_VARIANTS[cta.variant] || CTA_VARIANTS.secondary,
                 ].join(" ")}
               >
