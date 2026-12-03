@@ -1,22 +1,10 @@
-// src/pages/Quiz.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-
-import AccordionSection from "../components/AccordionSection";
 import SEO from "../components/SEO";
 import QuestionCard from "../components/QuestionCard";
 import usePrefersReducedMotion from "../hooks/usePrefersReducedMotion";
-import {
-  QUIZ_MODES,
-  getQuestionsForMode,
-  getCompletionCounts,
-} from "../lib/quizQuestions";
-import {
-  getActiveQuizSessionId,
-  loadQuizResponses,
-  saveQuizResponses,
-  setActiveQuizSessionId,
-} from "../lib/quizStorage";
+import { QUIZ_MODES, getQuestionsForMode, getCompletionCounts } from "../lib/quizQuestions";
+import { getActiveQuizSessionId, loadQuizResponses, saveQuizResponses, setActiveQuizSessionId } from "../lib/quizStorage";
 import { trackQuizComplete, trackQuizStart } from "../lib/googleAnalytics";
 import { INDEXABLE_ROUTE_SEO } from "../lib/siteSeo";
 
@@ -26,55 +14,8 @@ function ensureSessionId(existing) {
   return String(Date.now());
 }
 
-const REFINE_SECTIONS = [
-  "Household & Compatibility",
-  "Behavior & Training",
-  "Care & Lifestyle",
-];
-
-function fallbackRefineSection(question) {
-  const id = String(question?.id || "").toLowerCase();
-
-  if (
-    id.includes("kids") ||
-    id.includes("cats") ||
-    id.includes("dogs") ||
-    id.includes("pets") ||
-    id.includes("first")
-  ) {
-    return "Household & Compatibility";
-  }
-
-  if (id.includes("allerg") || id.includes("shed") || id.includes("groom") || id.includes("coat")) {
-    return "Care & Lifestyle";
-  }
-
-  return "Behavior & Training";
-}
-
 function hasAnswer(value) {
-  return (
-    value !== undefined &&
-    value !== null &&
-    !(Array.isArray(value) && value.length === 0) &&
-    !(typeof value === "string" && value.trim() === "")
-  );
-}
-
-function getAnsweredCountForQuestions(questions, answersById) {
-  let answered = 0;
-
-  for (const q of questions) {
-    if (hasAnswer(answersById[q.id])) answered += 1;
-  }
-
-  return answered;
-}
-
-function sectionStatus(answered, total) {
-  if (!answered) return "empty";
-  if (answered >= total) return "complete";
-  return "partial";
+  return value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0) && !(typeof value === "string" && value.trim() === "");
 }
 
 function reportQuizError(context, error) {
@@ -82,116 +23,108 @@ function reportQuizError(context, error) {
   return "We couldn’t save your quiz right now. Your answers are still saved on this device. Please try again.";
 }
 
+const REFINE_SECTIONS = [
+  { title: "Household & Compatibility", mobileTitle: "Home" },
+  { title: "Behavior & Training", mobileTitle: "Behavior" },
+  { title: "Care & Lifestyle", mobileTitle: "Care" },
+];
+
 export default function Quiz() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-
   const modeParam = searchParams.get("mode") || QUIZ_MODES.DEALBREAKERS;
   const mode = modeParam === QUIZ_MODES.REFINE ? QUIZ_MODES.REFINE : QUIZ_MODES.DEALBREAKERS;
   const isEditing = searchParams.get("edit") === "1";
-
   const sessionFromUrl = searchParams.get("session");
-  const sessionId = useMemo(
-    () => ensureSessionId(sessionFromUrl || getActiveQuizSessionId()),
-    [sessionFromUrl]
-  );
-
+  const sessionId = useMemo(() => ensureSessionId(sessionFromUrl || getActiveQuizSessionId()), [sessionFromUrl]);
   const [answersById, setAnswersById] = useState({});
   const [loading, setLoading] = useState(true);
   const [saveError, setSaveError] = useState("");
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [openRefineSection, setOpenRefineSection] = useState(REFINE_SECTIONS[0]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const questionHeadingRef = useRef(null);
+  const initializedPositionRef = useRef("");
   const prefersReducedMotion = usePrefersReducedMotion();
-  const quizTopRef = useRef(null);
-  const refineSectionRefs = useRef({});
-  const didMountModeRef = useRef(false);
 
   const questions = useMemo(() => getQuestionsForMode(mode, answersById), [mode, answersById]);
   const completion = useMemo(() => getCompletionCounts(mode, answersById), [mode, answersById]);
+  const activeIndex = Math.min(questionIndex, Math.max(questions.length - 1, 0));
+  const activeQuestion = questions[activeIndex];
+  const hasAnyAnswers = Object.values(answersById).some(hasAnswer);
+  const essentialCompletion = getCompletionCounts(QUIZ_MODES.DEALBREAKERS, answersById);
+  const essentialsComplete = essentialCompletion.total > 0 && essentialCompletion.answered === essentialCompletion.total;
+  const refineCompletion = getCompletionCounts(QUIZ_MODES.REFINE, answersById);
+  const personalizationComplete = refineCompletion.total > 0 && refineCompletion.answered === refineCompletion.total;
+  const currentAnswered = activeQuestion ? hasAnswer(answersById[activeQuestion.id]) : false;
+  const isOptionalMiddleQuestion = mode === QUIZ_MODES.REFINE && activeIndex < questions.length - 1;
+  const progressValue = Math.min(activeIndex + (currentAnswered ? 1 : 0), completion.total);
+  const stageLabel = mode === QUIZ_MODES.DEALBREAKERS ? "Essentials" : "Personalize";
+  const activeSection = activeQuestion?.refineSection || "Essentials";
+  const progressText = `Question ${Math.min(activeIndex + 1, completion.total)} of ${completion.total}; ${completion.answered} answered`;
+  const refineSections = REFINE_SECTIONS.map(({ title, mobileTitle }) => {
+    const group = questions.filter((question) => question.refineSection === title);
+    return { title, mobileTitle, firstIndex: questions.findIndex((question) => question.refineSection === title), total: group.length, answered: group.filter((question) => hasAnswer(answersById[question.id])).length };
+  }).filter((group) => group.firstIndex >= 0);
 
-  useEffect(() => {
-    setActiveQuizSessionId(sessionId);
-  }, [sessionId]);
-
-  function scrollToElement(element) {
-    if (!element || typeof element.scrollIntoView !== "function") return;
-    const activeElement = document.activeElement;
-    const userIsTyping =
-      activeElement?.matches?.("input, textarea, select, [contenteditable='true']");
-    if (userIsTyping) return;
-
-    window.requestAnimationFrame(() => {
-      element.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-  }
-
-  function scrollToQuizTop() {
-    scrollToElement(quizTopRef.current);
-  }
-
-  useEffect(() => {
-    if (mode === QUIZ_MODES.REFINE) setOpenRefineSection(REFINE_SECTIONS[0]);
-
-    if (didMountModeRef.current) {
-      scrollToQuizTop();
-    } else {
-      didMountModeRef.current = true;
-    }
-  }, [mode]);
+  useEffect(() => { setActiveQuizSessionId(sessionId); }, [sessionId]);
 
   useEffect(() => {
     let mounted = true;
-
-    async function run() {
+    async function load() {
       try {
         setLoading(true);
         setSaveError("");
         const { answersById: loaded } = await loadQuizResponses(sessionId);
-        if (!mounted) return;
-        setAnswersById(loaded || {});
-      } catch (e) {
-        if (!mounted) return;
-        setSaveError(reportQuizError("load", e));
+        if (mounted) setAnswersById(loaded || {});
+      } catch (error) {
+        if (mounted) setSaveError(reportQuizError("load", error));
       } finally {
         if (mounted) setLoading(false);
       }
     }
-
-    run();
-
-    return () => {
-      mounted = false;
-    };
+    load();
+    return () => { mounted = false; };
   }, [sessionId]);
+
+  useEffect(() => {
+    setQuestionIndex(0);
+  }, [mode]);
+
+  useEffect(() => {
+    if (loading) return;
+    const positionKey = `${sessionId}:${mode}:${isEditing ? "edit" : "normal"}`;
+    if (initializedPositionRef.current === positionKey) return;
+    initializedPositionRef.current = positionKey;
+    if (mode === QUIZ_MODES.REFINE && !isEditing) {
+      const optionalQuestions = getQuestionsForMode(QUIZ_MODES.REFINE, answersById);
+      const firstUnanswered = optionalQuestions.findIndex((question) => !hasAnswer(answersById[question.id]));
+      setQuestionIndex(firstUnanswered >= 0 ? firstUnanswered : 0);
+    } else {
+      setQuestionIndex(0);
+    }
+  }, [answersById, isEditing, loading, mode, sessionId]);
+
+  useEffect(() => {
+    if (!loading) questionHeadingRef.current?.focus({ preventScroll: true });
+  }, [activeIndex, activeQuestion?.id, loading]);
 
   async function updateAnswer(questionId, nextValue) {
     const nextAnswers = { ...answersById, [questionId]: nextValue };
-    const isFirstAnswer =
-      !Object.values(answersById).some(hasAnswer) &&
-      Object.values(nextAnswers).some(hasAnswer);
-
+    const isFirstAnswer = !Object.values(answersById).some(hasAnswer) && Object.values(nextAnswers).some(hasAnswer);
     setAnswersById(nextAnswers);
     if (isFirstAnswer) trackQuizStart(sessionId);
-
-    // Keep the stable /quiz landing URL indexable until the visitor actually
-    // begins a personalized session. From the first answer onward, the URL is
-    // session-specific and SEO marks it noindex.
     if (!sessionFromUrl) {
       const next = new URLSearchParams(searchParams);
       next.set("session", sessionId);
       next.set("mode", mode);
       setSearchParams(next, { replace: true });
     }
-
     if (!isEditing) {
       try {
         setSaveError("");
         await saveQuizResponses(sessionId, nextAnswers);
-      } catch (e) {
-        setSaveError(reportQuizError("save", e));
+      } catch (error) {
+        setSaveError(reportQuizError("save", error));
       }
     }
   }
@@ -206,403 +139,158 @@ export default function Quiz() {
     navigate(`/quiz?session=${encodeURIComponent(sessionId)}&mode=${QUIZ_MODES.DEALBREAKERS}${editParam}`);
   }
 
-  function navigateToResults() {
-    const essentialCompletion = getCompletionCounts(
-      QUIZ_MODES.DEALBREAKERS,
-      answersById
-    );
-
-    if (
-      essentialCompletion.total > 0 &&
-      essentialCompletion.answered === essentialCompletion.total
-    ) {
-      trackQuizComplete(sessionId);
-    }
-
-    navigate(`/results?session=${encodeURIComponent(sessionId)}`);
-  }
-
-  function saveAndSeeMatches() {
-    navigateToResults();
-  }
-
-  async function updateMatches() {
+  async function navigateToResults() {
+    if (!essentialsComplete) return;
     try {
       setSaveError("");
       await saveQuizResponses(sessionId, answersById);
-      navigateToResults();
-    } catch (e) {
-      setSaveError(reportQuizError("save", e));
+    } catch (error) {
+      setSaveError(reportQuizError("save", error));
+      return;
     }
+    if (essentialsComplete) trackQuizComplete(sessionId);
+    const resultLevel = personalizationComplete ? "complete" : "preliminary";
+    navigate(`/results?session=${encodeURIComponent(sessionId)}&personalization=${resultLevel}`);
   }
 
-  function backToResults() {
-    navigate(`/results?session=${encodeURIComponent(sessionId)}`);
+  async function updateMatches() {
+    await navigateToResults();
   }
 
   function resetAnswers() {
     const nextSessionId = ensureSessionId("");
-    const next = new URLSearchParams();
-
-    next.set("session", nextSessionId);
-    next.set("mode", QUIZ_MODES.DEALBREAKERS);
-
+    const next = new URLSearchParams({ session: nextSessionId, mode: QUIZ_MODES.DEALBREAKERS });
     setAnswersById({});
+    setQuestionIndex(0);
     setSaveError("");
     setResetConfirmOpen(false);
-    setOpenRefineSection(REFINE_SECTIONS[0]);
     setActiveQuizSessionId(nextSessionId);
     setSearchParams(next, { replace: true });
-    scrollToQuizTop();
   }
 
-  function toggleRefineSection(groupTitle, isOpen) {
-    if (isOpen) {
-      setOpenRefineSection("");
-      return;
-    }
-
-    setOpenRefineSection(groupTitle);
-    scrollToElement(refineSectionRefs.current[groupTitle] || quizTopRef.current);
+  function moveTo(index) {
+    setQuestionIndex(Math.max(0, Math.min(index, questions.length - 1)));
+    requestAnimationFrame(() => {
+      const heading = document.querySelector("[data-quiz-step]");
+      heading?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    });
   }
 
-  const refineGroups = useMemo(() => {
-    if (mode !== QUIZ_MODES.REFINE) return [];
+  function goBackQuestion() {
+    if (activeIndex > 0) moveTo(activeIndex - 1);
+    else if (mode === QUIZ_MODES.REFINE) goDealbreakers();
+  }
 
-    const byTitle = new Map();
-    for (const title of REFINE_SECTIONS) byTitle.set(title, []);
+  function continueQuestion() {
+    if (!currentAnswered || activeIndex >= questions.length - 1) return;
+    moveTo(activeIndex + 1);
+  }
 
-    for (const q of questions) {
-      const title = q.refineSection || fallbackRefineSection(q);
-      const safeTitle = byTitle.has(title) ? title : REFINE_SECTIONS[1];
-      byTitle.get(safeTitle).push(q);
-    }
-
-    return REFINE_SECTIONS.map((title) => ({
-      title,
-      questions: byTitle.get(title) || [],
-    }));
-  }, [mode, questions]);
-
-  const segments = Array.from({ length: Math.max(completion.total || 1, 1) });
-  const hasAnyAnswers = Object.values(answersById).some(hasAnswer);
-  const essentialCompletion = getCompletionCounts(QUIZ_MODES.DEALBREAKERS, answersById);
-  const essentialsComplete =
-    essentialCompletion.total > 0 &&
-    essentialCompletion.answered === essentialCompletion.total;
-  const essentialsRemaining = Math.max(
-    essentialCompletion.total - essentialCompletion.answered,
-    0
-  );
-  const stageLabel = mode === QUIZ_MODES.DEALBREAKERS ? "Essentials" : "Personalize";
-  const stageDescription = mode === QUIZ_MODES.DEALBREAKERS
-    ? "Five quick questions that shape your starting matches."
-    : "Optional details for your quiz; each question shows whether it affects ranking.";
-
-  const pageTitle =
-    isEditing
-      ? "Edit your quiz"
-      : mode === QUIZ_MODES.DEALBREAKERS
-        ? "Start your match"
-        : "Refine matches";
-
-  const pageSubtitle =
-    isEditing
-      ? "Review or change any answer. Your existing matches update only when you choose Update Matches."
-      : mode === QUIZ_MODES.DEALBREAKERS
-      ? "Start this lifestyle-based dog adoption quiz with the home, routine, and experience details that matter most."
-      : "Add lifestyle and care context; each question shows whether it currently affects ranking.";
+  function skipOptionalQuestion() {
+    if (activeIndex < questions.length - 1) moveTo(activeIndex + 1);
+    else navigateToResults();
+  }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(223,231,215,0.72),transparent_34rem),#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
-      <SEO
-        title={INDEXABLE_ROUTE_SEO["/quiz"].title}
-        description={INDEXABLE_ROUTE_SEO["/quiz"].description}
-        canonicalPath="/quiz"
-        ogImage="/home-hero-dogs.jpg"
-        ogImageAlt="Shelter and rescue dogs looking for a good lifestyle match"
-        noindex={Boolean(sessionFromUrl) || hasAnyAnswers}
-      />
-      <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 pb-12 sm:px-6 sm:pb-16">
-        <header className="sticky top-0 z-30 -mx-4 border-b border-[#C7D4BB]/70 bg-[#F5F1E9]/92 px-4 py-2.5 shadow-[0_8px_28px_rgba(24,61,53,0.05)] backdrop-blur-xl sm:-mx-6 sm:px-6 sm:py-3">
-          <div className="flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+      <SEO title={INDEXABLE_ROUTE_SEO["/quiz"].title} description={INDEXABLE_ROUTE_SEO["/quiz"].description} canonicalPath="/quiz" ogImage="/home-hero-dogs.jpg" ogImageAlt="Shelter and rescue dogs looking for a good lifestyle match" noindex={Boolean(sessionFromUrl) || hasAnyAnswers} />
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col px-4 pb-[env(safe-area-inset-bottom)] sm:px-8">
+        <header className="sticky top-0 z-30 -mx-4 border-b border-[#D8D0C3] bg-[#F5F1E9]/96 px-4 py-2 backdrop-blur-md sm:-mx-8 sm:px-8">
+          <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Link
-                to="/"
-                aria-label="Go to Hooman Finder homepage"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C7D4BB] bg-white p-1.5 shadow-sm sm:h-11 sm:w-11"
-              >
-                <img
-                  src="/logo-180.png"
-                  alt="Hooman Finder"
-                  width="180"
-                  height="163"
-                  decoding="async"
-                  className="h-full w-full object-contain"
-                  onError={(e) => {
-                    e.currentTarget.style.visibility = "hidden";
-                  }}
-                />
+              <Link to="/" aria-label="Go to Hooman Finder homepage" className="flex h-8 w-9 shrink-0 items-center justify-center">
+                <img src="/logo-180.png" alt="Hooman Finder" width="180" height="163" decoding="async" className="h-full w-full object-contain" />
               </Link>
-
-              <button
-                type="button"
-                className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-xs font-bold text-[#183D35] hover:bg-white/70 sm:px-3 sm:text-sm"
-                onClick={isEditing ? backToResults : () => navigate("/dogs")}
-              >
+              <button type="button" className="min-h-10 rounded-full px-2 text-xs font-semibold text-[#514D47] hover:bg-white/70 sm:px-3 sm:text-sm" onClick={() => isEditing ? navigate(`/results?session=${encodeURIComponent(sessionId)}`) : navigate("/dogs")}>
                 {isEditing ? "← Back to results" : "← Back to dogs"}
               </button>
             </div>
-
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setResetConfirmOpen(true)}
-                disabled={loading || !hasAnyAnswers}
-                className="hidden min-h-9 rounded-full px-3 text-xs font-bold text-[#5F5A56] underline decoration-[#183D35]/25 underline-offset-4 hover:bg-white/70 disabled:cursor-not-allowed disabled:no-underline disabled:text-[#8A8681] sm:inline-flex sm:items-center"
-              >
-                Reset answers
-              </button>
-
-              <div className="text-right text-[11px] font-bold text-[#183D35] sm:text-xs">
-                {completion.answered}/{completion.total} answered
-              </div>
+              {hasAnyAnswers && <button type="button" onClick={() => setResetConfirmOpen(true)} className="min-h-10 px-2 text-xs font-semibold text-[#62594D] underline underline-offset-4">Reset</button>}
             </div>
           </div>
-
-          {resetConfirmOpen ? (
-            <div
-              className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[#C7D4BB] bg-white px-3 py-2.5 shadow-lg"
-              role="alertdialog"
-              aria-label="Confirm reset answers"
-            >
-              <p className="text-xs font-bold text-[#183D35]">
-                Clear every answer and start over?
-              </p>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setResetConfirmOpen(false)}
-                  className="min-h-9 rounded-full px-3 text-xs font-black text-[#183D35] hover:bg-[#f5f1e9]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={resetAnswers}
-                  className="min-h-9 rounded-full bg-[#183D35] px-3 text-xs font-black text-[#F3C982] hover:bg-[#12332C]"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div
-            className="mt-2.5"
-            role="progressbar"
-            aria-label={`${stageLabel} quiz progress`}
-            aria-valuemin="0"
-            aria-valuemax={completion.total}
-            aria-valuenow={completion.answered}
-            aria-valuetext={`${completion.answered} of ${completion.total} questions answered`}
-          >
-            <div className="flex gap-1.5 overflow-hidden" aria-hidden="true">
-              {segments.map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#183D35]/10"
-                >
-                  <div
-                    className="hf-quiz-progress-fill h-full rounded-full bg-[#183D35]"
-                    style={{ width: idx < completion.answered ? "100%" : "0%" }}
-                  />
-                </div>
-              ))}
-            </div>
+          {resetConfirmOpen && <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2" role="alertdialog" aria-label="Confirm reset answers"><p className="text-sm">Clear every answer and start over?</p><div className="flex gap-2"><button type="button" onClick={() => setResetConfirmOpen(false)} className="min-h-10 px-3 text-sm">Cancel</button><button type="button" onClick={resetAnswers} className="min-h-10 rounded-full bg-[#183D35] px-4 text-sm font-semibold text-white">Reset</button></div></div>}
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#183D35]/10" role="progressbar" aria-label={`${stageLabel} quiz progress`} aria-valuemin="0" aria-valuemax={completion.total} aria-valuenow={progressValue} aria-valuetext={progressText}>
+            <div className="hf-quiz-progress-fill h-full rounded-full bg-[#183D35] transition-[width] duration-300 ease-out" style={{ width: `${completion.total ? (progressValue / completion.total) * 100 : 0}%` }} />
           </div>
+          <p className="sr-only" aria-live="polite">{progressText}</p>
         </header>
 
-        <main className="flex-1">
-          <section ref={quizTopRef} className="scroll-mt-24 py-4 sm:scroll-mt-28 sm:py-6">
-            <div className="overflow-hidden rounded-[1.65rem] bg-[#183D35] px-5 py-5 text-[#F5F1E9] shadow-[0_18px_44px_rgba(24,61,53,0.14)] sm:px-8 sm:py-6">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#F3C982] sm:text-xs">
-                  {stageLabel} · {mode === QUIZ_MODES.DEALBREAKERS ? "Step 1 of 2" : "Step 2 of 2"}
-                </p>
-
-                <h1 className="mt-1.5 max-w-2xl font-['Fraunces',serif] text-[1.8rem] font-semibold leading-[1.04] sm:text-[2.65rem]">
-                  {isEditing
-                    ? pageTitle
-                    : mode === QUIZ_MODES.DEALBREAKERS
-                    ? "Find an adoptable dog that fits your lifestyle"
-                    : pageTitle}
-                </h1>
-
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm leading-5 text-white/70">
-                  <p>{isEditing ? pageSubtitle : stageDescription}</p>
-                  <div className="flex items-center gap-2">
-                    {!isEditing ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-white/55">
-                        <span aria-hidden="true">✓</span> Answers save automatically
-                      </span>
-                    ) : null}
-                    {hasAnyAnswers ? (
-                      <button
-                        type="button"
-                        onClick={() => setResetConfirmOpen(true)}
-                        className="inline-flex min-h-9 items-center rounded-full px-2 text-xs font-bold text-white/65 underline decoration-white/30 underline-offset-4 hover:bg-white/10 hover:text-white sm:hidden"
-                      >
-                        Reset
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
+        <main className="flex flex-1 flex-col">
+          <h1 className="sr-only">Find an adoptable dog that fits your lifestyle</h1>
+          <section className="flex-1 pt-4 pb-32 sm:pt-7 sm:pb-36" aria-label={`${stageLabel} question`}>
+            <div data-quiz-context className="mb-3 flex min-h-6 items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.17em] text-[#806B54]">
+                <span className="sm:hidden">{stageLabel}</span>
+                <span className="hidden sm:inline">{stageLabel} · Stage {mode === QUIZ_MODES.DEALBREAKERS ? "1" : "2"} of 2</span>
+              </p>
+              <p className="shrink-0 text-xs font-medium tabular-nums text-[#635D56]">Question {activeIndex + 1} of {completion.total}</p>
             </div>
 
-            {saveError ? (
-              <div role="alert" className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-                {saveError}
-              </div>
-            ) : null}
+            {mode === QUIZ_MODES.REFINE && <nav aria-label="Personalization sections" className="mb-4 grid grid-cols-3 gap-1.5 sm:flex sm:gap-2">
+              {refineSections.map((section) => <button key={section.title} type="button" onClick={() => moveTo(section.firstIndex)} aria-label={`${section.title}, ${section.answered} of ${section.total} answered`} aria-current={section.title === activeSection ? "step" : undefined} className={`inline-flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl px-1.5 text-center transition-colors sm:min-h-10 sm:flex-row sm:rounded-full sm:px-3 ${section.title === activeSection ? "bg-[#183D35] text-white" : "bg-white/65 text-[#514D47] hover:bg-white"}`}>
+                <span className="block truncate text-[9px] font-bold uppercase leading-tight tracking-[0.04em] sm:hidden">{section.mobileTitle}</span>
+                <span className="hidden sm:inline text-xs font-semibold">{section.title}</span>
+                <span className="text-[9px] font-medium leading-tight opacity-75 sm:ml-1 sm:text-xs">{section.answered}/{section.total}</span>
+              </button>)}
+            </nav>}
 
+            {loading ? <div className="py-12" role="status"><span>Loading your saved answers…</span></div> : activeQuestion ? (
+              <div key={activeQuestion.id} data-quiz-question={activeQuestion.id} data-quiz-step className="hf-quiz-question-card scroll-mt-32 sm:scroll-mt-28">
+                <QuestionCard question={activeQuestion} value={answersById[activeQuestion.id]} onChange={(value) => updateAnswer(activeQuestion.id, value)} headingRef={questionHeadingRef} />
+              </div>
+            ) : <p role="status">No questions are available right now.</p>}
+            {saveError && <div role="alert" className="mt-5 border-l-2 border-[#9B4A3C] bg-white/50 px-4 py-3 text-sm text-[#71382F]">{saveError}</div>}
+            {mode === QUIZ_MODES.DEALBREAKERS && essentialsComplete && activeIndex === questions.length - 1 && <section aria-labelledby="personalization-invitation" className="mt-7 border-t border-[#D8D0C3] pt-5 sm:mt-9 sm:pt-7">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.17em] text-[#806B54]">Essentials complete · next, personalize</p>
+              <h2 id="personalization-invitation" className="mt-2 font-['Fraunces',serif] text-3xl font-medium leading-tight tracking-[-0.03em] text-[#183D35] sm:text-4xl">Now for the good stuff.</h2>
+              <p className="mt-2 max-w-2xl text-[15px] leading-6 text-[#635D56]">We’ve learned the basics. Now let’s discover what kind of dog could truly fit into your everyday life.</p>
+            </section>}
           </section>
 
-          {loading ? (
-            <div className="rounded-[1.65rem] border border-[#C7D4BB] bg-white p-5 shadow-sm" role="status">
-              <span className="sr-only">Loading quiz answers.</span>
-              <div className="hf-skeleton h-5 w-2/5 rounded-full" aria-hidden="true" />
-              <div className="hf-skeleton mt-4 h-14 w-full rounded-2xl" aria-hidden="true" />
-              <div className="hf-skeleton mt-3 h-14 w-full rounded-2xl" aria-hidden="true" />
-            </div>
-          ) : mode === QUIZ_MODES.DEALBREAKERS ? (
-            <section className="space-y-3 sm:space-y-4" aria-label="Essential matching questions">
-              {questions.map((q, index) => (
-                <div
-                  key={q.id}
-                  data-quiz-question={q.id}
-                  className="scroll-mt-28 sm:scroll-mt-32"
-                >
-                  <QuestionCard
-                    question={q}
-                    value={answersById[q.id]}
-                    onChange={(v) => updateAnswer(q.id, v)}
-                    number={index + 1}
-                  />
+          {!loading && <footer className="sticky bottom-0 z-30 -mx-4 mt-auto border-t border-[#D8D0C3] bg-[#F5F1E9]/96 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md sm:-mx-8 sm:px-8">
+            <p className="mx-auto mb-1 max-w-3xl text-right text-[10px] leading-4 text-[#7C756B]">{isEditing ? "Changes apply when you update matches" : "Your answers save automatically"}</p>
+            {isOptionalMiddleQuestion ? <div className="mx-auto max-w-3xl">
+              <div className="mb-1 flex justify-end gap-1 sm:hidden">
+                {isEditing && <button type="button" onClick={updateMatches} className="min-h-10 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-[#183D35]">Update</button>}
+                <button type="button" onClick={skipOptionalQuestion} className="min-h-10 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-[#183D35]">Skip</button>
+                <button type="button" onClick={navigateToResults} className="min-h-10 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-[#183D35]">See my matches</button>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" onClick={goBackQuestion} className="min-h-12 whitespace-nowrap rounded-full px-2 text-sm font-semibold text-[#514D47] underline decoration-[#806B54]/40 underline-offset-4 sm:px-4">{activeIndex === 0 ? "← Back to essentials" : "Back"}</button>
+                <div className="flex min-w-0 items-center justify-end gap-2">
+                  <div className="hidden items-center gap-1 sm:flex">
+                    {isEditing && <button type="button" onClick={updateMatches} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">Update Matches</button>}
+                    <button type="button" onClick={skipOptionalQuestion} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">Skip</button>
+                    <button type="button" onClick={navigateToResults} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">See my matches</button>
+                  </div>
+                  <button type="button" onClick={continueQuestion} disabled={!currentAnswered} className="hf-quiz-primary-action min-h-12 min-w-36 shrink-0 rounded-full bg-[#183D35] px-6 text-sm font-semibold text-white shadow-md transition hover:bg-[#244B40] hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:min-w-40 sm:px-8">Continue</button>
                 </div>
-              ))}
-
-              <section
-                className="rounded-[1.5rem] border border-[#C7D4BB] bg-white px-5 py-5 shadow-[0_14px_36px_rgba(24,61,53,0.065)] sm:px-6 sm:py-6"
-                aria-label="Essential quiz completion"
-                aria-live="polite"
-              >
-                {essentialsComplete ? (
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="font-['Fraunces',serif] text-xl font-semibold text-[#183D35] sm:text-2xl">
-                        Your essentials are complete.
-                      </p>
-                      <p className="mt-1 text-sm text-[#6F6A66]">
-                        View your matches now, or add optional details; scored questions can fine-tune their order.
-                      </p>
-                    </div>
-                    <div className="grid shrink-0 gap-2 sm:flex">
-                      <button
-                        type="button"
-                        onClick={isEditing ? updateMatches : saveAndSeeMatches}
-                        className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-bold text-[#F3C982] shadow-[0_8px_20px_rgba(24,61,53,0.18)] hover:-translate-y-0.5 hover:bg-[#12332C]"
-                      >
-                        {isEditing ? "Update Matches" : "See My Matches"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={goRefine}
-                        className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#C7D4BB] bg-[#F8F6F1] px-5 py-2.5 text-sm font-bold text-[#183D35] hover:border-[#183D35]/35 hover:bg-white"
-                      >
-                        Deeper questions →
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-sm text-[#5F5A56]">
-                    <p className="flex items-start gap-2">
-                      <span aria-hidden="true" className="mt-px text-[#43614F]">→</span>
-                      Answer {essentialsRemaining} more essential {essentialsRemaining === 1 ? "question" : "questions"} to view your matches.
-                    </p>
-                  </div>
-                )}
-              </section>
-            </section>
-          ) : (
-            <section className="space-y-3 sm:space-y-4" aria-label="Optional personalization questions">
-              {refineGroups.map((group) => {
-                const isOpen = openRefineSection === group.title;
-                const answeredCount = getAnsweredCountForQuestions(group.questions, answersById);
-                const totalCount = group.questions.length;
-
-                return (
-                  <div
-                    key={group.title}
-                    ref={(element) => {
-                      if (element) refineSectionRefs.current[group.title] = element;
-                    }}
-                    className="scroll-mt-28 sm:scroll-mt-32"
-                  >
-                    <AccordionSection
-                      id={`refine-${group.title.toLowerCase().replaceAll(" ", "-")}`}
-                      title={group.title}
-                      summary={`${answeredCount}/${totalCount} answered`}
-                      status={sectionStatus(answeredCount, totalCount)}
-                      isOpen={isOpen}
-                      onToggle={() => toggleRefineSection(group.title, isOpen)}
-                    >
-                      <div className="space-y-3 sm:space-y-4">
-                        {group.questions.map((q) => (
-                          <div key={q.id} data-quiz-question={q.id}>
-                            <QuestionCard
-                              question={q}
-                              value={answersById[q.id]}
-                              onChange={(v) => updateAnswer(q.id, v)}
-                              number={questions.findIndex((question) => question.id === q.id) + 1}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </AccordionSection>
-                  </div>
-                );
-              })}
-
-              <section className="rounded-[1.5rem] border border-[#C7D4BB] bg-white px-5 py-5 shadow-[0_14px_36px_rgba(24,61,53,0.065)] sm:px-6 sm:py-6" aria-label="Personalization actions">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">
-                      Ready to meet your matches?
-                    </p>
-                    <p className="mt-1 text-sm text-[#6F6A66]">Optional answers are saved with this quiz.</p>
-                  </div>
-                  <div className="grid shrink-0 gap-2 sm:flex">
-                    <button
-                      type="button"
-                      onClick={goDealbreakers}
-                      className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#C7D4BB] bg-[#F8F6F1] px-5 py-2.5 text-sm font-bold text-[#183D35] hover:border-[#183D35]/35 hover:bg-white"
-                    >
-                      ← Back to essentials
-                    </button>
-                    <button
-                      type="button"
-                      onClick={isEditing ? updateMatches : saveAndSeeMatches}
-                      className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-bold text-[#F3C982] shadow-[0_8px_20px_rgba(24,61,53,0.18)] hover:-translate-y-0.5 hover:bg-[#12332C]"
-                    >
-                      {isEditing ? "Update Matches" : "See My Matches"}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </section>
-          )}
+              </div>
+            </div> : <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+              <button type="button" onClick={goBackQuestion} disabled={activeIndex === 0 && mode !== QUIZ_MODES.REFINE} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#514D47] underline decoration-[#806B54]/40 underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4">{activeIndex === 0 && mode === QUIZ_MODES.REFINE ? "← Back to essentials" : "Back"}</button>
+              <div className="flex flex-1 flex-wrap justify-end gap-2">
+                {mode === QUIZ_MODES.DEALBREAKERS && activeIndex === questions.length - 1 && essentialsComplete ? <>
+                  {isEditing ? <>
+                    <button type="button" onClick={goRefine} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35] sm:px-4">Personalize my matches</button>
+                    <button type="button" onClick={updateMatches} className="hf-quiz-primary-action min-h-12 rounded-full bg-[#183D35] px-5 text-sm font-semibold text-[#FFF9EF] shadow-sm transition hover:bg-[#244B40] active:scale-[0.98] sm:px-7">Update Matches</button>
+                  </> : <>
+                  <button type="button" onClick={navigateToResults} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35] sm:px-4">See my matches</button>
+                    <button type="button" onClick={goRefine} className="hf-quiz-primary-action min-h-12 rounded-full bg-[#183D35] px-5 text-sm font-semibold text-[#FFF9EF] shadow-sm transition hover:bg-[#244B40] active:scale-[0.98] sm:px-7">Personalize my matches</button>
+                  </>}
+                </> : mode === QUIZ_MODES.REFINE && activeIndex === questions.length - 1 ? <>
+                  {isEditing && <button type="button" onClick={updateMatches} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">Update Matches</button>}
+                  <button type="button" onClick={navigateToResults} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">See my matches</button>
+                  <button type="button" onClick={navigateToResults} disabled={!currentAnswered} className="hf-quiz-primary-action min-h-12 rounded-full bg-[#183D35] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244B40] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:px-7">{personalizationComplete ? "Finish personalization" : "Finish & see my matches"}</button>
+                </> : <>
+                  {isEditing && <button type="button" onClick={updateMatches} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">Update Matches</button>}
+                  {mode === QUIZ_MODES.REFINE && <button type="button" onClick={skipOptionalQuestion} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">Skip</button>}
+                  {mode === QUIZ_MODES.REFINE && activeIndex < questions.length - 1 && <button type="button" onClick={navigateToResults} className="min-h-12 rounded-full px-3 text-sm font-semibold text-[#183D35]">See my matches</button>}
+                  <button type="button" onClick={continueQuestion} disabled={!currentAnswered} className="hf-quiz-primary-action min-h-12 min-w-36 rounded-full bg-[#183D35] px-6 text-sm font-semibold text-white shadow-md transition hover:bg-[#244B40] hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:min-w-40 sm:px-8">Continue</button>
+                </>}
+              </div>
+            </div>}
+          </footer>}
         </main>
       </div>
     </div>

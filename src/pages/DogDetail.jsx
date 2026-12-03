@@ -679,7 +679,6 @@ export default function DogDetail() {
   const applyLink = displayApplyLink(dog);
   const applyLabel = displayApplyLabel(dog);
   const description = cleanText(dog.description) || "A full description isn't available here yet.";
-  const coreFactsLine = [breed, age, dog.gender, dog.size, dog.energy_level].filter(Boolean).join(" • ");
   const bioIsLong = description.length > BIO_PREVIEW_LENGTH;
   const bioPreview = getPreviewText(description);
   const quickFacts = [
@@ -1151,9 +1150,9 @@ export default function DogDetail() {
             { label: name, to: `/dog/${id}` },
           ]}
         />
-        <section className="mt-3 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_58px_rgba(24,61,53,0.14)] ring-1 ring-[#183D35]/8 sm:mt-4 sm:rounded-[2.25rem]">
+        <section data-site-reveal className="mt-3 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_58px_rgba(24,61,53,0.14)] ring-1 ring-[#183D35]/8 sm:mt-4 sm:rounded-[2.25rem]">
           <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr]">
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#dfe7d7] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[34rem]">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#dfe7d7] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[34rem]">
               {hasDogPhoto ? (
                 <button
                   type="button"
@@ -1162,9 +1161,10 @@ export default function DogDetail() {
                   aria-label={`Open larger photo of ${name}`}
                 >
                   <img
+                    key={galleryIndex}
                     src={imgSrc}
                     alt={`${name}, adoptable ${breed}`}
-                    className="hf-profile-photo h-full w-full bg-[#EFE8DC] object-cover object-[50%_28%] transition duration-500 group-hover:scale-[1.018]"
+                    className="hf-profile-photo hf-gallery-photo-enter h-full w-full bg-[#EFE8DC] object-cover object-[50%_28%] transition duration-500 group-hover:scale-[1.018]"
                     onError={() => setImageFailed(true)}
                   />
                   <span className="absolute bottom-4 left-4 rounded-full bg-black/45 px-3 py-1.5 text-xs font-bold text-white opacity-0 backdrop-blur-sm transition group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -1199,7 +1199,7 @@ export default function DogDetail() {
                     ›
                   </button>
 
-                  <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#183D35]/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                  <div aria-live="polite" className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#183D35]/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
                     {galleryIndex + 1} / {galleryUrls.length}
                   </div>
                 </>
@@ -1253,12 +1253,6 @@ export default function DogDetail() {
                   </button>
                 ) : null}
               </div>
-              {coreFactsLine ? (
-                <p className="mt-3 text-base font-semibold leading-6 text-white/76">
-                  {coreFactsLine}
-                </p>
-              ) : null}
-
               <p className="mt-2 text-sm font-semibold text-white/65">{location}</p>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1267,9 +1261,9 @@ export default function DogDetail() {
                 ))}
               </div>
 
-              <div className="mt-6 rounded-[1.5rem] bg-white/8 p-4 ring-1 ring-white/15 sm:p-5">
+              <div className="mt-4 border-t border-white/15 pt-4 sm:mt-6 sm:pt-5">
                 <p className="text-xs font-black uppercase tracking-[0.16em] text-[#F3C982]">Continue with the source</p>
-                <p className="mt-2 text-sm leading-6 text-white/72">
+                <p className="mt-1.5 text-sm leading-5 text-white/72">
                   {shelterName} manages availability, applications, fees, and final adoption decisions.
                 </p>
 
@@ -1277,7 +1271,7 @@ export default function DogDetail() {
                   href={applyLink || "#"}
                   target="_blank"
                   rel="noreferrer"
-                  className={`mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-sm font-black ${
+                  className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-sm font-black ${
                     applyLink
                       ? "bg-[#F3C982] text-[#183D35] hover:bg-[#f7d695]"
                       : "cursor-not-allowed bg-white/12 text-white/55"
@@ -1295,8 +1289,8 @@ export default function DogDetail() {
                   {applyLabel}
                 </a>
 
-                <p className="mt-3 text-xs leading-5 text-white/58">
-                  Opens the shelter or rescue’s validated official destination in a new tab.
+                <p className="mt-2 text-xs leading-4 text-white/58">
+                  Opens the validated official listing in a new tab.
                 </p>
               </div>
 
@@ -1315,7 +1309,7 @@ export default function DogDetail() {
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
 
           {hasQuizMatch ? (
-            <section className="order-3 overflow-hidden rounded-[1.75rem] bg-[#eef3e8] p-5 shadow-[0_12px_34px_rgba(24,61,53,0.08)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2" aria-labelledby="profile-match-title">
+            <section data-site-reveal className="order-3 overflow-hidden rounded-[1.75rem] bg-[#eef3e8] p-5 shadow-[0_12px_34px_rgba(24,61,53,0.08)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2" aria-labelledby="profile-match-title">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="text-xs font-black uppercase tracking-[0.18em] text-[#527166]">Your lifestyle fit</div>
@@ -1402,7 +1396,7 @@ export default function DogDetail() {
             </section>
           ) : null}
 
-          <section className="order-4 rounded-[1.75rem] bg-white p-5 shadow-[0_12px_34px_rgba(24,61,53,0.07)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2" aria-labelledby="profile-traits-title">
+          <section data-site-reveal className="order-4 rounded-[1.75rem] bg-white p-5 shadow-[0_12px_34px_rgba(24,61,53,0.07)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2" aria-labelledby="profile-traits-title">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.18em] text-[#6F6A66]">Lifestyle details</p>
@@ -1450,7 +1444,7 @@ export default function DogDetail() {
             </p>
           </section>
 
-          <section className="order-5 rounded-[1.75rem] bg-white p-5 shadow-[0_12px_34px_rgba(24,61,53,0.07)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2">
+          <section data-site-reveal className="order-5 rounded-[1.75rem] bg-white p-5 shadow-[0_12px_34px_rgba(24,61,53,0.07)] ring-1 ring-[#183D35]/8 sm:p-7 lg:col-span-2">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-[#6F6A66]">From the listing</p>
             <h2 className="mt-2 font-['Fraunces',serif] text-3xl font-semibold tracking-[-0.02em] text-[#183D35]">About {name}</h2>
             <p
@@ -1476,7 +1470,7 @@ export default function DogDetail() {
             ) : null}
           </section>
 
-          <section className="order-6 rounded-3xl border border-[#183D35]/10 bg-white p-5 shadow-sm sm:p-6">
+          <section data-site-reveal className="order-6 rounded-3xl border border-[#183D35]/10 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="font-['Fraunces',serif] text-sm font-semibold text-[#183D35]">Listed by</h2>
             <div className="mt-3 flex items-center gap-3">
               {shelterLogo && !shelterLogoFailed ? (
@@ -1510,7 +1504,7 @@ export default function DogDetail() {
             </div>
           </section>
 
-          <section className="order-7 rounded-3xl border border-[#183D35]/10 bg-white p-5 shadow-sm sm:p-6">
+          <section data-site-reveal className="order-7 rounded-3xl border border-[#183D35]/10 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="font-['Fraunces',serif] text-sm font-semibold text-[#183D35]">Before you inquire</h2>
             <ul className="mt-3 space-y-2 text-sm leading-5 text-[#6F6A66]">
               <li className="flex gap-2">
@@ -1537,7 +1531,7 @@ export default function DogDetail() {
             </p>
           </section>
 
-          <section className="order-8 rounded-3xl border border-[#DFE7D7] bg-[#F7FAF3]/70 p-5 shadow-sm sm:p-6 lg:col-span-2">
+          <section data-site-reveal className="order-8 rounded-3xl border border-[#DFE7D7] bg-[#F7FAF3]/70 p-5 shadow-sm sm:p-6 lg:col-span-2">
             <div className="text-xs font-black uppercase tracking-[0.16em] text-[#183D35]">
               Bringing your dog home
             </div>

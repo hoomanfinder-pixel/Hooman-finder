@@ -80,10 +80,11 @@ export default function JoinShelters() {
       />
       <SiteHeader />
 
-      <main className="mx-auto max-w-5xl w-full px-6 py-10 flex-1">
+      <main className="mx-auto max-w-5xl w-full px-4 py-7 sm:px-6 sm:py-10 flex-1">
         {/* Hero */}
         <div>
-          <h1 className="font-['Fraunces',serif] text-3xl md:text-4xl font-semibold text-[#183D35]">
+          <p className="mb-2 text-[10px] font-black uppercase tracking-[0.24em] text-[#946B42]">For shelters and rescues</p>
+          <h1 className="font-['Fraunces',serif] text-4xl leading-[1.04] tracking-[-0.025em] md:text-5xl font-semibold text-[#183D35]">
             For Shelters &amp; Rescues
           </h1>
           <p className="mt-3 max-w-2xl text-[#6F6A66]">
@@ -94,19 +95,19 @@ export default function JoinShelters() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               to="/dogs"
-              className="rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-semibold text-[#F3C982] hover:bg-[#12332C]"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-semibold text-[#F3C982] hover:bg-[#12332C]"
             >
               Browse adoptable dogs →
             </Link>
             <Link
               to="/"
-              className="rounded-full border border-[#C7D4BB] bg-white px-5 py-2.5 text-sm font-semibold text-[#183D35] hover:bg-[#EFE8DC]"
+              className="inline-flex min-h-11 items-center rounded-full border border-[#C7D4BB] bg-white px-5 py-2.5 text-sm font-semibold text-[#183D35] hover:bg-[#EFE8DC]"
             >
               Back to home
             </Link>
             <button
               onClick={scrollToWhyJoin}
-              className="text-sm font-semibold text-[#183D35] underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-[#183D35] underline-offset-4 hover:underline"
             >
               Why join ↓
             </button>

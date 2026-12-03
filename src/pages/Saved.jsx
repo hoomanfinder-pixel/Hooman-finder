@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import DogCard from "../components/DogCard";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
+import SiteNavMenu from "../components/SiteNavMenu";
 import { filterPublicDogs } from "../lib/dogVisibility";
 
 const SAVED_KEY = "hooman_saved_dog_ids_v1";
@@ -171,7 +172,7 @@ export default function Saved() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
+            className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
           >
             ← Back
           </button>
@@ -187,43 +188,46 @@ export default function Saved() {
             />
           </Link>
 
-          <Link
-            to="/dogs"
-            className="text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
-          >
-            Browse
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/dogs"
+              className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
+            >
+              Browse
+            </Link>
+            <SiteNavMenu />
+          </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-6">
-        <section className="rounded-[1.5rem] bg-[#183D35] px-4 py-5 text-white shadow-[0_14px_38px_rgba(24,61,53,0.16)] sm:rounded-[2rem] sm:px-7 sm:py-7">
-          <Link to="/dogs" className="text-[10px] font-black uppercase tracking-[0.2em] text-white/70 hover:text-[#F3C982]">
+        <section data-site-reveal className="border-b border-[#183D35]/12 pb-5 sm:pb-7">
+          <Link to="/dogs" className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.2em] text-[#6F6A66] hover:text-[#183D35]">
             ← Continue browsing
           </Link>
 
-          <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.27em] text-[#F3C982]">Your shortlist</p>
-              <h1 className="mt-1 font-['Fraunces',serif] text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.02em] text-white sm:text-6xl">
+              <p className="text-[10px] font-black uppercase tracking-[0.27em] text-[#946B42]">Your shortlist</p>
+              <h1 className="mt-1 font-['Fraunces',serif] text-[2.55rem] font-semibold leading-[1.02] tracking-[-0.025em] text-[#183D35] sm:text-6xl">
                 Saved dogs
               </h1>
 
-              <p className="mt-2 max-w-xl text-sm leading-6 text-white/75 sm:text-base">
+              <p className="mt-2 max-w-xl text-sm leading-6 text-[#6F6A66] sm:text-base">
                 A thoughtful shortlist to revisit. Open a profile to learn more and continue with the shelter or rescue.
               </p>
             </div>
 
             <Link
               to="/quiz"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F3C982] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#183D35] transition hover:bg-[#f7d695] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982] transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35]"
             >
               Find my match
             </Link>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
-            <span className="shrink-0 rounded-full bg-white/10 px-3 py-2 ring-1 ring-white/15">
+          <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6F6A66]">
+            <span className="shrink-0 rounded-full bg-white/70 px-3 py-2 ring-1 ring-[#183D35]/10">
               {count} saved dog{count === 1 ? "" : "s"}
             </span>
           </div>
@@ -256,7 +260,7 @@ export default function Saved() {
             <button type="button" onClick={() => setSavedIds(readSavedIds())} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982]">Try again</button>
           </div>
         ) : !savedIds.length ? (
-          <div className="mt-5 rounded-[1.6rem] bg-white px-5 py-7 shadow-sm ring-1 ring-[#183D35]/8 sm:px-8" aria-labelledby="saved-empty-title">
+          <div className="mt-5 border-t border-[#183D35]/12 px-1 py-6 sm:py-8" aria-labelledby="saved-empty-title">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#eef3e8] text-3xl text-[#183D35]" aria-hidden="true">♡</div>
 
             <h2 id="saved-empty-title" className="mt-4 font-['Fraunces',serif] text-3xl font-semibold tracking-[-0.01em] text-[#183D35]">
@@ -297,7 +301,7 @@ export default function Saved() {
             </div>
           </div>
         ) : (
-          <section className="mt-4">
+          <section className="mt-4" data-site-reveal>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#6F6A66]">
                 Saved picks

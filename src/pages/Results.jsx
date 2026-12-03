@@ -6,6 +6,7 @@ import DogCard from "../components/DogCard";
 import DogGridSkeleton from "../components/DogGridSkeleton";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
+import SiteNavMenu from "../components/SiteNavMenu";
 
 import {
   DEFAULT_RESULT_FILTERS,
@@ -116,6 +117,10 @@ export default function Results() {
     catsOnly,
     dogsOnly,
   } = filters;
+  const refineCompletion = getCompletionCounts(QUIZ_MODES.REFINE, answersById);
+  const savedAnswersAreComplete = refineCompletion.total > 0 && refineCompletion.answered === refineCompletion.total;
+  const isPersonalized = searchParams.get("personalization") === "complete" ||
+    (!searchParams.has("personalization") && savedAnswersAreComplete);
 
   useEffect(() => {
     setStoredFilters((current) => current.sessionId === sessionId
@@ -367,8 +372,12 @@ export default function Results() {
 
   function goRefineQuiz() {
     navigate(
-      `/quiz?session=${encodeURIComponent(sessionId)}&mode=${QUIZ_MODES.REFINE}&edit=1`
+      `/quiz?session=${encodeURIComponent(sessionId)}&mode=${QUIZ_MODES.REFINE}`
     );
+  }
+
+  function startPersonalizeQuiz() {
+    goRefineQuiz();
   }
 
   return (
@@ -402,7 +411,7 @@ export default function Results() {
             <button
               type="button"
               onClick={goEditQuiz}
-              className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-[#183D35]/15 bg-white/55 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#183D35] hover:bg-white sm:min-h-10 sm:px-3.5 sm:tracking-[0.14em]"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-[#183D35]/15 bg-white/55 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#183D35] hover:bg-white sm:px-3.5 sm:tracking-[0.14em]"
             >
               Edit Quiz
             </button>
@@ -413,7 +422,7 @@ export default function Results() {
               aria-label="Filters"
               aria-expanded={filtersOpen}
               aria-controls="result-filters"
-              className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-[#183D35] px-2.5 py-2 text-[10px] font-black uppercase tracking-[0.1em] text-[#F3C982] shadow-sm hover:bg-[#12332C] sm:min-h-10 sm:px-4 sm:text-[11px] sm:tracking-[0.16em]"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[#183D35] px-3 py-2 text-[10px] font-black uppercase tracking-[0.1em] text-[#F3C982] shadow-sm hover:bg-[#12332C] sm:px-4 sm:text-[11px] sm:tracking-[0.16em]"
             >
               Filters
               {activeFilterCount > 0 ? (
@@ -425,64 +434,89 @@ export default function Results() {
                 </span>
               ) : null}
             </button>
+            <SiteNavMenu />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-5 lg:px-8">
-        <section className="rounded-[1.5rem] bg-[#183D35] px-4 py-4 text-white shadow-[0_14px_38px_rgba(24,61,53,0.16)] sm:rounded-[2rem] sm:px-7 sm:py-6">
+        <section data-site-reveal className="border-b border-[#183D35]/12 pb-4 pt-1 sm:pb-5">
           <div className="flex items-center justify-between gap-3">
             <Link
               to="/dogs"
-              className="text-[10px] font-black uppercase tracking-[0.22em] text-white/70 transition hover:text-[#F3C982]"
+              className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.18em] text-[#6F6A66] transition hover:text-[#183D35]"
             >
               ← Back to browse
             </Link>
+            {!loading && !err ? (
+              <p className="text-right text-xs font-bold text-[#527166]" aria-live="polite">
+                {filteredRows.length} {filteredRows.length === 1 ? "dog" : "dogs"} to explore
+              </p>
+            ) : null}
           </div>
 
-          <div className="mt-2 flex flex-col gap-1.5 sm:mt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
+          <div className="mt-2 flex flex-col gap-1.5 sm:mt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
             <div>
-              <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.26em] text-[#F3C982]">
-                {!loading ? (
-                  <span
-                    aria-hidden="true"
-                    className="hf-success-bounce inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#F3C982] text-[10px] text-[#183D35]"
-                  >
-                    ✓
-                  </span>
-                ) : null}
-                Your fit results
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#8C6843]">
+                {isPersonalized ? "Personalized fit results" : "Matches so far"}
               </p>
 
-              <h1 className="mt-1.5 max-w-2xl font-['Fraunces',serif] text-[2rem] font-semibold leading-[1.04] text-white sm:text-5xl">
-                Dogs that may fit your lifestyle.
+              <h1 className="mt-1 max-w-2xl font-['Fraunces',serif] text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-[#183D35] sm:text-5xl">
+                Meet your kind of dog.
               </h1>
 
-              <p className="mt-2 max-w-2xl text-[13px] font-semibold leading-5 text-white/80 sm:text-base sm:leading-6">
-                Ranked using your quiz answers and available listing details.
+              <p className="mt-1.5 max-w-2xl text-[13px] font-medium leading-5 text-[#5E6862] sm:text-sm sm:leading-6">
+                {isPersonalized
+                  ? "Based on your answers and the information currently available for each dog."
+                  : "Your matches are based on your answers so far and available dog information."}
               </p>
 
-              <p className="mt-2 max-w-2xl text-xs leading-5 text-white/68 sm:text-[13px]">
-                Matches reflect currently available shelter or foster information and responsible estimates. A dog’s behavior may change as they decompress and adjust to a new home, so confirm important traits directly with the shelter or foster.
+              {!isPersonalized ? (
+                <div className="mt-3 flex max-w-2xl flex-col gap-2 rounded-xl bg-white/60 px-3 py-2.5 min-[380px]:flex-row min-[380px]:items-center min-[380px]:gap-3 sm:px-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <p className="font-bold text-[#183D35]">Lifestyle profile</p>
+                      <p className="shrink-0 font-semibold text-[#6F6A66]">
+                        {refineCompletion.answered} of {refineCompletion.total} answered
+                      </p>
+                    </div>
+                    <div
+                      className="mt-2 h-1 overflow-hidden rounded-full bg-[#183D35]/10"
+                      role="progressbar"
+                      aria-label="Lifestyle questionnaire progress"
+                      aria-valuemin={0}
+                      aria-valuemax={refineCompletion.total}
+                      aria-valuenow={refineCompletion.answered}
+                      aria-valuetext={`${refineCompletion.answered} of ${refineCompletion.total} lifestyle questions answered`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#527166] transition-[width] duration-300"
+                        style={{ width: `${refineCompletion.total ? (refineCompletion.answered / refineCompletion.total) * 100 : 0}%` }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[11px] leading-4 text-[#6F6A66]">
+                      More about your lifestyle can help refine these matches.
+                    </p>
+                  </div>
+                  <button type="button" onClick={startPersonalizeQuiz} className="inline-flex min-h-11 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[#183D35] px-3 py-2.5 text-xs font-bold text-[#F3C982] transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35] min-[380px]:w-auto min-[380px]:px-4">Refine my matches</button>
+                </div>
+              ) : (
+                <button type="button" onClick={startPersonalizeQuiz} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border border-[#183D35]/20 px-4 py-2.5 text-xs font-bold text-[#183D35] transition hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35]">Review lifestyle answers</button>
+              )}
+
+              <p className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66] sm:text-xs">
+                Listing details may be incomplete or estimated, and fit scores are not adoption odds. Confirm important traits with the shelter or foster.
               </p>
 
               {fitScoreScope.summary ? (
-                <div className="mt-3 flex max-w-2xl flex-col items-start gap-3 rounded-2xl bg-white/10 px-3.5 py-3 ring-1 ring-white/15 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-                  <div className="min-w-0 text-xs font-semibold leading-5 text-white/74 sm:text-sm">
-                    <p className="text-white">{fitScoreScope.summary}</p>
-                    {leadingTieCount > 1 ? (
-                      <p className="mt-1">
-                        {leadingTieCount} dogs share the leading fit score. Their order within this tied group does not indicate a stronger fit.
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={goRefineQuiz}
-                    className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-[#F3C982] px-4 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[#183D35] transition hover:bg-[#f7d695] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    Refine your matches
-                  </button>
+                <p className="mt-1 max-w-2xl text-[10px] leading-4 text-[#6F6A66]">
+                  {fitScoreScope.summary}
+                </p>
+              ) : null}
+
+              {leadingTieCount > 1 ? (
+                <div className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66]">
+                  <p>{leadingTieCount} dogs share the leading fit score; their order within this tied group does not indicate a stronger fit.</p>
                 </div>
               ) : null}
 
@@ -510,7 +544,7 @@ export default function Results() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="shrink-0 text-xs font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
+                className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
               >
                 Reset
               </button>
@@ -606,7 +640,7 @@ export default function Results() {
                 <label
                   key={label}
                   className={[
-                    "shrink-0 rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-[0.14em]",
+                    "inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-[0.14em]",
                     checked
                       ? "border-[#183D35] bg-[#183D35] text-[#F3C982]"
                       : "border-[#183D35]/15 bg-[#f5f1e9] text-[#6F6A66]",
@@ -655,28 +689,34 @@ export default function Results() {
         ) : filteredRows.length === 0 ? (
           <div className="mt-5 rounded-[1.6rem] border border-[#183D35]/10 bg-white/62 p-5">
             <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
-              No dogs match your current filters.
+              {activeFilterCount > 0 ? "No dogs match your current filters." : "No dogs are available to match right now."}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-[#6F6A66]">
-              Try clearing filters or refining your quiz answers.
+              {activeFilterCount > 0
+                ? "Try clearing filters or refining your quiz answers."
+                : "You can browse adoptable dogs or refine your answers and check again later."}
             </p>
 
-            <div className="mt-5">
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="rounded-2xl bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982] hover:bg-[#12332C]"
-              >
-                Clear filters
-              </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {activeFilterCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="min-h-11 rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982] hover:bg-[#12332C]"
+                >
+                  Clear filters
+                </button>
+              ) : (
+                <Link to="/dogs" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#F3C982] hover:bg-[#12332C]">Browse dogs</Link>
+              )}
             </div>
           </div>
         ) : (
-          <section className="mt-4">
+          <section className="mt-4" data-site-reveal>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#6F6A66]">
-                Potential fits
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#6F6A66]">
+                Dogs to explore
               </h2>
 
               {activeFilterCount > 0 ? (

@@ -107,11 +107,26 @@ export async function answerEssentialQuiz(
     potty = "Doesn’t matter / I’m open to training",
   } = {}
 ) {
-  for (const answer of [size, age, children, pets, potty]) {
-    await page.getByRole("button", { name: answer, exact: true }).click();
+  const answers = [size, age, children, pets, potty];
+  const questionIds = ["size_preference", "age_preference", "kids_in_home", "pets_in_home", "potty_requirement"];
+  for (let index = 0; index < answers.length; index += 1) {
+    const question = page.locator(`[data-quiz-question="${questionIds[index]}"]`);
+    await question.locator("label").filter({ hasText: answers[index] }).click();
+    if (index < answers.length - 1) await page.getByRole("button", { name: "Continue" }).click();
   }
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" }))
+    .toHaveAttribute("aria-valuetext", "Question 5 of 5; 5 answered");
+}
 
-  await expect(page.getByText("5/5 answered")).toBeVisible();
+export async function advanceQuizToQuestion(page, questionId) {
+  for (let step = 0; step < 50; step += 1) {
+    if (await page.locator(`[data-quiz-question="${questionId}"]`).count()) return;
+    const continueButton = page.getByRole("button", { name: "Continue" });
+    if (await continueButton.isEnabled()) await continueButton.click();
+    else if (await page.getByRole("button", { name: "Skip", exact: true }).count()) await page.getByRole("button", { name: "Skip", exact: true }).click();
+    else throw new Error(`Could not advance to quiz question ${questionId}`);
+  }
+  throw new Error(`Quiz question ${questionId} was not reached`);
 }
 
 export async function completeEssentialQuiz(page, sessionId, answers = {}) {
@@ -119,11 +134,11 @@ export async function completeEssentialQuiz(page, sessionId, answers = {}) {
     waitUntil: "domcontentloaded",
   });
   await answerEssentialQuiz(page, answers);
-  await page.getByRole("button", { name: "See My Matches" }).click();
+  await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/results\\?session=${sessionId}`));
   await expect(
-    page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })
+    page.getByRole("heading", { name: "Meet your kind of dog." })
   ).toBeVisible();
 }
 

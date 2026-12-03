@@ -23,13 +23,28 @@ const incrementalDogs = Array.from({ length: 30 }, (_, index) => ({
   created_at: new Date(Date.UTC(2026, 7, 1, 12, 0, index)).toISOString(),
 }));
 
+async function continueToQuizQuestion(page, questionId) {
+  for (let step = 0; step < 40; step += 1) {
+    if (await page.locator(`[data-quiz-question="${questionId}"]`).count()) return;
+    const continueButton = page.getByRole("button", { name: "Continue" });
+    if (await continueButton.isEnabled()) await continueButton.click();
+    else if (await page.getByRole("button", { name: "Skip" }).count()) await page.getByRole("button", { name: "Skip" }).click();
+    else throw new Error(`Could not advance to quiz question ${questionId}`);
+  }
+  throw new Error(`Quiz question ${questionId} was not reached`);
+}
+
+async function chooseQuizAnswer(page, questionId, answer) {
+  await page.locator(`[data-quiz-question="${questionId}"] label`).filter({ hasText: answer }).click();
+}
+
 test("homepage loads and navigates to the quiz", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
   await expect(
-    page.getByRole("heading", { name: "Find a rescue dog who fits your life." })
+    page.getByRole("heading", { name: "Find your kind of dog." })
   ).toBeVisible();
-  await page.getByRole("link", { name: "Take the Matching Quiz", exact: true }).click();
+  await page.locator("[data-home-primary-cta]").click();
 
   await expect(page).toHaveURL(/\/quiz$/);
   await expect(
@@ -157,7 +172,7 @@ test.describe("incremental dog lists", () => {
       waitUntil: "domcontentloaded",
     });
     await answerEssentialQuiz(page);
-    await page.getByRole("button", { name: "See My Matches" }).click();
+    await page.getByRole("button", { name: "See my matches" }).click();
 
     const cards = page.locator('main a[href^="/dog/"]');
     await expect(page.getByText("Showing 24 of 30 matches")).toBeVisible();
@@ -174,14 +189,42 @@ test("essential quiz reaches deterministic results with valid percentages", asyn
   });
 
   await answerEssentialQuiz(page);
-  await page.getByRole("button", { name: "See My Matches" }).click();
+  await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
   await expect(page).toHaveURL(/\/results\?session=e2e-quiz-session/);
   await expect(
-    page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })
+    page.getByRole("heading", { name: "Meet your kind of dog." })
   ).toBeVisible();
 
   await expectValidMatchPercentages(page);
+});
+
+test("unchanged quiz payloads keep identical match outcomes after edit and re-save", async ({ page }) => {
+  const sessionId = "e2e-identical-quiz-payload";
+  await page.goto(`/quiz?session=${sessionId}&mode=dealbreakers`, { waitUntil: "domcontentloaded" });
+  await answerEssentialQuiz(page);
+  const readPayload = () => page.evaluate((id) => JSON.parse(
+    window.localStorage.getItem(`hoomanFinder.quizResponses.local.v1:${id}`)
+  ), sessionId);
+  const readOutcomes = () => page.locator(".hf-result-card").evaluateAll((cards) => cards.map((card) => ({
+    name: card.querySelector("h2")?.textContent?.trim(),
+    outcome: card.innerText.match(/Fit score:\s*\d+\/100/)?.[0]
+      || card.innerText.match(/Quiz needed|Limited listing information/)?.[0]
+      || "unscored",
+  })));
+  const payloadBefore = await readPayload();
+
+  await page.getByRole("button", { name: "See my matches" }).click();
+  await expect(page.locator(".hf-result-card").first()).toBeVisible();
+  const outcomesBefore = await readOutcomes();
+
+  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "Update Matches", exact: true }).click();
+  await expect(page.locator(".hf-result-card").first()).toBeVisible();
+
+  expect(await readPayload()).toEqual(payloadBefore);
+  expect(await readOutcomes()).toEqual(outcomesBefore);
 });
 
 test("anonymous quiz stays local across refresh, results, profile, edit, and reset", async ({
@@ -213,30 +256,20 @@ test("anonymous quiz stays local across refresh, results, profile, edit, and res
   });
 
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByText("5/5 answered")).toBeVisible();
-  for (const questionId of [
-    "size_preference",
-    "age_preference",
-    "kids_in_home",
-    "pets_in_home",
-    "potty_requirement",
-  ]) {
-    await expect(
-      page.locator(`[data-quiz-question="${questionId}"] [aria-pressed="true"]`)
-    ).toHaveCount(1);
-  }
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
+  await expect(page.locator('[data-quiz-question="size_preference"] input:checked')).toHaveValue("medium");
 
-  await page.getByRole("button", { name: "Deeper questions →" }).click();
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "Personalize my matches" }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=refine`));
-  await page
-    .getByRole("button", { name: "Must be very dog-friendly", exact: true })
-    .click();
+  await chooseQuizAnswer(page, "dog_social_preference", "Must be very dog-friendly");
   await expect(page.getByText(/couldn.t save your quiz/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "← Back to essentials" }).click();
-  await expect(page.getByText("5/5 answered")).toBeVisible();
-  await page.getByRole("button", { name: "See My Matches" }).click();
-  await expect(page.getByRole("heading", { name: "Dogs that may fit your lifestyle." })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "See my matches" }).click();
+  await expect(page.getByRole("heading", { name: "Meet your kind of dog." })).toBeVisible();
 
   const mapleCard = getResultCard(page, "Maple");
   const resultsScore = await getCardPercentage(mapleCard);
@@ -251,28 +284,24 @@ test("anonymous quiz stays local across refresh, results, profile, edit, and res
   await page.getByRole("link", { name: /back to matches/i }).click();
   await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
-  await expect(page.getByText("5/5 answered")).toBeVisible();
-  await page.getByRole("button", { name: "Deeper questions →" }).click();
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "Personalize my matches" }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=refine&edit=1`));
-  await expect(
-    page.locator('[data-quiz-question="dog_social_preference"] [aria-pressed="true"]')
-  ).toHaveCount(1);
+  await expect(page.locator('[data-quiz-question="dog_social_preference"] input:checked')).toHaveCount(1);
 
   await page.getByRole("button", { name: "← Back to essentials" }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers`));
-  await expect(page.getByText("5/5 answered")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
 
-  await page.getByRole("button", { name: "Reset answers" }).click();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Confirm reset answers" })
     .getByRole("button", { name: "Reset", exact: true })
     .click();
 
   await expect(page).not.toHaveURL(new RegExp(`session=${sessionId}(?:&|$)`));
-  await expect(page.getByText("0/5 answered")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  );
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /0 answered/);
+  await expect(page.locator('[data-quiz-question="size_preference"] input:checked')).toHaveCount(0);
   await expect(page.getByText(/couldn.t save your quiz/i)).toHaveCount(0);
 });
 
@@ -284,11 +313,10 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
     waitUntil: "domcontentloaded",
   });
   await answerEssentialQuiz(page);
-  await page.getByRole("button", { name: "Deeper questions →" }).click();
-  await page
-    .getByRole("button", { name: "Must be very dog-friendly", exact: true })
-    .click();
-  await page.getByRole("button", { name: "See My Matches" }).click();
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "Personalize my matches" }).click();
+  await chooseQuizAnswer(page, "dog_social_preference", "Must be very dog-friendly");
+  await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Shelter or rescue").selectOption({ label: "Great Lakes Dog Rescue (2)" });
@@ -320,8 +348,8 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
   await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
   await expect(page.getByRole("button", { name: "Update Matches", exact: true })).toBeVisible();
-  await expect(page.getByText("5/5 answered")).toBeVisible();
-  await page.getByRole("button", { name: "Any size / flexible", exact: true }).click();
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
+  await chooseQuizAnswer(page, "size_preference", "Any size / flexible");
   await page.getByRole("button", { name: "← Back to results", exact: true }).click();
 
   const answersAfterDiscard = await page.evaluate((id) => JSON.parse(
@@ -339,11 +367,10 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
   }
 
   await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
-  await page.getByRole("button", { name: "Any size / flexible", exact: true }).click();
-  await page.getByRole("button", { name: "Deeper questions →" }).click();
-  await expect(
-    page.locator('[data-quiz-question="dog_social_preference"] [aria-pressed="true"]')
-  ).toHaveCount(1);
+  await chooseQuizAnswer(page, "size_preference", "Any size / flexible");
+  await continueToQuizQuestion(page, "potty_requirement");
+  await page.getByRole("button", { name: "Personalize my matches" }).click();
+  await expect(page.locator('[data-quiz-question="dog_social_preference"] input:checked')).toHaveCount(1);
   await page.getByRole("button", { name: "Update Matches", exact: true }).click();
 
   const answersAfterUpdate = await page.evaluate((id) => JSON.parse(

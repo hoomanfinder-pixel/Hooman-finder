@@ -20,7 +20,7 @@ export default function NotFound() {
         </p>
         <Link
           to="/dogs"
-          className="mt-8 inline-flex rounded-full bg-[#183D35] px-6 py-3 font-semibold text-[#F3C982]"
+          className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[#183D35] px-6 py-3 font-semibold text-[#F3C982]"
         >
           Browse current adoptable dogs
         </Link>

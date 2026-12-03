@@ -36,10 +36,43 @@ function ScrollToTop() {
 export default function App() {
   const location = useLocation();
   const hasMounted = useRef(false);
+  const routeRef = useRef(null);
 
   useEffect(() => {
     hasMounted.current = true;
   }, []);
+
+  useEffect(() => {
+    const route = routeRef.current;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!route || reducedMotion || !("IntersectionObserver" in window)) return undefined;
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -6%", threshold: 0.02 });
+
+    function observeRevealItems(node) {
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.matches("[data-site-reveal]")) observer.observe(node);
+      node.querySelectorAll("[data-site-reveal]").forEach((item) => observer.observe(item));
+    }
+
+    route.classList.add("hf-motion-ready");
+    observeRevealItems(route);
+    const mutationObserver = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => mutation.addedNodes.forEach(observeRevealItems));
+    });
+    mutationObserver.observe(route, { childList: true, subtree: true });
+    return () => {
+      mutationObserver.disconnect();
+      observer.disconnect();
+      route.classList.remove("hf-motion-ready");
+    };
+  }, [location.pathname]);
 
   return (
     <>
@@ -48,6 +81,7 @@ export default function App() {
           not hide the first paint behind it on a direct page load. */}
       <div
         key={location.pathname}
+        ref={routeRef}
         className={hasMounted.current ? "hf-page-enter" : undefined}
       >
         <Suspense

@@ -113,7 +113,9 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     { width: 390, height: 844 },
     { width: 430, height: 932 },
     { width: 768, height: 1024 },
+    { width: 1024, height: 900 },
     { width: 1440, height: 1000 },
+    { width: 1920, height: 1080 },
   ];
 
   for (const viewport of viewports) {
@@ -121,14 +123,11 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     await expect(
-      page.getByRole("heading", { name: "Find a rescue dog who fits your life." })
+      page.getByRole("heading", { name: "Find your kind of dog." })
     ).toBeVisible();
     await expect(page.getByRole("img", { name: "Hooman Finder" }).first()).toBeVisible();
 
-    const primaryCta = page.getByRole("link", {
-      name: "Take the Matching Quiz",
-      exact: true,
-    });
+    const primaryCta = page.locator("[data-home-primary-cta]");
     await expect(primaryCta).toBeVisible();
     await expect(primaryCta).toHaveAttribute("href", "/quiz");
     await expect(
@@ -136,6 +135,32 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     ).toHaveAttribute("href", "/dogs");
     const ctaBox = await primaryCta.boundingBox();
     expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height);
+
+    const faceAndHeadlineOverlap = await page.evaluate(() => {
+      const img = document.querySelector("[data-home-hero-photo] img");
+      const headline = document.querySelector("#home-hero-title");
+      const box = img.getBoundingClientRect();
+      const cover = getComputedStyle(img).objectFit === "cover";
+      const scale = cover
+        ? Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight)
+        : Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+      const renderedWidth = img.naturalWidth * scale;
+      const renderedHeight = img.naturalHeight * scale;
+      const objectPosition = getComputedStyle(img).objectPosition.split(" ");
+      const imageLeft = box.left + (box.width - renderedWidth) * (parseFloat(objectPosition[0]) / 100);
+      const imageTop = box.top + (box.height - renderedHeight) * (parseFloat(objectPosition[1]) / 100);
+      const title = headline.getBoundingClientRect();
+      const face = {
+        left: imageLeft + renderedWidth * 0.14,
+        right: imageLeft + renderedWidth * 0.86,
+        top: imageTop + renderedHeight * 0.02,
+        bottom: imageTop + renderedHeight * 0.4,
+      };
+      return title.left < face.right && title.right > face.left && title.top < face.bottom && title.bottom > face.top;
+    });
+    expect(faceAndHeadlineOverlap, `headline must leave the dog's face clear at ${viewport.width}px`).toBe(false);
+    await expect(page.locator("[data-home-hero-photo] img")).toHaveJSProperty("complete", true);
+    expect(await page.locator("[data-home-hero-photo] img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
@@ -145,6 +170,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
         (sections) => sections.map((section) => section.getAttribute("aria-labelledby"))
       );
       expect(sectionOrder).toEqual([
+        "home-hero-title",
         "adoptable-dogs-title",
         "how-it-works-title",
         "why-lifestyle-title",
@@ -189,6 +215,9 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       page.getByRole("heading", { name: "Your next chapter could have four paws." })
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Clear about what we know." })).toBeVisible();
+    await expect(page.getByText("public dog listings")).toBeVisible();
+    await expect(page.getByText("shelters & rescues represented")).toBeVisible();
+    await expect(page.getByText(/^Snapshot:/)).toBeVisible();
     await expect(page.getByRole("link", { name: "View all dogs", exact: true })).toHaveAttribute(
       "href",
       "/dogs"
@@ -206,7 +235,7 @@ test("homepage content remains visible when reduced motion is requested", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByRole("heading", { name: "Find a rescue dog who fits your life." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find your kind of dog." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your next chapter could have four paws." })).toBeVisible();
 });

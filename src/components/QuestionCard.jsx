@@ -7,7 +7,7 @@ export default function QuestionCard({
   question,
   value,
   onChange,
-  number = null,
+  headingRef,
 }) {
   const multiple =
     question.multiple === true ||
@@ -23,13 +23,14 @@ export default function QuestionCard({
       value={value}
       onChange={onChange}
       exclusiveValues={question.exclusiveValues || []}
-      number={number}
       rankingDisclosure={questionAffectsMatchRanking(question.id)
         ? ""
         : "Saved for context · does not currently affect fit scores or ranking."}
       inputMode={question.inputMode}
       placeholder={question.placeholder}
       type={question.type}
+      questionId={question.id}
+      headingRef={headingRef}
     />
   );
 }

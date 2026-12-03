@@ -21,9 +21,9 @@ export default function Terms() {
         </h1>
         <p className="mt-2 text-sm text-[#6F6A66]">Last updated: June 6, 2026</p>
 
-        <div className="mt-6 space-y-6 rounded-2xl border border-[#C7D4BB] bg-white p-6 text-[#6F6A66] shadow-sm">
+        <div className="mt-6 divide-y divide-[#183D35]/12 border-y border-[#183D35]/12 text-[#6F6A66]">
           <section>
-            <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Use of the Site</h2>
+            <h2 className="pt-5 font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">Use of the Site</h2>
             <p className="mt-2">
               Hooman Finder is a dog adoption discovery and matching website. The quiz is
               intended to suggest potential matches based on your answers and available dog
@@ -31,7 +31,7 @@ export default function Terms() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Adoption Information</h2>
             <p className="mt-2">
               Adoption availability, fees, requirements, and dog details are provided by
@@ -40,7 +40,7 @@ export default function Terms() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">No Official Authority</h2>
             <p className="mt-2">
               Hooman Finder does not provide medical, legal, veterinary, behavioral, or official
@@ -49,7 +49,7 @@ export default function Terms() {
             </p>
           </section>
 
-          <section>
+          <section className="py-5">
             <h2 className="font-['Fraunces',serif] text-lg font-semibold text-[#183D35]">Contact</h2>
             <p className="mt-2">
               Questions can be sent to{" "}

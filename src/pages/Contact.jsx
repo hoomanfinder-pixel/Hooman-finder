@@ -17,15 +17,16 @@ export default function Contact() {
       />
       <SiteHeader ctas={[{ label: "Take the quiz", to: "/quiz", variant: "primary" }]} />
 
-      <main className="mx-auto max-w-3xl w-full px-4 py-10 flex-1">
-        <h1 className="font-['Fraunces',serif] text-3xl font-semibold tracking-tight text-[#183D35]">
+      <main className="mx-auto max-w-3xl w-full px-4 py-7 sm:py-10 flex-1">
+        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.24em] text-[#946B42]">We’re here to help</p>
+        <h1 className="font-['Fraunces',serif] text-4xl font-semibold leading-[1.04] tracking-[-0.025em] text-[#183D35]">
           Contact
         </h1>
         <p className="mt-2 text-[#6F6A66]">
           Questions, comments, or suggestions? Email us anytime:
         </p>
 
-        <div className="mt-6 rounded-2xl border border-[#C7D4BB] bg-white p-6 shadow-sm">
+        <div className="mt-6 border-y border-[#183D35]/12 py-5">
           <div className="text-sm font-semibold text-[#183D35]">Email</div>
 
           <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -38,7 +39,7 @@ export default function Contact() {
 
             <button
               onClick={() => navigator.clipboard?.writeText("info@hoomanfinder.com")}
-              className="inline-flex items-center justify-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#183D35] border border-[#C7D4BB] hover:bg-[#EFE8DC]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-white/65 px-4 py-2 text-sm font-semibold text-[#183D35] border border-[#C7D4BB] hover:bg-[#EFE8DC]"
             >
               Copy email
             </button>
@@ -52,7 +53,7 @@ export default function Contact() {
         <div className="mt-6 flex items-center gap-3">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-semibold text-[#F3C982] hover:bg-[#12332C]"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-2.5 text-sm font-semibold text-[#F3C982] hover:bg-[#12332C]"
           >
             Back to home
           </Link>
