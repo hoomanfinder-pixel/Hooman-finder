@@ -168,32 +168,35 @@ async function main() {
       async loadHomepage() {
         const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 30_000 });
         if (!response || response.status() >= 400) throw new Error(`Homepage returned HTTP ${response?.status() || "unknown"}`);
-        await page.getByRole("heading", { name: "Find a rescue dog who fits your life." }).waitFor({ state: "visible", timeout: 15_000 });
+        await page.getByRole("heading", { name: "Find your kind of dog." }).waitFor({ state: "visible", timeout: 15_000 });
       },
       async loadQuiz() {
-        await page.getByRole("link", { name: "Take the Matching Quiz", exact: true }).first().click();
+        await page.locator("[data-home-primary-cta]").click();
         await page.waitForURL(/\/quiz(?:\?|$)/, { timeout: 15_000 });
         await page.getByRole("heading", { name: "Find an adoptable dog that fits your lifestyle" }).waitFor({ state: "visible", timeout: 15_000 });
-        const essentialQuestions = page.locator('[data-quiz-question]');
-        await essentialQuestions.first().waitFor({ state: "visible", timeout: 15_000 });
-        if (await essentialQuestions.count() < 5) throw new Error("Fewer than five essential quiz questions were rendered.");
+        await page.locator('[data-quiz-question]').first().waitFor({ state: "visible", timeout: 15_000 });
+        await page.getByRole("progressbar", { name: "Essentials quiz progress" }).waitFor({ state: "visible", timeout: 15_000 });
       },
       async completeQuiz() {
-        for (const answer of [
+        const answers = [
           "Medium",
           "Adult (2 to 6)",
           "No children in the home",
           "No other animals / not important",
           "Doesn’t matter / I’m open to training",
-        ]) {
-          await page.getByRole("button", { name: answer, exact: true }).click();
+        ];
+        for (const [index, answer] of answers.entries()) {
+          const question = page.locator("[data-quiz-question]");
+          await question.locator("label").filter({ hasText: answer }).click();
+          if (index < answers.length - 1) await page.getByRole("button", { name: "Continue", exact: true }).click();
         }
-        await page.getByText("5/5 answered").waitFor({ state: "visible", timeout: 10_000 });
-        await page.getByRole("button", { name: "See My Matches" }).click();
+        const progressText = await page.getByRole("progressbar", { name: "Essentials quiz progress" }).getAttribute("aria-valuetext");
+        if (progressText !== "Question 5 of 5; 5 answered") throw new Error("Essential quiz progress did not reach five answered questions.");
+        await page.getByRole("button", { name: "See my matches", exact: true }).click();
       },
       async waitForMatch() {
         await page.waitForURL(/\/results\?session=/, { timeout: MATCH_TIMEOUT_MS });
-        await page.getByRole("heading", { name: "Dogs that may fit your lifestyle." }).waitFor({ state: "visible", timeout: MATCH_TIMEOUT_MS });
+        await page.getByRole("heading", { name: "Meet your kind of dog." }).waitFor({ state: "visible", timeout: MATCH_TIMEOUT_MS });
         const links = page.locator('article[aria-label$="match result"] a[aria-label^="View profile for"]');
         await links.first().waitFor({ state: "visible", timeout: MATCH_TIMEOUT_MS });
         const hrefs = (await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))).filter(Boolean);
