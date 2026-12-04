@@ -21,6 +21,20 @@ for (const concept of ["cinematic", "matching"]) {
       await expect(lifestyleSignals).toContainText("Home");
       await expect(lifestyleSignals).toContainText("Routine");
       await expect(lifestyleSignals).toContainText("Care");
+      if (viewport.width < 1200) {
+        await lifestyleSignals.evaluate(async (element) => {
+          await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {})));
+        });
+        const [signals, description, actions, note] = await Promise.all([
+          lifestyleSignals.boundingBox(),
+          page.locator(".hf-editorial-description").boundingBox(),
+          page.locator(".hf-editorial-actions").boundingBox(),
+          page.locator(".hf-editorial-note").boundingBox(),
+        ]);
+        expect(signals.y).toBeGreaterThanOrEqual(description.y + description.height);
+        expect(signals.y + signals.height).toBeLessThanOrEqual(actions.y);
+        expect(actions.y + actions.height).toBeLessThanOrEqual(note.y);
+      }
     } else {
       await expect(page.getByRole("complementary", { name: "Lifestyle details that shape a search" })).toHaveCount(0);
     }
