@@ -12,6 +12,7 @@ import { decodeHtmlEntities } from "../utils/decodeHtmlEntities";
 import { truncateAtWord } from "../utils/truncateAtWord";
 import { getTraitDisplay } from "../lib/traitDisplay";
 import { getChildFitChip } from "../lib/childCompatibility";
+import { MapPinIcon } from "./Icons";
 import {
   formatFitScore,
   getEvidenceLabels,
@@ -389,7 +390,6 @@ export default function DogCard({
   sessionId = null,
   variant = "grid",
   rank = null,
-  isExactTie = false,
 }) {
   const [openModal, setOpenModal] = useState(false);
   const [saved, setSaved] = useState(() => isSavedId(dog?.id));
@@ -698,13 +698,6 @@ export default function DogCard({
   }
 
   if (cardVariant === "match") {
-    const rankLabel = matchState.kind === "match"
-      ? isExactTie
-        ? "Tied fit score"
-        : rank === 1
-        ? "Top potential fit"
-        : `#${rank || "?"} potential fit`
-      : "";
     const primaryReason = matchState.reasons?.[0] || "";
     const locationLabel = displayLocation(dog);
 
@@ -732,12 +725,6 @@ export default function DogCard({
 
             <div className="pointer-events-none absolute left-3 right-[4.75rem] top-3 flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-wrap gap-2">
-                {rankLabel ? (
-                  <span className="inline-flex min-h-7 items-center rounded-full bg-white/92 px-3 py-1 text-[10px] font-black uppercase tracking-[0.11em] text-[#183D35] shadow-sm backdrop-blur">
-                    {rankLabel}
-                  </span>
-                ) : null}
-
                 {urgency !== "Standard" ? (
                   <span
                     className={[
@@ -773,27 +760,20 @@ export default function DogCard({
             </p>
 
             <p className="mt-1 text-sm leading-5 text-[#6F6A66]">
-              <span aria-hidden="true">📍 </span>{locationLabel}
+              <MapPinIcon className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />{locationLabel}
             </p>
 
             {showMatch && tier ? (
               <section
-                className="mt-3 border-y border-[#183D35]/10 py-3"
-                aria-label={[matchState.pillText, fitScoreScope.prominent].filter(Boolean).join(". ")}
+                className="mt-3 border-t border-[#183D35]/10 pt-3"
+                aria-label={[tier.label, matchState.subhead, formatFitScore(scorePct), fitScoreScope.prominent].filter(Boolean).join(". ")}
               >
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#527166]">
-                    {tier.label}
-                  </p>
-                  <p className="shrink-0 font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">
-                    {matchState.kind === "match" ? formatFitScore(scorePct) : matchState.pillText}
-                  </p>
-                </div>
-                {matchState.kind === "match" && fitScoreScope.summary ? (
-                  <p className="mt-1.5 text-xs font-semibold leading-5 text-[#6F6A66]">
-                    {fitScoreScope.summary} This is not a complete compatibility assessment.
-                  </p>
-                ) : null}
+                <p className="font-['Fraunces',serif] text-lg font-semibold leading-6 text-[#183D35]">
+                  {tier.label}
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#6F6A66]">
+                  {matchState.kind === "match" ? formatFitScore(scorePct) : matchState.pillText}
+                </p>
               </section>
             ) : null}
 
@@ -811,10 +791,7 @@ export default function DogCard({
 
             {primaryReason ? (
               <div className="mt-3 text-sm leading-5 text-[#183D35]">
-                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#527166]">
-                  Why this dog may fit
-                </div>
-                <p className="mt-1 font-semibold">{primaryReason}</p>
+                <p className="font-semibold">{primaryReason}</p>
               </div>
             ) : (
               <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#6F6A66]">

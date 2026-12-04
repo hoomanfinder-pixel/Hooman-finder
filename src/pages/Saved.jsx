@@ -1,6 +1,6 @@
 // src/pages/Saved.jsx
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import DogCard from "../components/DogCard";
 import SEO from "../components/SEO";
@@ -42,7 +42,6 @@ function readSavedIds() {
 }
 
 export default function Saved() {
-  const navigate = useNavigate();
 
   const [savedIds, setSavedIds] = useState(() => readSavedIds());
   const [loading, setLoading] = useState(true);
@@ -125,7 +124,6 @@ export default function Saved() {
     };
   }, [savedIds]);
 
-  const count = useMemo(() => dogs.length, [dogs]);
   const unavailableCount = missingIds.length + unavailableIds.length;
 
   function clearUnavailableSaves() {
@@ -169,14 +167,6 @@ export default function Saved() {
       />
       <header className="sticky top-0 z-50 border-b border-[#183D35]/10 bg-[#F5F1E9]/92 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
-          >
-            ← Back
-          </button>
-
           <Link to="/" className="shrink-0" aria-label="Go home">
             <img
               src="/logo-180.png"
@@ -202,19 +192,15 @@ export default function Saved() {
 
       <main className="mx-auto w-full max-w-6xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-6">
         <section data-site-reveal className="border-b border-[#183D35]/12 pb-5 sm:pb-7">
-          <Link to="/dogs" className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.2em] text-[#6F6A66] hover:text-[#183D35]">
-            ← Continue browsing
-          </Link>
-
-          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.27em] text-[#946B42]">Your shortlist</p>
               <h1 className="mt-1 font-['Fraunces',serif] text-[2.55rem] font-semibold leading-[1.02] tracking-[-0.025em] text-[#183D35] sm:text-6xl">
                 Saved dogs
               </h1>
 
-              <p className="mt-2 max-w-xl text-sm leading-6 text-[#6F6A66] sm:text-base">
-                A thoughtful shortlist to revisit. Open a profile to learn more and continue with the shelter or rescue.
+              <p className="mt-1 max-w-xl text-sm leading-5 text-[#6F6A66] sm:text-base sm:leading-6">
+                Revisit a favorite or continue directly with its shelter or rescue.
               </p>
             </div>
 
@@ -226,11 +212,6 @@ export default function Saved() {
             </Link>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6F6A66]">
-            <span className="shrink-0 rounded-full bg-white/70 px-3 py-2 ring-1 ring-[#183D35]/10">
-              {count} saved dog{count === 1 ? "" : "s"}
-            </span>
-          </div>
         </section>
 
         {loading ? (
@@ -301,17 +282,7 @@ export default function Saved() {
             </div>
           </div>
         ) : (
-          <section className="mt-4" data-site-reveal>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#6F6A66]">
-                Saved picks
-              </h2>
-
-              <span className="rounded-full border border-[#183D35]/10 bg-white/58 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6F6A66]">
-                {count} saved
-              </span>
-            </div>
-
+          <section className="mt-3" data-site-reveal>
             <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
               {dogs.map((dog) => (
                 <DogCard key={dog.id} dog={dog} showMatch={false} variant="saved" />

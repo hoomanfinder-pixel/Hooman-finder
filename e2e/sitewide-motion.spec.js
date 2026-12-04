@@ -7,7 +7,7 @@ test.describe("mobile navigation motion", () => {
   test("opens accessibly, closes on Escape, and keeps focus on its trigger", async ({ page }) => {
     await page.goto("/");
     const trigger = page.locator('button[aria-controls="hf-mobile-navigation"]');
-    const menu = page.getByRole("navigation", { name: "Site links" });
+    const menu = page.getByRole("navigation", { name: "Site navigation" });
 
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await trigger.click();
@@ -23,13 +23,13 @@ test.describe("mobile navigation motion", () => {
 
 test("browse sections reveal as they enter view and remain visible with reduced motion", async ({ page }) => {
   await page.goto("/dogs");
-  const browseHeading = page.getByRole("heading", { name: "Browse current adoptable rescue dogs." });
+  const browseHeading = page.getByRole("heading", { name: "Find adoptable dogs." });
   await expect(browseHeading).toBeVisible();
   await expect(browseHeading.locator("xpath=ancestor::section[1]")).toHaveClass(/is-visible/);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dogs");
-  await expect(page.getByRole("heading", { name: "Browse current adoptable rescue dogs." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find adoptable dogs." })).toBeVisible();
   await expect(page.locator("[data-site-reveal]").first()).not.toHaveCSS("opacity", "0");
 });
 

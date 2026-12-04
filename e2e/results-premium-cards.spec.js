@@ -57,7 +57,8 @@ test("premium cards qualify scores and preserve evidence, cautions, order, and p
     "href",
     /\/dog\/e2e-premium-caution/
   );
-  await expect(page.getByText("This is not a complete compatibility assessment.").first()).toBeVisible();
+  await expect(page.getByText(/scores are not adoption odds/i)).toBeVisible();
+  await expect(page.getByText(/Scores compare \d+ answered matching preferences/i)).toBeVisible();
 });
 
 test("save control is dog-specific, stateful, announced, and keeps the storage format", async ({

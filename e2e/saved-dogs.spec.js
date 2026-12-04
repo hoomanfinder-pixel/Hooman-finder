@@ -36,7 +36,7 @@ test("saved dogs renders public saves and removes a dog without leaving the page
   await openSavedDogs(page, [dogFixtures[0].id]);
 
   await expect(page.getByRole("heading", { name: "Maple" })).toBeVisible();
-  await expect(page.getByText("1 saved dog", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 saved dog", { exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Remove Maple from saved dogs" }).click();
 

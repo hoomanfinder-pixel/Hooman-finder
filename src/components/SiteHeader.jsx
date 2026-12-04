@@ -2,6 +2,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import SiteNavMenu from "./SiteNavMenu";
+import { ArrowLeftIcon } from "./Icons";
 
 const CTA_VARIANTS = {
   primary: "bg-[#183D35] text-[#F3C982] hover:bg-[#12332C]",
@@ -19,9 +20,9 @@ export default function SiteHeader({ back = null, ctas = [] }) {
         {back ? (
           <Link
             to={back.to}
-            className="shrink-0 text-sm font-semibold text-[#183D35] hover:underline"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-[#183D35] hover:underline"
           >
-            ← {back.label}
+            <ArrowLeftIcon /> {back.label}
           </Link>
         ) : (
           <Link

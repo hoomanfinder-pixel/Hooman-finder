@@ -395,13 +395,11 @@ export default function Dogs() {
           </p>
 
           <h1 className="mt-1.5 max-w-2xl font-['Fraunces',serif] text-[1.75rem] font-semibold leading-[1.05] text-[#183D35] sm:text-4xl">
-            Browse current adoptable rescue dogs.
+            Find adoptable dogs.
           </h1>
 
           <p className="mt-1.5 max-w-2xl text-[13px] leading-5 text-[#6F6A66] sm:text-base sm:leading-6">
-            These current dogs are listed through shelters and rescues represented on
-            Hooman Finder. Open a profile for confirmed details and the official adoption link,
-            or take the quiz for guided matches.
+            Browse real shelter listings. Open a profile for details and the official adoption link.
           </p>
         </section>
 
@@ -637,7 +635,7 @@ export default function Dogs() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+            <div data-testid="dog-grid" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {visibleDogs.map((dog) => (
                 <DogCard
                   key={dog.id}

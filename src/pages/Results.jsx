@@ -7,6 +7,7 @@ import DogGridSkeleton from "../components/DogGridSkeleton";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
 import SiteNavMenu from "../components/SiteNavMenu";
+import { ArrowLeftIcon } from "../components/Icons";
 
 import {
   DEFAULT_RESULT_FILTERS,
@@ -26,7 +27,6 @@ import {
 import { getDogSourceFilterId, getDogSourceName } from "../lib/dogSource";
 import {
   getFitScoreScope,
-  getRankingSignalKey,
   hasRealFitScore,
 } from "../lib/matchPresentation";
 import { trackQuizComplete, trackResultsView } from "../lib/googleAnalytics";
@@ -297,24 +297,8 @@ export default function Results() {
     [filteredRows, visibleMatchCount]
   );
 
-  const exactTieCounts = useMemo(() => {
-    const counts = new Map();
-    filteredRows.forEach((row) => {
-      if (!hasRealFitScore(row.scorePct, row.breakdown)) return;
-      const key = getRankingSignalKey(row);
-      counts.set(key, (counts.get(key) || 0) + 1);
-    });
-    return counts;
-  }, [filteredRows]);
-
   const scoredResult = rankedRows.find((row) => hasRealFitScore(row.scorePct, row.breakdown));
   const fitScoreScope = getFitScoreScope(scoredResult?.breakdown);
-  const leadingTieCount = filteredRows.length && hasRealFitScore(
-    filteredRows[0]?.scorePct,
-    filteredRows[0]?.breakdown
-  )
-    ? exactTieCounts.get(getRankingSignalKey(filteredRows[0])) || 1
-    : 1;
 
   const activeFilterCount = [
     rescueFilter !== "all",
@@ -446,7 +430,7 @@ export default function Results() {
               to="/dogs"
               className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.18em] text-[#6F6A66] transition hover:text-[#183D35]"
             >
-              ← Back to browse
+              <ArrowLeftIcon className="mr-1.5 h-4 w-4" /> Back to browse
             </Link>
             {!loading && !err ? (
               <p className="text-right text-xs font-bold text-[#527166]" aria-live="polite">
@@ -505,19 +489,13 @@ export default function Results() {
               )}
 
               <p className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66] sm:text-xs">
-                Listing details may be incomplete or estimated, and fit scores are not adoption odds. Confirm important traits with the shelter or foster.
+                Listing details may be incomplete or estimated. Confirm important traits with the shelter or foster; scores are not adoption odds.
               </p>
 
-              {fitScoreScope.summary ? (
+              {fitScoreScope.count > 0 ? (
                 <p className="mt-1 max-w-2xl text-[10px] leading-4 text-[#6F6A66]">
-                  {fitScoreScope.summary}
+                  Scores compare {fitScoreScope.count} answered matching {fitScoreScope.count === 1 ? "preference" : "preferences"}.
                 </p>
-              ) : null}
-
-              {leadingTieCount > 1 ? (
-                <div className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66]">
-                  <p>{leadingTieCount} dogs share the leading fit score; their order within this tied group does not indicate a stronger fit.</p>
-                </div>
               ) : null}
 
             </div>
@@ -741,7 +719,6 @@ export default function Results() {
                   sessionId={sessionId}
                   variant="match"
                   rank={idx + 1}
-                  isExactTie={(exactTieCounts.get(getRankingSignalKey(row)) || 0) > 1}
                 />
               ))}
             </div>

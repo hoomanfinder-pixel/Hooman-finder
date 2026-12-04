@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import DogCard from "../components/DogCard";
 import SiteHeader from "../components/SiteHeader";
+import { ArrowLeftIcon } from "../components/Icons";
 import SiteFooter from "../components/SiteFooter";
 import { filterPublicDogs } from "../lib/dogVisibility";
 import { normalizeExternalUrl } from "../lib/urlSafety";
@@ -161,7 +162,7 @@ export default function Shelter() {
           onClick={() => navigate(-1)}
           className="text-sm text-[#6F6A66] hover:text-[#183D35]"
         >
-          ← Back
+          <span className="inline-flex min-h-11 items-center gap-1.5"><ArrowLeftIcon /> Back</span>
         </button>
 
         {/* Shelter header */}

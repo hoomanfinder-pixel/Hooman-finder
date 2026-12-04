@@ -58,7 +58,7 @@ test("homepage navigates to browse dogs", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/dogs$/);
   await expect(
-    page.getByRole("heading", { name: "Browse current adoptable rescue dogs." }),
+    page.getByRole("heading", { name: "Find adoptable dogs." }),
   ).toBeVisible();
   await expect(page.getByText("2 available dogs")).toBeVisible();
 });

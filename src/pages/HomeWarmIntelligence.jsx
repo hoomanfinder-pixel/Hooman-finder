@@ -183,10 +183,17 @@ async function fetchHomepageDogs() {
 }
 
 export default function HomeWarmIntelligence() {
+  const [heroConcept, setHeroConcept] = useState("cinematic");
   const [featuredDogs, setFeaturedDogs] = useState([]);
   const [unavailableDogIds, setUnavailableDogIds] = useState(() => new Set());
   const [dogLoadLoading, setDogLoadLoading] = useState(true);
   const [dogLoadFailed, setDogLoadFailed] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("hero") === "matching") {
+      setHeroConcept("matching");
+    }
+  }, []);
   const pageRef = useRef(null);
   const carouselRef = useRef(null);
 
@@ -278,22 +285,34 @@ export default function HomeWarmIntelligence() {
       </header>
 
       <main>
-        <section className="hf-editorial-hero" aria-labelledby="home-hero-title">
+        <section className="hf-editorial-hero" data-hero-concept={heroConcept} aria-labelledby="home-hero-title">
           <div className="hf-editorial-hero-inner">
-            <p aria-hidden="true" className="hf-editorial-wordmark">GOOD</p>
             <div className="hf-editorial-copy" data-home-hero-copy>
               <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> A more thoughtful way to adopt</p>
               <h1 id="home-hero-title" className="hf-editorial-title">Find your<br /><em>kind of dog.</em></h1>
             </div>
             <figure className="hf-editorial-figure" data-home-hero-photo>
-              <picture className="hf-editorial-image">
-                <source type="image/webp" srcSet="/editorial-dog-portrait.webp" />
-                <img src="/editorial-dog-portrait.png" alt="Illustrative portrait of a mixed-breed dog; not a specific adoptable dog" width="1024" height="1536" fetchPriority="high" className="hf-editorial-dog" />
-              </picture>
-              <figcaption>Editorial illustration · Not a listing</figcaption>
+              <img
+                src="/founder-dogs-hero-1024.webp"
+                srcSet="/founder-dogs-hero-768.webp 768w, /founder-dogs-hero-1024.webp 1024w, /founder-dogs-hero.webp 1536w"
+                sizes="(max-width: 639px) 100vw, (max-width: 1199px) 740px, 66vw"
+                alt="Brand portrait of Angel and Enzo, the founder's dogs; they are not available adoption listings."
+                width="1536"
+                height="1024"
+                fetchPriority="high"
+                className="hf-editorial-dog"
+              />
             </figure>
             <div className="hf-editorial-support">
               <p className="hf-editorial-description">Discover rescue dogs matched to your home, routine and lifestyle.</p>
+              {heroConcept === "matching" ? (
+                <aside className="hf-match-signals" aria-label="Lifestyle details that shape a search">
+                  <span className="hf-match-signals-label">Your everyday, in focus</span>
+                  <div className="hf-match-signals-rail" aria-hidden="true">
+                    <span>Home</span><i /><span>Routine</span><i /><span>Care</span>
+                  </div>
+                </aside>
+              ) : null}
               <div className="hf-editorial-actions">
                 <Link data-home-primary-cta to="/quiz" className="hf-editorial-cta">Find my matches <ArrowIcon className="h-4 w-4" /></Link>
                 <Link to="/dogs" className="hf-editorial-browse">Browse adoptable dogs</Link>
