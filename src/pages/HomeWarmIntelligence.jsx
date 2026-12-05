@@ -359,7 +359,23 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="hf-home-steps relative -mt-8 rounded-t-[2.75rem] bg-[#F7F5EF] px-5 pb-20 pt-16 sm:-mt-12 sm:rounded-t-[4.5rem] sm:px-8 sm:pb-24 sm:pt-24 lg:px-12" aria-labelledby="how-it-works-title">
+        <section className="hf-home-mission px-4 py-5 sm:px-8 sm:py-8 lg:px-12" aria-labelledby="mission-card-title">
+          <div className="mx-auto max-w-[1180px]" data-home-reveal>
+            <div className="hf-mission-card relative grid gap-3 rounded-[1.75rem] border border-[#2690C0]/10 bg-[#E3F3F9] px-5 py-5 shadow-[0_14px_36px_rgba(18,61,86,0.06)] sm:grid-cols-[1fr_auto] sm:items-center sm:gap-8 sm:rounded-[2.25rem] sm:px-8 sm:py-7">
+              <div className="max-w-3xl">
+                <p className="text-[10px] font-black uppercase tracking-[0.17em] text-[#176A8D]">More than a match</p>
+                <h2 id="mission-card-title" className="mt-2 pr-9 font-['Inter',sans-serif] text-[1.55rem] font-bold leading-tight tracking-[-0.045em] text-[#123D56] sm:pr-0 sm:text-3xl">Second chances. Better beginnings.</h2>
+                <p className="mt-2.5 max-w-3xl text-[13px] leading-[1.6] text-[#395B6C] sm:mt-3 sm:text-sm sm:leading-6">Every rescue dog deserves a home where they can thrive. By matching dogs with people whose lifestyles complement their needs, we're working toward more successful adoptions, fewer returns, and more dogs finding lasting homes.</p>
+              </div>
+              <svg className="hf-mission-heart absolute right-5 top-4 h-8 w-8 shrink-0 text-[#176A8D] sm:static sm:h-10 sm:w-10" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                <path d="M20.1 33.2S6.8 25.7 6.8 15.8c0-4 2.8-6.7 6.3-6.7 3.1 0 5.1 1.8 6.9 4.5 1.8-2.7 3.8-4.5 6.9-4.5 3.5 0 6.3 2.7 6.3 6.7 0 9.9-13.2 17.4-13.2 17.4Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M7.8 6.7 6.5 4.8M32.1 7.1l1.4-1.8" stroke="#EAA16A" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <section className="hf-home-steps relative mt-0 rounded-t-[2.75rem] bg-[#F7F5EF] px-5 pb-20 pt-16 sm:-mt-12 sm:rounded-t-[4.5rem] sm:px-8 sm:pb-24 sm:pt-24 lg:px-12" aria-labelledby="how-it-works-title">
           <div className="mx-auto max-w-[1180px]" data-home-reveal>
             <div className="max-w-2xl">
               <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#176B91]">How it works</p>
@@ -402,7 +418,6 @@ export default function HomeWarmIntelligence() {
                 <div key={title} className="grid grid-cols-[34px_76px_1fr] gap-3 py-4 sm:grid-cols-[38px_92px_1fr] sm:py-5"><span className="text-[11px] font-black text-[#176B91]">0{index + 1}</span><h3 className="text-sm font-bold text-[#294F46]">{title}</h3><p className="text-sm leading-6 text-[#53655E]">{text}</p></div>
               ))}
             </div>
-            <p className="mt-7 max-w-3xl text-xs leading-5 text-[#5C6E67]">Hooman Finder’s mission is to support more informed conversations and help reduce unsuitable matches and returns. It does not predict or guarantee adoption outcomes.</p>
           </div>
         </section>
 

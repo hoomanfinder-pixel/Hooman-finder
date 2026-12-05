@@ -104,6 +104,28 @@ test("homepage uses only a dog's own valid photos and excludes cards with no wor
   );
 });
 
+test("mission card follows adoptable dogs and precedes how-it-works without repeating mission copy", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const mission = page.locator('section[aria-labelledby="mission-card-title"]');
+  await expect(mission.getByText("More than a match")).toBeVisible();
+  await expect(mission.getByRole("heading", { name: "Second chances. Better beginnings." })).toBeVisible();
+  await expect(mission).toContainText("Every rescue dog deserves a home where they can thrive.");
+  await expect(page.getByText("Hooman Finder’s mission is to support more informed conversations")).toHaveCount(0);
+
+  const sectionOrder = await page.locator("main > section[aria-labelledby]").evaluateAll((sections) =>
+    sections.map((section) => section.getAttribute("aria-labelledby"))
+  );
+  expect(sectionOrder.indexOf("mission-card-title")).toBeGreaterThan(sectionOrder.indexOf("adoptable-dogs-title"));
+  expect(sectionOrder.indexOf("mission-card-title")).toBeLessThan(sectionOrder.indexOf("how-it-works-title"));
+  await expect(mission.locator("svg[aria-hidden='true']")).toHaveCount(1);
+  const missionCard = await mission.locator(".hf-mission-card").boundingBox();
+  const howItWorks = await page.locator('section[aria-labelledby="how-it-works-title"]').boundingBox();
+  expect(howItWorks.y).toBeGreaterThanOrEqual(missionCard.y + missionCard.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 test("mobile-first homepage stays readable, accessible, and overflow-free across target widths", async ({
   page,
 }) => {
@@ -172,6 +194,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       expect(sectionOrder).toEqual([
         "home-hero-title",
         "adoptable-dogs-title",
+        "mission-card-title",
         "how-it-works-title",
         "why-lifestyle-title",
         "trust-title",
