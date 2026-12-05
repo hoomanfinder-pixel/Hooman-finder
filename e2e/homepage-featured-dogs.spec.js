@@ -104,7 +104,7 @@ test("homepage uses only a dog's own valid photos and excludes cards with no wor
   );
 });
 
-test("sourced adoption-stat bubble replaces the standalone mission card", async ({ page }) => {
+test("warm mission statistic preserves its source and sits between the hero and adoptable dogs", async ({ page }) => {
   const viewports = [
     { width: 320, height: 720 },
     { width: 375, height: 812 },
@@ -119,111 +119,22 @@ test("sourced adoption-stat bubble replaces the standalone mission card", async 
     await page.setViewportSize(viewport);
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    const bubble = page.getByTestId("hero-stat-bubble");
-    await expect(bubble).toContainText("About every 99 seconds.");
-    await expect(bubble).toContainText("On average, a shelter dog is euthanized in America.");
-    await expect(bubble).toContainText("Choose adoption. Change a life.");
-    const portrait = page.locator("[data-home-hero-photo] img");
-    await expect(portrait).toHaveJSProperty("complete", true);
-    expect(await portrait.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-    await expect(bubble.getByRole("link", { name: /Shelter Animals Count 2025 Annual Data Report/ })).toHaveAttribute(
+    const story = page.getByTestId("adoption-stat-story");
+    await expect(story.getByRole("heading", { name: "About every 99 seconds." })).toBeVisible();
+    await expect(story).toContainText("On average, a shelter dog is euthanized in America.");
+    await expect(story).toContainText("Choose adoption. Change a life.");
+    await expect(story.getByRole("link", { name: /Shelter Animals Count 2025 Annual Data Report/ })).toHaveAttribute(
       "href",
       "https://www.shelteranimalscount.org/wp-content/uploads/2025-SAC-Annual-Data-Report-FINAL.pdf"
     );
-    const statisticType = await bubble.evaluate((element) => ({
-      lead: Number.parseFloat(getComputedStyle(element.querySelector(".hf-stat-bubble-number span")).fontSize),
-      value: Number.parseFloat(getComputedStyle(element.querySelector(".hf-stat-bubble-number strong")).fontSize),
-    }));
-    expect(statisticType.lead).toBeLessThan(statisticType.value);
-    await expect(page.locator(".hf-home-mission, .hf-mission-card")).toHaveCount(0);
+    await expect(page.locator(".hf-stat-bubble, .hf-home-mission, .hf-mission-card")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
-
-    const boxes = await page.evaluate(() => {
-      const bubbleBox = document.querySelector("[data-testid='hero-stat-bubble']").getBoundingClientRect();
-      const titleBox = document.querySelector("#home-hero-title").getBoundingClientRect();
-      const supportBox = document.querySelector(".hf-editorial-support").getBoundingClientRect();
-      const ctaBox = document.querySelector("[data-home-primary-cta]").getBoundingClientRect();
-      const image = document.querySelector("[data-home-hero-photo] img");
-      const imageBox = image.getBoundingClientRect();
-      const scale = Math.min(imageBox.width / image.naturalWidth, imageBox.height / image.naturalHeight);
-      const renderedWidth = image.naturalWidth * scale;
-      const renderedHeight = image.naturalHeight * scale;
-      const imageLeft = imageBox.left + (imageBox.width - renderedWidth) / 2;
-      const imageTop = imageBox.top + (imageBox.height - renderedHeight) / 2;
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      context.drawImage(image, 0, 0);
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let minX = canvas.width;
-      let maxX = 0;
-      let minY = canvas.height;
-      let maxY = 0;
-      for (let y = 0; y < canvas.height; y += 1) {
-        for (let x = 0; x < canvas.width; x += 1) {
-          if (pixels[(y * canvas.width + x) * 4 + 3] > 24) {
-            minX = Math.min(minX, x);
-            maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y);
-            maxY = Math.max(maxY, y);
-          }
-        }
-      }
-      const dogBox = {
-        left: imageLeft + minX * scale,
-        right: imageLeft + maxX * scale,
-        top: imageTop + minY * scale,
-        bottom: imageTop + maxY * scale,
-      };
-      const faceBox = {
-        left: imageLeft + renderedWidth * 0.2,
-        right: imageLeft + renderedWidth * 0.8,
-        top: imageTop + renderedHeight * 0.07,
-        bottom: imageTop + renderedHeight * 0.47,
-      };
-      const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return {
-        bubble: { left: bubbleBox.left, right: bubbleBox.right, top: bubbleBox.top, bottom: bubbleBox.bottom },
-        title: { left: titleBox.left, right: titleBox.right, top: titleBox.top, bottom: titleBox.bottom },
-        support: { left: supportBox.left, right: supportBox.right, top: supportBox.top, bottom: supportBox.bottom },
-        cta: { left: ctaBox.left, right: ctaBox.right, top: ctaBox.top, bottom: ctaBox.bottom },
-        face: faceBox,
-        dog: dogBox,
-        image: { left: imageBox.left, right: imageBox.right, top: imageBox.top, bottom: imageBox.bottom, width: imageBox.width, height: imageBox.height },
-        overlapsTitle: overlaps(bubbleBox, titleBox),
-        overlapsSupport: overlaps(bubbleBox, supportBox),
-        overlapsCta: overlaps(bubbleBox, ctaBox),
-        overlapsFace: overlaps(bubbleBox, faceBox),
-        overlapsDog: overlaps(bubbleBox, dogBox),
-        viewportWidth: document.documentElement.clientWidth,
-        viewportHeight: window.innerHeight,
-      };
-    });
-    expect(boxes.bubble.left).toBeGreaterThanOrEqual(0);
-    expect(boxes.bubble.right).toBeLessThanOrEqual(boxes.viewportWidth);
-    expect(boxes.bubble.top).toBeGreaterThanOrEqual(0);
-    expect(boxes.bubble.bottom).toBeLessThanOrEqual(boxes.viewportHeight);
-    expect(boxes.overlapsTitle, `stat bubble must not collide with headline at ${viewport.width}px`).toBe(false);
-    expect(boxes.overlapsSupport, `stat bubble must not obscure supporting copy at ${viewport.width}px: ${JSON.stringify(boxes)}`).toBe(false);
-    expect(boxes.overlapsCta, `stat bubble must not obscure the primary CTA at ${viewport.width}px`).toBe(false);
-    expect(boxes.overlapsFace, `stat bubble must not cover Angel's face at ${viewport.width}px: ${JSON.stringify(boxes)}`).toBe(false);
-    expect(boxes.overlapsDog, `stat bubble must not cover Angel at ${viewport.width}px: ${JSON.stringify(boxes)}`).toBe(false);
+    const sections = await page.locator("main > section[aria-labelledby]").evaluateAll((items) =>
+      items.map((section) => section.getAttribute("aria-labelledby"))
+    );
+    expect(sections.indexOf("adoption-stat-title")).toBe(sections.indexOf("home-hero-title") + 1);
+    expect(sections.indexOf("adoptable-dogs-title")).toBe(sections.indexOf("adoption-stat-title") + 1);
     await expectNoHorizontalOverflow(page);
-
-    if (viewport.width === 390) {
-      const sectionOrder = await page.locator("main > section[aria-labelledby]").evaluateAll((sections) =>
-        sections.map((section) => section.getAttribute("aria-labelledby"))
-      );
-      expect(sectionOrder).toEqual([
-        "home-hero-title",
-        "adoptable-dogs-title",
-        "how-it-works-title",
-        "why-lifestyle-title",
-        "trust-title",
-        "final-cta-title",
-      ]);
-    }
   }
 });
 
@@ -294,6 +205,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       );
       expect(sectionOrder).toEqual([
         "home-hero-title",
+        "adoption-stat-title",
         "adoptable-dogs-title",
         "how-it-works-title",
         "why-lifestyle-title",

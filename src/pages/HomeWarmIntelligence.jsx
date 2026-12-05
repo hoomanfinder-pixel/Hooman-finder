@@ -262,10 +262,10 @@ export default function HomeWarmIntelligence() {
   }
 
   return (
-    <div ref={pageRef} className="hf-home-blue min-h-screen overflow-x-clip bg-[#F7F5EF] font-['Inter',sans-serif] text-[#294F46] selection:bg-[#2490C0]/20">
+    <div ref={pageRef} className="hf-home-movement min-h-screen overflow-x-clip bg-[#FFF9EF] font-['Inter',sans-serif] text-[#163B52] selection:bg-[#2490C0]/20">
       <SEO title="Find a Dog Who Fits Your Life | Hooman Finder" description="Discover real adoptable dogs through transparent, lifestyle-based matching with Hooman Finder." canonicalPath="/" ogImage="/home-hero-adopter-dog-hd.jpg" ogImageAlt="A woman sharing a warm moment with a rescue dog" />
 
-      <header className="hf-home-header relative z-30 border-b border-[#294F46]/10 bg-[#F7F5EF]">
+      <header className="hf-home-header relative z-30 border-b border-[#163B52]/10 bg-[#FFF9EF]">
         <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-3 px-5 sm:h-[82px] sm:px-8 lg:px-12">
           <Link to="/" aria-label="Hooman Finder home" className="inline-flex h-12 items-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:h-14">
             <img src="/logo.png" alt="Hooman Finder" width="753" height="705" className="h-12 w-auto object-contain" />
@@ -279,19 +279,12 @@ export default function HomeWarmIntelligence() {
       </header>
 
       <main>
-        <section className="hf-editorial-hero" data-hero-concept="cinematic" aria-labelledby="home-hero-title">
+        <section className="hf-editorial-hero hf-movement-hero" data-hero-concept="movement" aria-labelledby="home-hero-title">
           <div className="hf-editorial-hero-inner">
             <div className="hf-editorial-copy" data-home-hero-copy>
               <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> Matching for real life</p>
               <h1 id="home-hero-title" className="hf-editorial-title">Find your<br /><em>kind of dog.</em></h1>
             </div>
-            <aside className="hf-stat-bubble" data-testid="hero-stat-bubble" aria-label="A shelter dog is euthanized in America about every 99 seconds, based on 2025 Shelter Animals Count data">
-              <p className="hf-stat-bubble-number"><span>About every</span>{" "}<strong>99 seconds.</strong></p>
-              <p className="hf-stat-bubble-context">On average, a shelter dog is euthanized in America.</p>
-              <p className="hf-stat-bubble-action">Choose adoption. Change a life.</p>
-              <a className="hf-stat-bubble-source" href="https://www.shelteranimalscount.org/wp-content/uploads/2025-SAC-Annual-Data-Report-FINAL.pdf" target="_blank" rel="noreferrer" aria-label="Source: Shelter Animals Count 2025 Annual Data Report; 320,000 dogs euthanized, a rounded annual estimate">Source: SAC · 2025 report</a>
-              <svg className="hf-stat-bubble-heart" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-6.6-3.8-6.6-8.2A3.6 3.6 0 0 1 10 6.7a3.6 3.6 0 0 1 6.6 2.1C16.6 13.2 10 17 10 17Z" fill="currentColor" /></svg>
-            </aside>
             <figure className="hf-editorial-figure" data-home-hero-photo>
               <img
                 src="/founder-angel-hero-768.webp"
@@ -311,6 +304,19 @@ export default function HomeWarmIntelligence() {
                 <Link to="/dogs" className="hf-editorial-browse">Browse adoptable dogs</Link>
               </div>
               <p className="hf-editorial-note">Free to use · No account required</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="hf-movement-mission" aria-labelledby="adoption-stat-title" data-testid="adoption-stat-story">
+          <div className="hf-movement-mission-inner" data-home-reveal>
+            <div className="hf-movement-stat-mark" aria-hidden="true"><svg viewBox="0 0 42 42"><path d="M21 35s-15-8.7-15-19A8.2 8.2 0 0 1 21 11a8.2 8.2 0 0 1 15 5c0 10.3-15 19-15 19Z" /></svg></div>
+            <div className="hf-movement-stat-copy">
+              <p className="hf-movement-stat-eyebrow">A reason to begin</p>
+              <h2 id="adoption-stat-title"><span>About every</span> 99 seconds.</h2>
+              <p className="hf-movement-stat-context">On average, a shelter dog is euthanized in America.</p>
+              <p className="hf-movement-stat-action">Choose adoption. Change a life.</p>
+              <a className="hf-movement-stat-source" href="https://www.shelteranimalscount.org/wp-content/uploads/2025-SAC-Annual-Data-Report-FINAL.pdf" target="_blank" rel="noreferrer" aria-label="Source: Shelter Animals Count 2025 Annual Data Report; 320,000 dogs euthanized, a rounded annual estimate">Source: Shelter Animals Count · 2025 report</a>
             </div>
           </div>
         </section>

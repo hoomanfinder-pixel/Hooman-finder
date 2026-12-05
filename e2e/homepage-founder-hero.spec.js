@@ -15,7 +15,7 @@ for (const viewport of [
 
     const hero = page.locator("[data-home-hero-photo]");
     const angel = hero.locator("img");
-    await expect(page.locator("[data-hero-concept]")).toHaveAttribute("data-hero-concept", "cinematic");
+    await expect(page.locator("[data-hero-concept]")).toHaveAttribute("data-hero-concept", "movement");
     await expect(page.locator(".hf-editorial-wordmark")).toHaveCount(0);
     await expect(page.locator(".hf-match-signals")).toHaveCount(0);
     await expect(hero.locator("figcaption")).toHaveCount(0);
