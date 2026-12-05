@@ -285,6 +285,13 @@ export default function HomeWarmIntelligence() {
               <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> Matching for real life</p>
               <h1 id="home-hero-title" className="hf-editorial-title">Find your<br /><em>kind of dog.</em></h1>
             </div>
+            <aside className="hf-stat-bubble" data-testid="hero-stat-bubble" aria-label="A shelter dog is euthanized in America about every 99 seconds, based on 2025 Shelter Animals Count data">
+              <p className="hf-stat-bubble-number"><span>About every</span>{" "}<strong>99 seconds.</strong></p>
+              <p className="hf-stat-bubble-context">On average, a shelter dog is euthanized in America.</p>
+              <p className="hf-stat-bubble-action">Choose adoption. Change a life.</p>
+              <a className="hf-stat-bubble-source" href="https://www.shelteranimalscount.org/wp-content/uploads/2025-SAC-Annual-Data-Report-FINAL.pdf" target="_blank" rel="noreferrer" aria-label="Source: Shelter Animals Count 2025 Annual Data Report; 320,000 dogs euthanized, a rounded annual estimate">Source: SAC · 2025 report</a>
+              <svg className="hf-stat-bubble-heart" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-6.6-3.8-6.6-8.2A3.6 3.6 0 0 1 10 6.7a3.6 3.6 0 0 1 6.6 2.1C16.6 13.2 10 17 10 17Z" fill="currentColor" /></svg>
+            </aside>
             <figure className="hf-editorial-figure" data-home-hero-photo>
               <img
                 src="/founder-angel-hero-768.webp"
@@ -356,22 +363,6 @@ export default function HomeWarmIntelligence() {
                 <Link to="/dogs" className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-bold text-[#294F46] hover:text-[#147EAC]">View all dogs <ArrowIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
               </div>
             </HomeFeaturedDogsView>
-          </div>
-        </section>
-
-        <section className="hf-home-mission px-4 py-5 sm:px-8 sm:py-8 lg:px-12" aria-labelledby="mission-card-title">
-          <div className="mx-auto max-w-[1180px]" data-home-reveal>
-            <div className="hf-mission-card relative grid gap-3 rounded-[1.75rem] border border-[#2690C0]/10 bg-[#E3F3F9] px-5 py-5 shadow-[0_14px_36px_rgba(18,61,86,0.06)] sm:grid-cols-[1fr_auto] sm:items-center sm:gap-8 sm:rounded-[2.25rem] sm:px-8 sm:py-7">
-              <div className="max-w-3xl">
-                <p className="text-[10px] font-black uppercase tracking-[0.17em] text-[#176A8D]">More than a match</p>
-                <h2 id="mission-card-title" className="mt-2 pr-9 font-['Inter',sans-serif] text-[1.55rem] font-bold leading-tight tracking-[-0.045em] text-[#123D56] sm:pr-0 sm:text-3xl">Second chances. Better beginnings.</h2>
-                <p className="mt-2.5 max-w-3xl text-[13px] leading-[1.6] text-[#395B6C] sm:mt-3 sm:text-sm sm:leading-6">Every rescue dog deserves a home where they can thrive. By matching dogs with people whose lifestyles complement their needs, we're working toward more successful adoptions, fewer returns, and more dogs finding lasting homes.</p>
-              </div>
-              <svg className="hf-mission-heart absolute right-5 top-4 h-8 w-8 shrink-0 text-[#176A8D] sm:static sm:h-10 sm:w-10" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                <path d="M20.1 33.2S6.8 25.7 6.8 15.8c0-4 2.8-6.7 6.3-6.7 3.1 0 5.1 1.8 6.9 4.5 1.8-2.7 3.8-4.5 6.9-4.5 3.5 0 6.3 2.7 6.3 6.7 0 9.9-13.2 17.4-13.2 17.4Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M7.8 6.7 6.5 4.8M32.1 7.1l1.4-1.8" stroke="#EAA16A" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </div>
           </div>
         </section>
 
