@@ -93,7 +93,7 @@ export default function SiteNavMenu() {
         <button
           ref={triggerRef}
           type="button"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#294F46]/15 bg-white text-[#294F46] shadow-sm hover:bg-[#EEF3EA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B91]"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#176A8D]/20 bg-white text-[#123D56] shadow-sm hover:bg-[#E8F6FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
           aria-label={open ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={open}
           aria-controls="hf-mobile-navigation"
@@ -109,7 +109,7 @@ export default function SiteNavMenu() {
           id="hf-mobile-navigation"
           ref={panelRef}
           aria-label="Site navigation"
-          className="hf-mobile-menu-panel fixed z-[100] overflow-y-auto rounded-2xl border border-[#294F46]/10 bg-[#F7F5EF] p-2 shadow-[0_18px_48px_rgba(24,61,53,0.18)]"
+          className="hf-mobile-menu-panel fixed z-[100] overflow-y-auto rounded-2xl border border-[#176A8D]/15 bg-[#FFFAF1] p-2 shadow-[0_18px_48px_rgba(18,61,86,0.16)]"
           style={{ top: position.top, left: position.left, width: position.width, maxHeight: `calc(100dvh - ${position.top + EDGE_GUTTER}px)` }}
         >
           {MENU_LINKS.map(([label, to]) => (
@@ -117,7 +117,7 @@ export default function SiteNavMenu() {
               key={to}
               to={to}
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#294F46] transition hover:bg-[#E5EDE5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#176B91]"
+              className="flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#123D56] transition hover:bg-[#E8F6FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2690C0]"
             >
               {label}
             </Link>

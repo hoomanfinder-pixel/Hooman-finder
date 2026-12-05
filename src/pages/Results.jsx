@@ -365,7 +365,7 @@ export default function Results() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f5f1e9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen overflow-x-hidden bg-[#f5f1e9] font-['Inter',sans-serif] text-[#183D35]">
       <SEO
         title="Your Dog Adoption Matches | Hooman Finder"
         description="View your ranked Hooman Finder dog adoption matches based on your quiz answers and available shelter and rescue dog details."

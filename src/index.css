@@ -13,6 +13,16 @@
 }
 
 :root {
+  --hf-brand-blue: #2690c0;
+  --hf-brand-blue-deep: #176a8d;
+  --hf-ocean: #123d56;
+  --hf-ocean-soft: #395b6c;
+  --hf-sky: #e8f6fb;
+  --hf-sky-strong: #d9eff7;
+  --hf-paper: #fffaf1;
+  --hf-white: #fff;
+  --hf-coral: #eaa16a;
+  --hf-radius-card: 1.35rem;
   --hf-motion-fast: 160ms;
   --hf-motion-base: 240ms;
   --hf-motion-question: 320ms;
@@ -1169,15 +1179,6 @@ button:disabled,
    is used for accents; deep ocean blue carries body text and controls for
    accessible contrast on the sky and cream surfaces. */
 .hf-home-blue {
-  --hf-brand-blue: #2690c0;
-  --hf-brand-blue-deep: #176a8d;
-  --hf-ocean: #123d56;
-  --hf-ocean-soft: #395b6c;
-  --hf-sky: #e8f6fb;
-  --hf-sky-strong: #d9eff7;
-  --hf-paper: #fffaf1;
-  --hf-white: #fff;
-  --hf-coral: #eaa16a;
   color: var(--hf-ocean);
   background: var(--hf-paper);
 }
@@ -2011,4 +2012,159 @@ button:disabled,
 
 @media (prefers-reduced-motion: reduce) {
   .hf-stat-bubble { animation: none !important; }
+}
+
+/* Shared blue brand language for the quiz and dog-discovery journey. */
+.hf-blue-page {
+  --hf-page-surface: var(--hf-paper);
+  --hf-page-ink: var(--hf-ocean);
+  color: var(--hf-page-ink);
+  background-color: var(--hf-page-surface) !important;
+}
+
+.hf-blue-page::selection,
+.hf-blue-page ::selection {
+  color: var(--hf-ocean);
+  background: rgb(38 144 192 / 24%);
+}
+
+.hf-blue-page [class*="bg-[#F5F1E9]"],
+.hf-blue-page [class*="bg-[#f5f1e9]"],
+.hf-blue-page [class*="bg-[#EFE8DC]"],
+.hf-blue-page [class*="bg-[#eef3e8]"],
+.hf-blue-page [class*="bg-[#dfe7d7]"] {
+  background-color: var(--hf-sky) !important;
+}
+
+.hf-blue-page [class~="bg-[#183D35]"] {
+  background-color: var(--hf-brand-blue-deep) !important;
+}
+
+.hf-blue-page [class~="bg-[#183D35]/5"] { background-color: rgb(18 61 86 / 5%) !important; }
+.hf-blue-page [class~="bg-[#183D35]/10"] { background-color: rgb(18 61 86 / 10%) !important; }
+.hf-blue-page [class~="bg-[#183D35]/40"] { background-color: rgb(18 61 86 / 40%) !important; }
+.hf-blue-page [class~="bg-[#183D35]/45"] { background-color: rgb(18 61 86 / 45%) !important; }
+.hf-blue-page [class~="bg-[#183D35]/55"] { background-color: rgb(18 61 86 / 55%) !important; }
+.hf-blue-page [class~="bg-[#183D35]/80"] { background-color: rgb(18 61 86 / 80%) !important; }
+
+.hf-blue-page [class~="bg-[#183D35]"][class~="text-[#F3C982]"] {
+  color: white !important;
+}
+
+.hf-blue-page [class~="text-[#183D35]"],
+.hf-blue-page [class~="text-[#12332C]"] {
+  color: var(--hf-ocean) !important;
+}
+
+.hf-blue-page [class~="text-[#183D35]/70"] { color: rgb(18 61 86 / 70%) !important; }
+.hf-blue-page [class~="text-[#183D35]/75"] { color: rgb(18 61 86 / 75%) !important; }
+
+.hf-blue-page [class*="text-[#527166]"],
+.hf-blue-page [class*="text-[#294F46]"] {
+  color: var(--hf-ocean-soft) !important;
+}
+
+.hf-blue-page [class*="border-[#183D35]"],
+.hf-blue-page [class*="border-[#C7D4BB]"],
+.hf-blue-page [class*="border-[#D8D0C3]"] {
+  border-color: rgb(18 61 86 / 18%) !important;
+}
+
+.hf-blue-page [class*="ring-[#183D35]"] {
+  --tw-ring-color: rgb(18 61 86 / 18%) !important;
+}
+
+.hf-blue-page [class*="hover:bg-[#12332C]"]:hover,
+.hf-blue-page [class*="hover:bg-[#244B40]"]:hover {
+  background-color: var(--hf-ocean) !important;
+}
+
+.hf-blue-page [class*="focus-visible:outline-[#183D35]"]:focus-visible {
+  outline-color: var(--hf-brand-blue) !important;
+}
+
+.hf-blue-page :is(h1, h2, h3) {
+  font-family: "Inter", sans-serif !important;
+  letter-spacing: -0.035em;
+}
+
+.hf-blue-page h1 {
+  font-size: clamp(1.8rem, 5.8vw, 3rem) !important;
+  line-height: 1.06 !important;
+}
+
+.hf-blue-page :is(button, a)[class*="rounded-full"] {
+  transition-property: background-color, color, border-color, box-shadow, transform;
+  transition-duration: var(--hf-motion-fast);
+  transition-timing-function: var(--hf-motion-standard);
+}
+
+.hf-blue-page .hf-quiz-option {
+  border-radius: 1.15rem;
+  color: var(--hf-ocean);
+}
+
+.hf-blue-page .hf-quiz-option[data-selected="true"] {
+  border-color: var(--hf-brand-blue-deep) !important;
+  background: var(--hf-sky-strong) !important;
+  box-shadow: 0 5px 18px rgb(18 61 86 / 9%);
+}
+
+.hf-blue-page .hf-quiz-primary-action {
+  background-color: var(--hf-brand-blue-deep) !important;
+  color: white !important;
+  box-shadow: 0 6px 20px rgb(23 106 141 / 20%);
+}
+
+.hf-blue-page .hf-quiz-primary-action:hover:not(:disabled) {
+  background-color: var(--hf-ocean) !important;
+}
+
+.hf-blue-page .hf-quiz-progress-fill {
+  background-color: var(--hf-brand-blue) !important;
+}
+
+.hf-blue-page [data-site-reveal] > :is(h1, h2),
+.hf-blue-page h1,
+.hf-blue-page h2 {
+  text-wrap: pretty;
+}
+
+.hf-blue-page .hf-result-card {
+  border-radius: var(--hf-radius-card);
+  box-shadow: 0 10px 30px rgb(18 61 86 / 8%);
+}
+
+.hf-blue-page .hf-result-card > div:first-child {
+  background-color: var(--hf-sky);
+}
+
+.hf-blue-page .hf-result-card .hf-result-photo {
+  transition-duration: var(--hf-motion-base);
+}
+
+.hf-blue-page .hf-skeleton {
+  background: linear-gradient(90deg, #e3f1f6 25%, #f4fbfd 50%, #e3f1f6 75%);
+  background-size: 200% 100%;
+}
+
+.hf-blue-page .hf-result-card h2,
+.hf-blue-page [data-testid="dog-grid"] h2 {
+  color: var(--hf-ocean) !important;
+}
+
+.hf-blue-page :is(input, select, textarea) {
+  accent-color: var(--hf-brand-blue-deep);
+}
+
+.hf-home-header,
+.hf-blue-site-header {
+  border-color: rgb(18 61 86 / 12%);
+  background: rgb(255 250 241 / 96%);
+}
+
+.hf-blue-page .hf-saved-dog-empty,
+.hf-blue-page .hf-quiz-panel {
+  background-color: white;
+  border-color: rgb(18 61 86 / 12%);
 }

@@ -304,7 +304,7 @@ export default function Dogs() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen overflow-x-hidden bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
       <SEO
         title={INDEXABLE_ROUTE_SEO["/dogs"].title}
         description={INDEXABLE_ROUTE_SEO["/dogs"].description}

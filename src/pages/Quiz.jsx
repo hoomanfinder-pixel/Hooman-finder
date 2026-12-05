@@ -192,7 +192,7 @@ export default function Quiz() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
       <SEO title={INDEXABLE_ROUTE_SEO["/quiz"].title} description={INDEXABLE_ROUTE_SEO["/quiz"].description} canonicalPath="/quiz" ogImage="/home-hero-dogs.jpg" ogImageAlt="Shelter and rescue dogs looking for a good lifestyle match" noindex={Boolean(sessionFromUrl) || hasAnyAnswers} />
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col px-4 pb-[env(safe-area-inset-bottom)] sm:px-8">
         <header className="sticky top-0 z-30 -mx-4 border-b border-[#D8D0C3] bg-[#F5F1E9]/96 px-4 py-2 backdrop-blur-md sm:-mx-8 sm:px-8">

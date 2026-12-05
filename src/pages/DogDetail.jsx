@@ -896,7 +896,7 @@ export default function DogDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
       {seo}
       <RescueGroupsTracker dog={dog} />
       {matchInfoOpen && hasQuizMatch
