@@ -17,6 +17,35 @@ test("essential progress, explicit continuation, and completion actions are accu
   await expect(page.getByRole("button", { name: "Back", exact: true })).toBeEnabled();
 });
 
+test("question turns feel directional and rapid Continue taps advance only once", async ({ page }) => {
+  await page.goto("/quiz?session=quiz-card-turn&mode=dealbreakers", { waitUntil: "domcontentloaded" });
+  const first = page.locator('[data-quiz-question="size_preference"]');
+  await first.locator("label").filter({ hasText: "Medium" }).click();
+
+  const continueButton = page.getByRole("button", { name: "Continue", exact: true });
+  await continueButton.evaluate((button) => {
+    const click = () => button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    click();
+    click();
+  });
+
+  const second = page.locator('[data-quiz-question="age_preference"]');
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAttribute("data-quiz-direction", "forward");
+  await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuenow", "1");
+  await expect(page.locator('[data-quiz-question="kids_in_home"]')).toHaveCount(0);
+  await second.evaluate(async (element) => {
+    const turn = element.getAnimations().find((animation) => animation.animationName === "hf-quiz-turn-forward");
+    if (turn) await turn.finished;
+  });
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(first).toBeVisible();
+  await expect(first).toHaveAttribute("data-quiz-direction", "backward");
+  await expect(first.getByRole("checkbox", { name: "Medium", exact: true })).toBeChecked();
+  await expect(page.locator('[data-quiz-question="size_preference"]')).toHaveAttribute("data-quiz-direction", "backward");
+});
+
 test("quiz keeps one compact progress hierarchy and a sticky accessible phone action row", async ({ page }) => {
   for (const width of [320, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
