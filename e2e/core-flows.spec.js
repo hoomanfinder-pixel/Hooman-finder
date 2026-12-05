@@ -24,11 +24,22 @@ const incrementalDogs = Array.from({ length: 30 }, (_, index) => ({
 }));
 
 async function continueToQuizQuestion(page, questionId) {
+  async function finishQuestionTurn() {
+    const incomingCard = page.locator('[data-quiz-motion-role="incoming"]');
+    if (await incomingCard.count()) await incomingCard.waitFor({ state: "detached" });
+  }
+
   for (let step = 0; step < 40; step += 1) {
+    await finishQuestionTurn();
     if (await page.locator(`[data-quiz-question="${questionId}"]`).count()) return;
     const continueButton = page.getByRole("button", { name: "Continue" });
-    if (await continueButton.isEnabled()) await continueButton.click();
-    else if (await page.getByRole("button", { name: "Skip" }).count()) await page.getByRole("button", { name: "Skip" }).click();
+    if (await continueButton.isEnabled()) {
+      await continueButton.click();
+      await finishQuestionTurn();
+    } else if (await page.getByRole("button", { name: "Skip" }).count()) {
+      await page.getByRole("button", { name: "Skip" }).click();
+      await finishQuestionTurn();
+    }
     else throw new Error(`Could not advance to quiz question ${questionId}`);
   }
   throw new Error(`Quiz question ${questionId} was not reached`);

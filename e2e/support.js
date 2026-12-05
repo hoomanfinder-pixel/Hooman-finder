@@ -125,7 +125,7 @@ export async function advanceQuizToQuestion(page, questionId) {
     if (await currentTurn.count()) {
       await currentTurn.evaluate(async (element) => {
         const turn = element.getAnimations().find((animation) =>
-          animation.animationName.startsWith("hf-quiz-turn-") && animation.playState === "running"
+          animation.animationName.startsWith("hf-quiz-carousel-") && animation.playState === "running"
         );
         if (turn) await turn.finished.catch(() => {});
       });

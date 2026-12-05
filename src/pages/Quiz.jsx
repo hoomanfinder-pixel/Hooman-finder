@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import SEO from "../components/SEO";
 import QuestionCard from "../components/QuestionCard";
@@ -44,7 +44,10 @@ export default function Quiz() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [questionTurnDirection, setQuestionTurnDirection] = useState("initial");
   const [isQuestionTurning, setIsQuestionTurning] = useState(false);
+  const [outgoingQuestion, setOutgoingQuestion] = useState(null);
+  const [questionCarouselHeight, setQuestionCarouselHeight] = useState(null);
   const questionHeadingRef = useRef(null);
+  const questionCarouselRef = useRef(null);
   const initializedPositionRef = useRef("");
   const questionTurnLockRef = useRef(false);
   const questionTurnFallbackRef = useRef(null);
@@ -99,6 +102,31 @@ export default function Quiz() {
     setQuestionTurnDirection("initial");
     setQuestionIndex(0);
   }, [mode]);
+
+  useLayoutEffect(() => {
+    if (!isQuestionTurning || prefersReducedMotion) return undefined;
+    let firstFrame = 0;
+    let secondFrame = 0;
+    firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        const carousel = questionCarouselRef.current;
+        const incoming = carousel?.querySelector('[data-quiz-motion-role="incoming"]');
+        const content = incoming?.querySelector(".hf-quiz-question-card");
+        if (!incoming || !content) return;
+        const cardStyle = getComputedStyle(incoming);
+        const targetHeight = content.getBoundingClientRect().height
+          + Number.parseFloat(cardStyle.paddingTop)
+          + Number.parseFloat(cardStyle.paddingBottom)
+          + Number.parseFloat(cardStyle.borderTopWidth)
+          + Number.parseFloat(cardStyle.borderBottomWidth);
+        setQuestionCarouselHeight(Math.ceil(targetHeight));
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [activeQuestion?.id, isQuestionTurning, prefersReducedMotion]);
 
   useEffect(() => {
     if (loading) return;
@@ -182,6 +210,8 @@ export default function Quiz() {
   function releaseQuestionTurn() {
     questionTurnLockRef.current = false;
     setIsQuestionTurning(false);
+    setOutgoingQuestion(null);
+    setQuestionCarouselHeight(null);
     if (questionTurnFallbackRef.current) {
       window.clearTimeout(questionTurnFallbackRef.current);
       questionTurnFallbackRef.current = null;
@@ -189,8 +219,18 @@ export default function Quiz() {
   }
 
   function handleQuestionTurnAnimationEnd(event) {
-    if (event.target !== event.currentTarget || !event.animationName.startsWith("hf-quiz-turn-")) return;
+    if (event.target !== event.currentTarget || !event.animationName.startsWith("hf-quiz-carousel-")) return;
+    if (event.currentTarget.dataset.quizMotionRole === "outgoing") {
+      setOutgoingQuestion(null);
+      return;
+    }
     releaseQuestionTurn();
+    const carousel = document.querySelector("[data-quiz-carousel]");
+    const headerBottom = document.querySelector(".hf-quiz-header")?.getBoundingClientRect().bottom ?? 0;
+    const bounds = carousel?.getBoundingClientRect();
+    if (bounds && (bounds.top < headerBottom + 12 || bounds.top > window.innerHeight - 160)) {
+      carousel.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    }
   }
 
   function moveTo(index) {
@@ -201,17 +241,29 @@ export default function Quiz() {
     const direction = nextIndex > activeIndex ? "forward" : "backward";
     setQuestionTurnDirection(direction);
     if (!prefersReducedMotion) {
+      const currentHeight = questionCarouselRef.current?.getBoundingClientRect().height;
+      setQuestionCarouselHeight(currentHeight ? Math.ceil(currentHeight) : null);
+      setOutgoingQuestion({
+        id: `${activeQuestion.id}-${Date.now()}`,
+        question: activeQuestion,
+        value: answersById[activeQuestion.id],
+        direction,
+      });
       questionTurnLockRef.current = true;
       setIsQuestionTurning(true);
-      questionTurnFallbackRef.current = window.setTimeout(releaseQuestionTurn, 420);
+      const carousel = document.querySelector("[data-quiz-carousel]");
+      const durationValue = getComputedStyle(carousel || document.documentElement)
+        .getPropertyValue("--hf-quiz-carousel-duration").trim();
+      const duration = durationValue.endsWith("s")
+        ? Number.parseFloat(durationValue) * (durationValue.endsWith("ms") ? 1 : 1000)
+        : 460;
+      questionTurnFallbackRef.current = window.setTimeout(releaseQuestionTurn, (Number.isFinite(duration) ? duration : 460) + 180);
     } else {
       setIsQuestionTurning(false);
+      setOutgoingQuestion(null);
+      setQuestionCarouselHeight(null);
     }
     setQuestionIndex(nextIndex);
-    requestAnimationFrame(() => {
-      const heading = document.querySelector("[data-quiz-step]");
-      heading?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
-    });
   }
 
   function goBackQuestion() {
@@ -274,8 +326,31 @@ export default function Quiz() {
             </nav>}
 
             {loading ? <div className="py-12" role="status"><span>Loading your saved answers…</span></div> : activeQuestion ? (
-              <div key={activeQuestion.id} data-quiz-question={activeQuestion.id} data-quiz-step data-quiz-turn data-quiz-direction={questionTurnDirection} onAnimationEnd={handleQuestionTurnAnimationEnd} className="hf-quiz-turn-card scroll-mt-32 sm:scroll-mt-28">
-                <QuestionCard question={activeQuestion} value={answersById[activeQuestion.id]} onChange={(value) => updateAnswer(activeQuestion.id, value)} headingRef={questionHeadingRef} />
+              <div ref={questionCarouselRef} className="hf-quiz-carousel scroll-mt-28 sm:scroll-mt-24" data-quiz-carousel style={{ height: questionCarouselHeight ? `${questionCarouselHeight}px` : undefined }}>
+                {outgoingQuestion && <div
+                  key={outgoingQuestion.id}
+                  aria-hidden="true"
+                  inert
+                  data-quiz-motion-role="outgoing"
+                  data-quiz-direction={outgoingQuestion.direction}
+                  data-quiz-outgoing-question={outgoingQuestion.question.id}
+                  onAnimationEnd={handleQuestionTurnAnimationEnd}
+                  className="hf-quiz-carousel-card hf-quiz-carousel-outgoing"
+                >
+                  <QuestionCard question={outgoingQuestion.question} value={outgoingQuestion.value} onChange={() => {}} />
+                </div>}
+                <div
+                  key={activeQuestion.id}
+                  data-quiz-question={activeQuestion.id}
+                  data-quiz-step
+                  data-quiz-turn
+                  data-quiz-direction={questionTurnDirection}
+                  data-quiz-motion-role={isQuestionTurning ? "incoming" : "current"}
+                  onAnimationEnd={handleQuestionTurnAnimationEnd}
+                  className={`hf-quiz-carousel-card hf-quiz-carousel-current ${isQuestionTurning ? "hf-quiz-carousel-incoming" : ""}`}
+                >
+                  <QuestionCard question={activeQuestion} value={answersById[activeQuestion.id]} onChange={(value) => updateAnswer(activeQuestion.id, value)} headingRef={questionHeadingRef} />
+                </div>
               </div>
             ) : <p role="status">No questions are available right now.</p>}
             {saveError && <div role="alert" className="mt-5 border-l-2 border-[#9B4A3C] bg-white/50 px-4 py-3 text-sm text-[#71382F]">{saveError}</div>}
