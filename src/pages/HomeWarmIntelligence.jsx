@@ -262,10 +262,10 @@ export default function HomeWarmIntelligence() {
   }
 
   return (
-    <div ref={pageRef} className="min-h-screen overflow-x-clip bg-[#F7F5EF] font-['Inter',sans-serif] text-[#294F46] selection:bg-[#2490C0]/20">
+    <div ref={pageRef} className="hf-home-blue min-h-screen overflow-x-clip bg-[#F7F5EF] font-['Inter',sans-serif] text-[#294F46] selection:bg-[#2490C0]/20">
       <SEO title="Find a Dog Who Fits Your Life | Hooman Finder" description="Discover real adoptable dogs through transparent, lifestyle-based matching with Hooman Finder." canonicalPath="/" ogImage="/home-hero-adopter-dog-hd.jpg" ogImageAlt="A woman sharing a warm moment with a rescue dog" />
 
-      <header className="relative z-30 border-b border-[#294F46]/10 bg-[#F7F5EF]">
+      <header className="hf-home-header relative z-30 border-b border-[#294F46]/10 bg-[#F7F5EF]">
         <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-3 px-5 sm:h-[82px] sm:px-8 lg:px-12">
           <Link to="/" aria-label="Hooman Finder home" className="inline-flex h-12 items-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:h-14">
             <img src="/logo.png" alt="Hooman Finder" width="753" height="705" className="h-10 w-auto object-contain sm:h-12" />
@@ -273,7 +273,7 @@ export default function HomeWarmIntelligence() {
           <nav aria-label="Primary navigation" className="flex items-center gap-2 sm:gap-4">
             <SiteNavMenu />
             <Link to="/dogs" className="hidden min-h-11 items-center px-2 text-sm font-semibold text-[#294F46] hover:text-[#176B91] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:inline-flex">Browse dogs</Link>
-            <Link to="/quiz" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294F46] px-4 text-[12px] font-bold text-white hover:bg-[#1E3F37] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:px-6 sm:text-sm">Take the Quiz <span aria-hidden="true" className="ml-2">↗</span></Link>
+            <Link to="/quiz" className="hf-home-nav-cta inline-flex min-h-11 items-center justify-center rounded-full bg-[#294F46] px-4 text-[12px] font-bold text-white hover:bg-[#1E3F37] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:px-6 sm:text-sm">Take the Quiz <ArrowIcon className="ml-2 h-3.5 w-3.5 -rotate-45" /></Link>
           </nav>
         </div>
       </header>
@@ -282,7 +282,7 @@ export default function HomeWarmIntelligence() {
         <section className="hf-editorial-hero" data-hero-concept="cinematic" aria-labelledby="home-hero-title">
           <div className="hf-editorial-hero-inner">
             <div className="hf-editorial-copy" data-home-hero-copy>
-              <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> Matching starts with real life</p>
+              <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> Matching for real life</p>
               <h1 id="home-hero-title" className="hf-editorial-title">Find your<br /><em>kind of dog.</em></h1>
             </div>
             <figure className="hf-editorial-figure" data-home-hero-photo>
@@ -298,7 +298,7 @@ export default function HomeWarmIntelligence() {
               />
             </figure>
             <div className="hf-editorial-support">
-              <p className="hf-editorial-description">Discover rescue dogs matched to your home, routine and lifestyle.</p>
+              <p className="hf-editorial-description">Discover rescue dogs through matches shaped by your home, routine and lifestyle.</p>
               <div className="hf-editorial-actions">
                 <Link data-home-primary-cta to="/quiz" className="hf-editorial-cta">Find my matches <ArrowIcon className="h-4 w-4" /></Link>
                 <Link to="/dogs" className="hf-editorial-browse">Browse adoptable dogs</Link>
@@ -308,7 +308,7 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="relative bg-[#DCE8DF] px-0 pb-20 pt-9 sm:pb-28 sm:pt-14" aria-labelledby="adoptable-dogs-title">
+        <section className="hf-home-featured relative bg-[#DCE8DF] px-0 pb-20 pt-9 sm:pb-28 sm:pt-14" aria-labelledby="adoptable-dogs-title">
           <div className="mx-auto max-w-[1280px]" data-home-reveal>
             <div className="flex items-end justify-between gap-5 px-5 sm:px-8 lg:px-12">
               <div>
@@ -359,7 +359,7 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="relative -mt-8 rounded-t-[2.75rem] bg-[#F7F5EF] px-5 pb-20 pt-16 sm:-mt-12 sm:rounded-t-[4.5rem] sm:px-8 sm:pb-24 sm:pt-24 lg:px-12" aria-labelledby="how-it-works-title">
+        <section className="hf-home-steps relative -mt-8 rounded-t-[2.75rem] bg-[#F7F5EF] px-5 pb-20 pt-16 sm:-mt-12 sm:rounded-t-[4.5rem] sm:px-8 sm:pb-24 sm:pt-24 lg:px-12" aria-labelledby="how-it-works-title">
           <div className="mx-auto max-w-[1180px]" data-home-reveal>
             <div className="max-w-2xl">
               <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#176B91]">How it works</p>
@@ -376,12 +376,12 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="hf-lifestyle-section relative overflow-hidden bg-[#F7F5EF] px-5 py-14 sm:px-8 sm:py-20 lg:px-12" aria-labelledby="why-lifestyle-title">
+        <section className="hf-lifestyle-section hf-home-lifestyle relative overflow-hidden bg-[#F7F5EF] px-5 py-14 sm:px-8 sm:py-20 lg:px-12" aria-labelledby="why-lifestyle-title">
           <div className="mx-auto max-w-[1180px]" data-home-reveal>
             <div className="hf-lifestyle-intro">
               <div className="hf-lifestyle-heading">
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#176B91]">Why lifestyle matching matters</p>
-                <h2 id="why-lifestyle-title" className="mt-3 font-['Fraunces',serif] text-[2rem] font-medium leading-[0.99] tracking-[-0.04em] text-[#294F46] sm:mt-4 sm:text-5xl">Compatibility lives in the everyday details.</h2>
+                <h2 id="why-lifestyle-title" className="mt-3 font-['Fraunces',serif] text-[2rem] font-medium leading-[0.99] tracking-[-0.04em] text-[#294F46] sm:mt-4 sm:text-5xl">Compatibility lives in<br className="hidden sm:block" /> the everyday details.</h2>
               </div>
               <figure className="hf-enzo-figure" data-home-enzo-photo>
                 <img
@@ -406,7 +406,7 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="px-4 pb-2 sm:px-8 lg:px-12" aria-labelledby="trust-title">
+        <section className="hf-home-trust px-4 pb-2 sm:px-8 lg:px-12" aria-labelledby="trust-title">
           <div className="mx-auto max-w-[1180px] overflow-hidden rounded-[2rem] bg-[#173D35] px-6 py-8 text-white sm:rounded-[2.75rem] sm:px-10 sm:py-11 lg:px-12" data-home-reveal>
             <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
               <div>
@@ -438,7 +438,7 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="px-4 pb-5 pt-16 sm:px-8 sm:pb-10 sm:pt-24 lg:px-12" aria-labelledby="final-cta-title">
+        <section className="hf-home-final-cta px-4 pb-5 pt-16 sm:px-8 sm:pb-10 sm:pt-24 lg:px-12" aria-labelledby="final-cta-title">
           <div className="mx-auto grid max-w-[1180px] overflow-hidden rounded-[2.2rem] bg-[#294F46] shadow-[0_30px_90px_rgba(41,79,70,0.22)] sm:rounded-[3rem] lg:grid-cols-[1.08fr_0.92fr]" data-home-reveal>
             <div className="flex flex-col justify-center p-7 text-white sm:p-12 lg:p-16">
               <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#9FD1E4]">Begin with your real life</p>
@@ -454,7 +454,7 @@ export default function HomeWarmIntelligence() {
         </section>
       </main>
 
-      <footer className="border-t border-[#294F46]/10 bg-[#F7F5EF] px-5 py-9 sm:px-8 lg:px-12">
+      <footer className="hf-home-footer border-t border-[#294F46]/10 bg-[#F7F5EF] px-5 py-9 sm:px-8 lg:px-12">
         <div className="mx-auto max-w-[1180px]">
           <div className="grid gap-8 sm:grid-cols-[1fr_auto] sm:items-start">
             <div><Link to="/" aria-label="Hooman Finder home" className="inline-flex"><img src="/logo.png" alt="Hooman Finder" width="753" height="705" loading="lazy" className="h-16 w-auto" /></Link><p className="mt-3 max-w-md text-sm leading-6 text-[#53655E]">Lifestyle-based discovery for real adoptable dogs. Adoption decisions and applications remain with each listing shelter or rescue.</p></div>
