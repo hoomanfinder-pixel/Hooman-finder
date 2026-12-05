@@ -183,17 +183,11 @@ async function fetchHomepageDogs() {
 }
 
 export default function HomeWarmIntelligence() {
-  const [heroConcept, setHeroConcept] = useState("cinematic");
   const [featuredDogs, setFeaturedDogs] = useState([]);
   const [unavailableDogIds, setUnavailableDogIds] = useState(() => new Set());
   const [dogLoadLoading, setDogLoadLoading] = useState(true);
   const [dogLoadFailed, setDogLoadFailed] = useState(false);
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("hero") === "matching") {
-      setHeroConcept("matching");
-    }
-  }, []);
   const pageRef = useRef(null);
   const carouselRef = useRef(null);
 
@@ -285,59 +279,37 @@ export default function HomeWarmIntelligence() {
       </header>
 
       <main>
-        <section className="hf-editorial-hero" data-hero-concept={heroConcept} aria-labelledby="home-hero-title">
+        <section className="hf-editorial-hero" data-hero-concept="cinematic" aria-labelledby="home-hero-title">
           <div className="hf-editorial-hero-inner">
             <div className="hf-editorial-copy" data-home-hero-copy>
-              <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> A more thoughtful way to adopt</p>
+              <p className="hf-editorial-eyebrow"><span aria-hidden="true" /> Matching starts with real life</p>
               <h1 id="home-hero-title" className="hf-editorial-title">Find your<br /><em>kind of dog.</em></h1>
             </div>
             <figure className="hf-editorial-figure" data-home-hero-photo>
               <img
-                src="/founder-dogs-hero-1024.webp"
-                srcSet="/founder-dogs-hero-768.webp 768w, /founder-dogs-hero-1024.webp 1024w, /founder-dogs-hero.webp 1536w"
-                sizes="(max-width: 639px) 100vw, (max-width: 1199px) 740px, 66vw"
-                alt="Brand portrait of Angel and Enzo, the founder's dogs; they are not available adoption listings."
-                width="1536"
-                height="1024"
+                src="/founder-angel-hero-768.webp"
+                srcSet="/founder-angel-hero-768.webp 768w, /founder-angel-hero-1122.webp 1122w"
+                sizes="(max-width: 639px) 42vw, (max-width: 1199px) 48vw, 52vw"
+                alt="Angel, the founder's childhood dog. This brand portrait is not an adoption listing."
+                width="1122"
+                height="1402"
                 fetchPriority="high"
                 className="hf-editorial-dog"
               />
             </figure>
             <div className="hf-editorial-support">
               <p className="hf-editorial-description">Discover rescue dogs matched to your home, routine and lifestyle.</p>
-              {heroConcept === "matching" ? (
-                <aside className="hf-match-signals" aria-label="Lifestyle details that shape a search">
-                  <span className="hf-match-signals-label">Your everyday, in focus</span>
-                  <div className="hf-match-signals-rail" aria-hidden="true">
-                    <span>Home</span><i /><span>Routine</span><i /><span>Care</span>
-                  </div>
-                </aside>
-              ) : null}
               <div className="hf-editorial-actions">
                 <Link data-home-primary-cta to="/quiz" className="hf-editorial-cta">Find my matches <ArrowIcon className="h-4 w-4" /></Link>
                 <Link to="/dogs" className="hf-editorial-browse">Browse adoptable dogs</Link>
               </div>
               <p className="hf-editorial-note">Free to use · No account required</p>
             </div>
-            <span aria-hidden="true" className="hf-editorial-index">01 <i /> A better beginning</span>
           </div>
         </section>
 
-        <section className="relative bg-[#DCE8DF] px-0 pb-20 pt-14 sm:pb-28 sm:pt-20" aria-labelledby="adoptable-dogs-title">
+        <section className="relative bg-[#DCE8DF] px-0 pb-20 pt-9 sm:pb-28 sm:pt-14" aria-labelledby="adoptable-dogs-title">
           <div className="mx-auto max-w-[1280px]" data-home-reveal>
-            {inventorySnapshot ? (
-              <div className="mx-5 mb-8 flex flex-col gap-4 border-b border-[#294F46]/12 pb-6 sm:mx-8 sm:mb-10 sm:flex-row sm:items-end sm:justify-between sm:gap-8 lg:mx-12">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#165E75]">A transparent inventory snapshot</p>
-                  <p className="mt-1 text-xs leading-5 text-[#4A5D56]">Counts are generated from public listings; availability can change.</p>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[#294F46]" aria-label={`Public inventory snapshot generated ${inventorySnapshot.date}`}>
-                  <p><span className="font-['Fraunces',serif] text-2xl font-semibold tabular-nums sm:text-3xl">{inventorySnapshot.dogCount.toLocaleString("en-US")}</span><span className="ml-2 text-xs font-semibold text-[#4A5D56]">public dog listings</span></p>
-                  <p><span className="font-['Fraunces',serif] text-2xl font-semibold tabular-nums sm:text-3xl">{inventorySnapshot.sourceCount.toLocaleString("en-US")}</span><span className="ml-2 text-xs font-semibold text-[#4A5D56]">shelters &amp; rescues represented</span></p>
-                  <p className="basis-full text-[10px] text-[#4A5D56] sm:basis-auto">Snapshot: {inventorySnapshot.date}</p>
-                </div>
-              </div>
-            ) : null}
             <div className="flex items-end justify-between gap-5 px-5 sm:px-8 lg:px-12">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#165E75]">Available now</p>
@@ -404,25 +376,33 @@ export default function HomeWarmIntelligence() {
           </div>
         </section>
 
-        <section className="relative bg-[#F7F5EF] px-5 py-20 sm:px-8 sm:py-28 lg:px-12" aria-labelledby="why-lifestyle-title">
-          <div className="mx-auto grid max-w-[1180px] gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-center lg:gap-20" data-home-reveal>
-            <div className="relative">
-              <div className="overflow-hidden rounded-[2rem] rounded-br-[5rem] bg-[#DCE8DF] shadow-[0_24px_70px_rgba(41,79,70,0.14)]">
-                <img src="/home-hero-dogs.jpg" alt="Two dogs relaxing outdoors" width="2048" height="1152" loading="lazy" className="aspect-[5/4] h-full w-full object-cover" />
+        <section className="hf-lifestyle-section relative overflow-hidden bg-[#F7F5EF] px-5 py-14 sm:px-8 sm:py-20 lg:px-12" aria-labelledby="why-lifestyle-title">
+          <div className="mx-auto max-w-[1180px]" data-home-reveal>
+            <div className="hf-lifestyle-intro">
+              <div className="hf-lifestyle-heading">
+                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#176B91]">Why lifestyle matching matters</p>
+                <h2 id="why-lifestyle-title" className="mt-3 font-['Fraunces',serif] text-[2rem] font-medium leading-[0.99] tracking-[-0.04em] text-[#294F46] sm:mt-4 sm:text-5xl">Compatibility lives in the everyday details.</h2>
               </div>
-              <div className="absolute -bottom-6 left-5 right-5 rounded-[1.35rem] border border-[#294F46]/10 bg-[#F7F5EF] p-4 shadow-[0_18px_44px_rgba(41,79,70,0.15)] sm:left-auto sm:right-8 sm:max-w-[275px] sm:p-5"><p className="font-['Fraunces',serif] text-xl font-medium leading-tight text-[#294F46]">A good shortlist starts with the life you actually live.</p></div>
+              <figure className="hf-enzo-figure" data-home-enzo-photo>
+                <img
+                  src="/founder-enzo-lifestyle-640.webp"
+                  srcSet="/founder-enzo-lifestyle-640.webp 640w, /founder-enzo-lifestyle-1024.webp 1024w"
+                  sizes="(max-width: 639px) 42vw, (max-width: 1199px) 36vw, 16vw"
+                  alt="Enzo, the founder's dog. This brand portrait is not an adoption listing."
+                  width="1024"
+                  height="1536"
+                  loading="lazy"
+                  className="hf-enzo-portrait"
+                />
+              </figure>
             </div>
-            <div className="pt-6 lg:pt-0">
-              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#176B91]">Why lifestyle matching matters</p>
-              <h2 id="why-lifestyle-title" className="mt-4 font-['Fraunces',serif] text-[2.5rem] font-medium leading-[0.99] tracking-[-0.035em] text-[#294F46] sm:text-5xl">Compatibility lives in the everyday details.</h2>
-              <p className="mt-6 text-[15px] leading-7 text-[#5E716A]">Household needs, routine, energy, training expectations, and care preferences can help adopters explore dogs whose known needs may better align with daily life.</p>
-              <div className="mt-8 divide-y divide-[#294F46]/12 border-y border-[#294F46]/12">
-                {LIFESTYLE_DETAILS.map(([title, text], index) => (
-                  <div key={title} className="grid grid-cols-[34px_76px_1fr] gap-3 py-4 sm:grid-cols-[38px_92px_1fr] sm:py-5"><span className="text-[11px] font-black text-[#176B91]">0{index + 1}</span><h3 className="text-sm font-bold text-[#294F46]">{title}</h3><p className="text-sm leading-6 text-[#53655E]">{text}</p></div>
-                ))}
-              </div>
-              <p className="mt-7 rounded-2xl border border-[#294F46]/10 bg-[#EEF3EA] p-4 text-xs leading-5 text-[#5C6E67]">Hooman Finder’s mission is to support more informed conversations and help reduce unsuitable matches and returns. It does not predict or guarantee adoption outcomes.</p>
+            <p className="hf-lifestyle-description">Household needs, routine, energy, training expectations, and care preferences can help adopters explore dogs whose known needs may better align with daily life.</p>
+            <div className="hf-lifestyle-details divide-y divide-[#294F46]/12 border-y border-[#294F46]/12">
+              {LIFESTYLE_DETAILS.map(([title, text], index) => (
+                <div key={title} className="grid grid-cols-[34px_76px_1fr] gap-3 py-4 sm:grid-cols-[38px_92px_1fr] sm:py-5"><span className="text-[11px] font-black text-[#176B91]">0{index + 1}</span><h3 className="text-sm font-bold text-[#294F46]">{title}</h3><p className="text-sm leading-6 text-[#53655E]">{text}</p></div>
+              ))}
             </div>
+            <p className="mt-7 max-w-3xl text-xs leading-5 text-[#5C6E67]">Hooman Finder’s mission is to support more informed conversations and help reduce unsuitable matches and returns. It does not predict or guarantee adoption outcomes.</p>
           </div>
         </section>
 
@@ -446,6 +426,15 @@ export default function HomeWarmIntelligence() {
                 ))}
               </div>
             </div>
+            {inventorySnapshot ? (
+              <div className="hf-inventory-snapshot" aria-label={`Public inventory snapshot generated ${inventorySnapshot.date}`}>
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+                  <p><span className="font-['Fraunces',serif] text-2xl font-semibold tabular-nums sm:text-3xl">{inventorySnapshot.dogCount.toLocaleString("en-US")}</span><span className="ml-2 text-xs font-semibold text-white/65">public dog listings</span></p>
+                  <p><span className="font-['Fraunces',serif] text-2xl font-semibold tabular-nums sm:text-3xl">{inventorySnapshot.sourceCount.toLocaleString("en-US")}</span><span className="ml-2 text-xs font-semibold text-white/65">shelters &amp; rescues represented</span></p>
+                </div>
+                <p className="mt-2 text-[11px] leading-5 text-white/55">Counts are generated from public listings; availability can change. Snapshot: {inventorySnapshot.date}</p>
+              </div>
+            ) : null}
           </div>
         </section>
 

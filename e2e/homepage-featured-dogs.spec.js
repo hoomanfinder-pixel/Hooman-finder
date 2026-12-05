@@ -151,10 +151,10 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       const imageTop = box.top + (box.height - renderedHeight) * (parseFloat(objectPosition[1]) / 100);
       const title = headline.getBoundingClientRect();
       const face = {
-        left: imageLeft + renderedWidth * 0.14,
-        right: imageLeft + renderedWidth * 0.86,
-        top: imageTop + renderedHeight * 0.02,
-        bottom: imageTop + renderedHeight * 0.4,
+        left: imageLeft + renderedWidth * 0.2,
+        right: imageLeft + renderedWidth * 0.8,
+        top: imageTop + renderedHeight * 0.07,
+        bottom: imageTop + renderedHeight * 0.47,
       };
       return title.left < face.right && title.right > face.left && title.top < face.bottom && title.bottom > face.top;
     });
@@ -217,7 +217,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     await expect(page.getByRole("heading", { name: "Clear about what we know." })).toBeVisible();
     await expect(page.getByText("public dog listings")).toBeVisible();
     await expect(page.getByText("shelters & rescues represented")).toBeVisible();
-    await expect(page.getByText(/^Snapshot:/)).toBeVisible();
+    await expect(page.getByText(/Snapshot:/)).toBeVisible();
     await expect(page.getByRole("link", { name: "View all dogs", exact: true })).toHaveAttribute(
       "href",
       "/dogs"

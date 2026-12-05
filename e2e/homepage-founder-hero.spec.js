@@ -1,91 +1,95 @@
 import { expect, test } from "./support.js";
 
-for (const concept of ["cinematic", "matching"]) {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    test(`${concept} founder dog hero preserves image and CTA at ${viewport.width}px`, async ({ page }) => {
+for (const viewport of [
+  { width: 320, height: 800 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 900 },
+  { width: 1440, height: 1000 },
+]) {
+  test(`Angel and Enzo have separate editorial roles at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto(`/?hero=${concept}`, { waitUntil: "domcontentloaded" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
 
     const hero = page.locator("[data-home-hero-photo]");
-    const dogs = hero.locator("img");
-    await expect(page.locator("[data-hero-concept]")).toHaveAttribute("data-hero-concept", concept);
+    const angel = hero.locator("img");
+    await expect(page.locator("[data-hero-concept]")).toHaveAttribute("data-hero-concept", "cinematic");
     await expect(page.locator(".hf-editorial-wordmark")).toHaveCount(0);
-    await expect(dogs).toBeVisible();
-    await expect(dogs).toHaveAttribute("alt", "Brand portrait of Angel and Enzo, the founder's dogs; they are not available adoption listings.");
+    await expect(page.locator(".hf-match-signals")).toHaveCount(0);
     await expect(hero.locator("figcaption")).toHaveCount(0);
-    if (concept === "matching") {
-      const lifestyleSignals = page.getByRole("complementary", { name: "Lifestyle details that shape a search" });
-      await expect(lifestyleSignals).toContainText("Home");
-      await expect(lifestyleSignals).toContainText("Routine");
-      await expect(lifestyleSignals).toContainText("Care");
-      if (viewport.width < 1200) {
-        await lifestyleSignals.evaluate(async (element) => {
-          await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {})));
-        });
-        const [signals, description, actions, note] = await Promise.all([
-          lifestyleSignals.boundingBox(),
-          page.locator(".hf-editorial-description").boundingBox(),
-          page.locator(".hf-editorial-actions").boundingBox(),
-          page.locator(".hf-editorial-note").boundingBox(),
-        ]);
-        expect(signals.y).toBeGreaterThanOrEqual(description.y + description.height);
-        expect(signals.y + signals.height).toBeLessThanOrEqual(actions.y);
-        expect(actions.y + actions.height).toBeLessThanOrEqual(note.y);
-      }
-    } else {
-      await expect(page.getByRole("complementary", { name: "Lifestyle details that shape a search" })).toHaveCount(0);
-    }
-    await dogs.evaluate(async (image) => {
-      await image.decode();
-      await Promise.all(image.getAnimations().map((animation) => animation.finished.catch(() => {})));
+    await expect(angel).toBeVisible();
+    await expect(angel).toHaveAttribute("alt", "Angel, the founder's childhood dog. This brand portrait is not an adoption listing.");
+    await angel.evaluate(async (image) => image.decode());
+    await page.evaluate(async () => {
+      await Promise.all([...document.querySelectorAll(".hf-editorial-copy, .hf-editorial-support, .hf-editorial-dog")]
+        .flatMap((element) => element.getAnimations())
+        .map((animation) => animation.finished.catch(() => {})));
     });
-    const imageDetails = await dogs.evaluate((image) => ({
-      source: image.currentSrc,
-      naturalWidth: image.naturalWidth,
-      width: image.getBoundingClientRect().width,
-      height: image.getBoundingClientRect().height,
-      bottom: image.getBoundingClientRect().bottom,
-      heroBottom: document.querySelector(".hf-editorial-hero").getBoundingClientRect().bottom,
-      loaded: image.complete && image.naturalWidth > 0,
-      alphaAtCorner: (() => {
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        context.drawImage(image, 0, 0);
-        return {
-          corner: context.getImageData(0, 0, 1, 1).data[3],
-          subject: context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data[3],
-        };
-      })(),
-    }));
-    expect(imageDetails.loaded).toBe(true);
-    expect(imageDetails.source).toContain("founder-dogs-hero");
-    expect(imageDetails.naturalWidth).toBeGreaterThan(0);
-    expect(imageDetails.alphaAtCorner.corner).toBe(0);
-    expect(imageDetails.alphaAtCorner.subject).toBeGreaterThan(0);
-    expect(imageDetails.width).toBeGreaterThan(0);
-    expect(imageDetails.height).toBeGreaterThan(0);
-    expect(imageDetails.bottom).toBeLessThanOrEqual(imageDetails.heroBottom);
-    const heroTreatments = await page.evaluate(() => {
-      const figure = document.querySelector("[data-home-hero-photo]");
-      const image = figure.querySelector("img");
+
+    const imageDetails = await angel.evaluate((image) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
       return {
-        warmRadialLight: getComputedStyle(figure, "::before").backgroundImage.includes("radial-gradient"),
-        lowerEdgeMask: getComputedStyle(image).maskImage.includes("linear-gradient"),
+        source: image.currentSrc,
+        loaded: image.complete && image.naturalWidth > 0,
+        cornerAlpha: context.getImageData(0, 0, 1, 1).data[3],
+        subjectAlpha: context.getImageData(Math.floor(canvas.width * .5), Math.floor(canvas.height * .5), 1, 1).data[3],
+        box: image.getBoundingClientRect().toJSON(),
+        hero: document.querySelector(".hf-editorial-hero").getBoundingClientRect().toJSON(),
       };
     });
-    expect(heroTreatments.warmRadialLight).toBe(true);
-    expect(heroTreatments.lowerEdgeMask).toBe(true);
+    expect(imageDetails.source).toContain("founder-angel-hero");
+    expect(imageDetails.loaded).toBe(true);
+    expect(imageDetails.cornerAlpha).toBe(0);
+    expect(imageDetails.subjectAlpha).toBeGreaterThan(0);
+    expect(imageDetails.box.height).toBeGreaterThan(0);
+    expect(imageDetails.box.bottom).toBeLessThanOrEqual(imageDetails.hero.bottom + 1);
 
-    const primaryAction = page.locator("[data-home-primary-cta]");
-    await expect(primaryAction).toBeVisible();
-    const actionBounds = await primaryAction.boundingBox();
-    expect(actionBounds.y + actionBounds.height).toBeLessThan(viewport.height);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    const enzo = page.locator("[data-home-enzo-photo] img");
+    await enzo.scrollIntoViewIfNeeded();
+    await expect(enzo).toBeVisible();
+    await expect(enzo).toHaveAttribute("alt", "Enzo, the founder's dog. This brand portrait is not an adoption listing.");
+    await enzo.evaluate(async (image) => image.decode());
+    expect(await enzo.getAttribute("src")).toContain("founder-enzo-lifestyle");
+
+    const heroTitle = page.getByRole("heading", { name: "Find your kind of dog." });
+    const cta = page.locator("[data-home-primary-cta]");
+    await expect(heroTitle).toBeVisible();
+    await expect(cta).toHaveAttribute("href", "/quiz");
+    await expect(cta).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const ctaBox = await cta.boundingBox();
+    expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height);
+
+    const overlap = await page.evaluate(() => {
+      const image = document.querySelector("[data-home-hero-photo] img");
+      const title = document.querySelector("#home-hero-title");
+      const box = image.getBoundingClientRect();
+      const scale = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      const pos = getComputedStyle(image).objectPosition.split(" ");
+      const left = box.left + (box.width - width) * (parseFloat(pos[0]) / 100);
+      const top = box.top + (box.height - height) * (parseFloat(pos[1]) / 100);
+      const titleBox = title.getBoundingClientRect();
+      const face = { left: left + width * .2, right: left + width * .8, top: top + height * .07, bottom: top + height * .47 };
+      return titleBox.left < face.right && titleBox.right > face.left && titleBox.top < face.bottom && titleBox.bottom > face.top;
     });
-  }
+    expect(overlap, `headline should leave Angel's face unobstructed at ${viewport.width}px`).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+
+    if (viewport.width === 390) {
+      const labels = await page.locator("main > section[aria-labelledby]").evaluateAll((sections) => sections.map((section) => section.getAttribute("aria-labelledby")));
+      expect(labels.indexOf("adoptable-dogs-title")).toBeLessThan(labels.indexOf("why-lifestyle-title"));
+      expect(labels.indexOf("trust-title")).toBeGreaterThan(labels.indexOf("adoptable-dogs-title"));
+      const stats = await page.locator(".hf-inventory-snapshot").boundingBox();
+      const listings = await page.locator("#homepage-dog-carousel").boundingBox();
+      expect(stats.y).toBeGreaterThan(listings.y + listings.height);
+    }
+  });
 }
