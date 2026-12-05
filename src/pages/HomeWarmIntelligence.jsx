@@ -268,7 +268,7 @@ export default function HomeWarmIntelligence() {
       <header className="hf-home-header relative z-30 border-b border-[#294F46]/10 bg-[#F7F5EF]">
         <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-3 px-5 sm:h-[82px] sm:px-8 lg:px-12">
           <Link to="/" aria-label="Hooman Finder home" className="inline-flex h-12 items-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2490C0] sm:h-14">
-            <img src="/logo.png" alt="Hooman Finder" width="753" height="705" className="h-10 w-auto object-contain sm:h-12" />
+            <img src="/logo.png" alt="Hooman Finder" width="753" height="705" className="h-12 w-auto object-contain" />
           </Link>
           <nav aria-label="Primary navigation" className="flex items-center gap-2 sm:gap-4">
             <SiteNavMenu />

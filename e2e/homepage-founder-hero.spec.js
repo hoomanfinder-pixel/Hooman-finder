@@ -60,8 +60,28 @@ for (const viewport of [
     const heroTitle = page.getByRole("heading", { name: "Find your kind of dog." });
     const cta = page.locator("[data-home-primary-cta]");
     await expect(heroTitle).toBeVisible();
+    const titleFitsTwoLines = await heroTitle.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      return element.getBoundingClientRect().height <= lineHeight * 2.2;
+    });
+    expect(titleFitsTwoLines, `hero headline should stay on two lines at ${viewport.width}px`).toBe(true);
     await expect(cta).toHaveAttribute("href", "/quiz");
     await expect(cta).toBeVisible();
+    if (viewport.width <= 430) {
+      const menuToggle = page.getByRole("button", { name: "Open navigation menu" });
+      const menuToggleBox = await menuToggle.boundingBox();
+      expect(menuToggleBox.width).toBeGreaterThanOrEqual(44);
+      expect(menuToggleBox.height).toBeGreaterThanOrEqual(44);
+      await menuToggle.click();
+      const menu = page.getByRole("navigation", { name: "Site navigation" });
+      await expect(menu).toBeVisible();
+      const menuBox = await menu.boundingBox();
+      expect(menuBox.x).toBeGreaterThanOrEqual(0);
+      expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
+      await page.keyboard.press("Escape");
+      await expect(menuToggle).toBeFocused();
+    }
     await page.evaluate(() => window.scrollTo(0, 0));
     const ctaBox = await cta.boundingBox();
     expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height);
