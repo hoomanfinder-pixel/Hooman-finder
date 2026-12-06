@@ -176,9 +176,13 @@ test("household age choices and pet questions remain available in the original e
     ["kids_in_home", "Under 3", "pets_in_home"],
     ["pets_in_home", "Cats", "potty_requirement"],
   ]) {
-    await page.locator(`[data-quiz-question="${currentId}"] label`).filter({ hasText: answer }).click();
+    const currentQuestion = page.locator(`[data-quiz-question="${currentId}"]`);
+    await expect(currentQuestion).toHaveAttribute("data-quiz-motion-role", "current");
+    await currentQuestion.locator("label").filter({ hasText: answer }).click();
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.locator(`[data-quiz-question="${nextId}"]`)).toBeVisible();
+    const nextQuestion = page.locator(`[data-quiz-question="${nextId}"]`);
+    await expect(nextQuestion).toBeVisible();
+    await expect(nextQuestion).toHaveAttribute("data-quiz-motion-role", "current");
   }
   await expect(page.locator('[data-quiz-question="potty_requirement"]')).toBeVisible();
 });
