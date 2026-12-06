@@ -125,7 +125,8 @@ test("save control is dog-specific, stateful, announced, and keeps the storage f
     .toBe('["e2e-premium-estimated"]');
 });
 
-test("results explain partial lifestyle progress without implying complete personalization", async ({ page }) => {
+test("preliminary results keep lifestyle progress compact and bring the first dog into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await openResultsWithAnswers(page, "e2e-result-lifestyle-progress", {
     size_preference: ["medium"],
     age_preference: ["adult"],
@@ -136,12 +137,17 @@ test("results explain partial lifestyle progress without implying complete perso
     first_time_owner: "yes",
   });
 
+  await expect(page.getByText("Initial matches", { exact: true })).toBeVisible();
   await expect(page.getByText("Lifestyle profile")).toBeVisible();
-  await expect(page.getByText("2 of 24 answered")).toBeVisible();
+  await expect(page.getByText("2 of 24", { exact: true })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Lifestyle questionnaire progress" }))
     .toHaveAttribute("aria-valuetext", "2 of 24 lifestyle questions answered");
   await expect(page.getByRole("button", { name: "Refine my matches" })).toBeVisible();
-  await expect(page.getByText("More about your lifestyle can help refine these matches.")).toBeVisible();
+  const firstMatchCard = page.getByRole("article", { name: /match result/i }).first();
+  await expect(firstMatchCard).toBeVisible();
+  const firstCard = await firstMatchCard.boundingBox();
+  expect(firstCard?.y).toBeLessThan(844);
+  await expectNoHorizontalOverflow(page);
 });
 
 for (const [label, viewport] of [

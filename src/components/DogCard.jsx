@@ -705,7 +705,7 @@ export default function DogCard({
       <>
         <article
           aria-label={`${fullName} match result`}
-          className="hf-result-card group relative flex min-w-0 flex-col overflow-hidden rounded-[1.65rem] bg-white shadow-[0_12px_34px_rgba(24,61,53,0.10)] ring-1 ring-[#183D35]/8 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(24,61,53,0.14)] focus-within:ring-2 focus-within:ring-[#C79A36] focus-within:ring-offset-2 focus-within:ring-offset-[#F5F1E9]"
+          className="hf-result-card group relative flex min-w-0 flex-col overflow-hidden rounded-[1.65rem] bg-[#FFFCF7] shadow-[0_12px_34px_rgba(18,61,86,0.10)] ring-1 ring-[#176A8D]/10 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(18,61,86,0.14)] focus-within:ring-2 focus-within:ring-[#2690C0] focus-within:ring-offset-2 focus-within:ring-offset-[#FFF9EF]"
           style={{ "--hf-result-delay": `${Math.min(Math.max((rank || 1) - 1, 0), 5) * 55}ms` }}
         >
           <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#EFE8DC] sm:aspect-[4/3]">
@@ -745,11 +745,7 @@ export default function DogCard({
           <div className="flex flex-1 flex-col p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="line-clamp-1 text-[10px] font-black uppercase leading-4 tracking-[0.14em] text-[#6F6A66]">
-                  {shelterName(dog)}
-                </p>
-
-                <h2 className="mt-0.5 font-['Fraunces',serif] text-[1.85rem] font-semibold leading-[1.05] text-[#183D35] sm:text-[2.05rem]">
+                <h2 className="font-['Inter',sans-serif] text-[1.75rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-[#123D56] sm:text-[2rem]">
                   {fullName}
                 </h2>
               </div>
@@ -759,19 +755,21 @@ export default function DogCard({
               {[ageLabel, displayBreed(dog), dog?.size].filter(Boolean).join(" · ")}
             </p>
 
-            <p className="mt-1 text-sm leading-5 text-[#6F6A66]">
+            <p className="mt-1 text-xs leading-5 text-[#526B78]">
               <MapPinIcon className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />{locationLabel}
+              <span className="mx-1.5 text-[#2690C0]" aria-hidden="true">·</span>
+              <span>{shelterName(dog)}</span>
             </p>
 
             {showMatch && tier ? (
               <section
-                className="mt-3 border-t border-[#183D35]/10 pt-3"
+                className="mt-3 rounded-2xl bg-[#E8F6FB] px-3.5 py-3"
                 aria-label={[tier.label, matchState.subhead, formatFitScore(scorePct), fitScoreScope.prominent].filter(Boolean).join(". ")}
               >
-                <p className="font-['Fraunces',serif] text-lg font-semibold leading-6 text-[#183D35]">
+                <p className="font-['Inter',sans-serif] text-[15px] font-extrabold leading-5 tracking-[-0.02em] text-[#123D56]">
                   {tier.label}
                 </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-[#6F6A66]">
+                <p className="mt-1 text-[11px] font-semibold text-[#526B78]">
                   {matchState.kind === "match" ? formatFitScore(scorePct) : matchState.pillText}
                 </p>
               </section>
@@ -845,10 +843,10 @@ export default function DogCard({
               <Link
                 to={dogLink}
                 state={linkState}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982] shadow-sm transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C79A36]"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#176A8D] px-5 py-3 text-sm font-bold text-white shadow-[0_5px_14px_rgba(23,106,141,0.18)] transition hover:bg-[#123D56] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
                 aria-label={`View profile for ${fullName}`}
               >
-                View Profile
+                Meet {compactName}
               </Link>
             </div>
 
