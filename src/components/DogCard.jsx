@@ -706,7 +706,7 @@ export default function DogCard({
         <article
           aria-label={`${fullName} match result`}
           className="hf-result-card group relative flex min-w-0 flex-col overflow-hidden rounded-[1.65rem] bg-white shadow-[0_12px_34px_rgba(24,61,53,0.10)] ring-1 ring-[#183D35]/8 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(24,61,53,0.14)] focus-within:ring-2 focus-within:ring-[#C79A36] focus-within:ring-offset-2 focus-within:ring-offset-[#F5F1E9]"
-          style={{ "--hf-result-delay": `${Math.min(Math.max((rank || 1) - 1, 0), 5) * 45}ms` }}
+          style={{ "--hf-result-delay": `${Math.min(Math.max((rank || 1) - 1, 0), 5) * 55}ms` }}
         >
           <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#EFE8DC] sm:aspect-[4/3]">
             {imgSrc ? (

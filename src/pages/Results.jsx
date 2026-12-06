@@ -433,7 +433,7 @@ export default function Results() {
               <ArrowLeftIcon className="mr-1.5 h-4 w-4" /> Back to browse
             </Link>
             {!loading && !err ? (
-              <p className="text-right text-xs font-bold text-[#527166]" aria-live="polite">
+              <p className="hf-results-count text-right text-xs font-bold" aria-live="polite">
                 {filteredRows.length} {filteredRows.length === 1 ? "dog" : "dogs"} to explore
               </p>
             ) : null}
@@ -648,7 +648,7 @@ export default function Results() {
         {loading ? (
           <DogGridSkeleton count={6} label="Loading matches." variant="match" />
         ) : err ? (
-          <div className="mt-5 rounded-[1.6rem] border border-red-200 bg-red-50 p-5">
+          <div className="hf-results-state mt-5 rounded-[1.6rem] border border-red-200 bg-red-50 p-5">
             <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
               We couldn't load your matches.
             </h2>
@@ -665,7 +665,7 @@ export default function Results() {
             </Link>
           </div>
         ) : filteredRows.length === 0 ? (
-          <div className="mt-5 rounded-[1.6rem] border border-[#183D35]/10 bg-white/62 p-5">
+          <div className="hf-results-state mt-5 rounded-[1.6rem] border border-[#183D35]/10 bg-white/62 p-5">
             <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
               {activeFilterCount > 0 ? "No dogs match your current filters." : "No dogs are available to match right now."}
             </h2>
@@ -708,7 +708,7 @@ export default function Results() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3 xl:gap-6">
+            <div className="hf-match-results-grid grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3 xl:gap-6" data-testid="match-results-grid">
               {visibleRows.map((row, idx) => (
                 <DogCard
                   key={row.dog?.id ?? idx}

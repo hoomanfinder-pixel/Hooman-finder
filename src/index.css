@@ -1041,13 +1041,23 @@ button:disabled,
 
 @keyframes hf-result-card-enter {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.12;
+    transform: translate3d(0, 16px, 0) scale(.978);
   }
   to {
     opacity: 1;
     transform: none;
   }
+}
+
+@keyframes hf-results-count-enter {
+  from { opacity: .25; transform: translateY(-5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes hf-results-state-enter {
+  from { opacity: .3; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes hf-save-heart-pop {
@@ -1057,8 +1067,24 @@ button:disabled,
 }
 
 .hf-result-card {
-  animation: hf-result-card-enter var(--hf-motion-reveal) var(--hf-motion-ease) both;
+  animation: hf-result-card-enter 460ms var(--hf-motion-ease) both;
   animation-delay: var(--hf-result-delay, 0ms);
+}
+
+.hf-blue-page .hf-results-count {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  border: 1px solid rgb(38 144 192 / 16%);
+  border-radius: 999px;
+  background: var(--hf-sky);
+  padding: 5px 12px;
+  color: var(--hf-ocean);
+  animation: hf-results-count-enter var(--hf-motion-base) var(--hf-motion-ease) both;
+}
+
+.hf-results-state {
+  animation: hf-results-state-enter var(--hf-motion-base) var(--hf-motion-ease) both;
 }
 
 .hf-result-photo {
