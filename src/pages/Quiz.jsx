@@ -288,7 +288,7 @@ export default function Quiz() {
         <header className="hf-quiz-header sticky top-0 z-30 -mx-4 border-b border-[#D8D0C3] bg-[#F5F1E9]/96 px-4 py-2 backdrop-blur-md sm:-mx-8 sm:px-8">
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Link to="/" aria-label="Go to Hooman Finder homepage" className="flex h-8 w-9 shrink-0 items-center justify-center">
+              <Link to="/" aria-label="Go to Hooman Finder homepage" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 p-1">
                 <img src="/logo-180.png" alt="Hooman Finder" width="180" height="163" decoding="async" className="h-full w-full object-contain" />
               </Link>
               <button type="button" className="min-h-10 rounded-full px-2 text-xs font-semibold text-[#514D47] hover:bg-white/70 sm:px-3 sm:text-sm" onClick={() => isEditing ? navigate(`/results?session=${encodeURIComponent(sessionId)}`) : navigate("/dogs")}>

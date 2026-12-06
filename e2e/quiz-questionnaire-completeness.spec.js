@@ -28,7 +28,7 @@ test("results are available throughout resumable personalization and all 29 answ
   await page.getByRole("button", { name: "See my matches", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`results\\?session=${sessionId}&personalization=preliminary`));
   await expect(page.getByRole("heading", { name: "Meet your kind of dog." })).toBeVisible();
-  await expect(page.getByText(/Your matches are based on your answers so far/)).toBeVisible();
+  await expect(page.getByText(/A first look based on your answers so far and available dog information/)).toBeVisible();
   const returnToPersonalization = page.getByRole("button", { name: "Refine my matches", exact: true });
   await expect(returnToPersonalization).toBeVisible();
   const storageKey = `hoomanFinder.quizResponses.local.v1:${sessionId}`;
@@ -111,11 +111,11 @@ test("results are available throughout resumable personalization and all 29 answ
     score: card.innerText.match(/Fit score:\s*\d+\/100/)?.[0] || "unscored",
   })));
   const outcomesBeforeResave = await resultOutcomes();
-  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
   await advanceQuizToQuestion(page, "potty_requirement");
   await page.getByRole("button", { name: "Personalize my matches", exact: true }).click();
   await expect(page.locator('[data-quiz-question="dog_social_preference"] input:checked')).toHaveCount(1);
-  await page.getByRole("button", { name: "Update Matches", exact: true }).click();
+  await page.getByRole("button", { name: /^Update( Matches)?$/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`results\\?session=${sessionId}&personalization=complete`));
   await expect(page.locator(".hf-result-card").first()).toBeVisible();
   expect(await page.evaluate((id) => JSON.parse(

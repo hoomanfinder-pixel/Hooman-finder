@@ -17,14 +17,7 @@ export default function SiteHeader({ back = null, ctas = [] }) {
   return (
     <header className="hf-blue-site-header sticky top-0 z-40 border-b border-[#C7D4BB]/60 bg-[#F5F1E9]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        {back ? (
-          <Link
-            to={back.to}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-[#123D56] hover:underline"
-          >
-            <ArrowLeftIcon /> {back.label}
-          </Link>
-        ) : (
+        <div className="flex min-w-0 shrink items-center gap-2">
           <Link
             to="/"
             aria-label="Go to Hooman Finder homepage"
@@ -42,7 +35,15 @@ export default function SiteHeader({ back = null, ctas = [] }) {
               }}
             />
           </Link>
-        )}
+          {back ? (
+            <Link
+              to={back.to}
+              className="inline-flex min-h-11 min-w-0 shrink items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#123D56] hover:bg-[#E8F6FB] hover:underline sm:gap-2 sm:px-3 sm:text-sm"
+            >
+              <ArrowLeftIcon /> <span className="truncate">{back.label}</span>
+            </Link>
+          ) : null}
+        </div>
 
         {ctas.length ? (
           <div className="flex items-center gap-2">

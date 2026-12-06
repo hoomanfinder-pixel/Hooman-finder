@@ -886,7 +886,7 @@ export default function DogCard({
           )}
 
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/35 to-transparent sm:h-20" />
-          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#102d27]/95 via-[#102d27]/55 to-transparent sm:hidden" />
+          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#123D56]/95 via-[#123D56]/52 to-transparent sm:hidden" />
 
           <div className="absolute left-2 right-2 top-2 flex items-start justify-between gap-1.5 sm:left-2.5 sm:right-2.5 sm:top-2.5 sm:gap-2">
             <div className="flex min-w-0 flex-wrap gap-1">
@@ -906,19 +906,16 @@ export default function DogCard({
           </div>
 
           <div className="absolute inset-x-0 bottom-0 p-3 text-white sm:hidden">
-            <p className="truncate text-[8px] font-black uppercase tracking-[0.14em] text-white/75">
-              {shelterName(dog)}
-            </p>
-
-            <h2 className="mt-0.5 overflow-hidden whitespace-nowrap font-['Fraunces',serif] text-lg font-semibold leading-tight">
+            <h2 className="hf-browse-card-title !text-white overflow-hidden whitespace-nowrap font-['Inter',sans-serif] text-[1.2rem] font-extrabold leading-tight tracking-[-0.035em] drop-shadow-sm">
               {compactName}
             </h2>
 
             {mobileMetaLine ? (
-              <p className="mt-0.5 truncate text-[10px] font-medium leading-4 text-white/85">
+              <p className="mt-1 truncate text-xs font-semibold leading-4 text-white/95">
                 {mobileMetaLine}
               </p>
             ) : null}
+            <p className="mt-0.5 truncate text-[9px] font-semibold leading-4 text-white/80">{shelterName(dog)}</p>
           </div>
         </div>
 

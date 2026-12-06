@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import DogCard from "../components/DogCard";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
-import SiteNavMenu from "../components/SiteNavMenu";
+import SiteHeader from "../components/SiteHeader";
 import { filterPublicDogs } from "../lib/dogVisibility";
 
 const SAVED_KEY = "hooman_saved_dog_ids_v1";
@@ -165,30 +165,7 @@ export default function Saved() {
         ogImageAlt="Saved adoptable dogs on Hooman Finder"
         noindex
       />
-      <header className="sticky top-0 z-50 border-b border-[#183D35]/10 bg-[#F5F1E9]/92 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <Link to="/" className="shrink-0" aria-label="Go home">
-            <img
-              src="/logo-180.png"
-              alt="Hooman Finder"
-              className="h-9 w-auto object-contain sm:h-11"
-              onError={(e) => {
-                e.currentTarget.style.visibility = "hidden";
-              }}
-            />
-          </Link>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/dogs"
-              className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
-            >
-              Browse
-            </Link>
-            <SiteNavMenu />
-          </div>
-        </div>
-      </header>
+      <SiteHeader ctas={[{ label: "Find my match", to: "/quiz", variant: "primary" }]} />
 
       <main className="mx-auto w-full max-w-6xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-6">
         <section data-site-reveal className="border-b border-[#183D35]/12 pb-5 sm:pb-7">
@@ -204,12 +181,6 @@ export default function Saved() {
               </p>
             </div>
 
-            <Link
-              to="/quiz"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982] transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35]"
-            >
-              Find my match
-            </Link>
           </div>
 
         </section>

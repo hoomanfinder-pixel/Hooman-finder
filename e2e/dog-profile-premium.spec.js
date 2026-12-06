@@ -135,6 +135,29 @@ test.describe("premium dog profile", () => {
     await expect(note).toContainText("does not establish how often the dog chooses these activities");
   });
 
+  test("supports direct touch-friendly gallery indicators without changing photo evidence", async ({ page }) => {
+    await page.goto(`/dog/${richDog.id}?from=dogs`, { waitUntil: "domcontentloaded" });
+    const profilePhoto = page.getByRole("img", { name: `${richDog.name}, adoptable ${richDog.breed}` });
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_url);
+    const secondPhoto = page.getByRole("button", { name: `Show photo 2 of 2 of ${richDog.name}` });
+    await expect(secondPhoto).toBeVisible();
+    await secondPhoto.click();
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_urls[0]);
+    await expect(page.getByLabel("2 of 2 photos")).toBeVisible();
+    await page.getByRole("button", { name: `Show previous photo of ${richDog.name}` }).click();
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_url);
+    await page.locator(".hf-profile-gallery").evaluate((element) => {
+      const makeTouchEvent = (type, x) => {
+        const event = new Event(type, { bubbles: true });
+        Object.defineProperty(event, "changedTouches", { value: [{ clientX: x }] });
+        return event;
+      };
+      element.dispatchEvent(makeTouchEvent("touchstart", 300));
+      element.dispatchEvent(makeTouchEvent("touchend", 220));
+    });
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_urls[0]);
+  });
+
   test("save control is accessible, announced, and survives reload", async ({ page }) => {
     await page.goto(`/dog/${richDog.id}`, { waitUntil: "domcontentloaded" });
 
@@ -209,7 +232,7 @@ test.describe("limited and unavailable profiles", () => {
     await page.goto(`/dog/${limitedDog.id}`, { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("img", { name: `Photo unavailable for ${limitedDog.name}` })).toBeVisible();
-    await expect(page.getByText("A full description isn't available here yet.").last()).toBeVisible();
+    await expect(page.getByText("A full description isn't available here yet.").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Still unknown" })).toContainText("Good with dogs");
     await expect(page.getByRole("link", { name: "View official listing" })).toHaveAttribute("href", limitedDog.adoption_url);
   });
