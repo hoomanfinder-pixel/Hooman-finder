@@ -233,7 +233,7 @@ test.describe("limited and unavailable profiles", () => {
     await page.goto(`/dog/${limitedDog.id}`, { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("img", { name: `Photo unavailable for ${limitedDog.name}` })).toBeVisible();
-    await expect(page.getByText("A full description isn't available here yet.").first()).toBeVisible();
+    await expect(page.getByText("A full description isn't available here yet.").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Still unknown" })).toContainText("Good with dogs");
     await expect(page.getByRole("link", { name: "View official listing" })).toHaveAttribute("href", limitedDog.adoption_url);
   });
