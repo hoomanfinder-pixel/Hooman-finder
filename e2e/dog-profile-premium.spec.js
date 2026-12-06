@@ -199,6 +199,7 @@ test.describe("premium dog profile", () => {
 
     await page.goto(`/dog/${cautionDog.id}?session=${sessionId}&from=results`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /may fit parts of your home and routine/i })).toBeVisible();
+    await expect(page.getByTestId("profile-match-category")).toHaveText(/^(Limited information|Strong potential fit|Good potential fit|Potential fit)$/);
     await expect(page.getByText("Important compatibility caution").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "View official listing" })).toHaveAttribute("href", cautionDog.adoption_url);
   });

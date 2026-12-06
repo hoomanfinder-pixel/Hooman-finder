@@ -7,7 +7,7 @@ import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import Breadcrumbs, { StructuredData } from "../components/Breadcrumbs";
 import { breadcrumbJsonLd } from "../lib/structuredData";
-import { computeRankedMatches } from "../lib/matchingLogic";
+import { computeRankedMatches, matchTierFromActivePct } from "../lib/matchingLogic";
 import { isPubliclyVisibleDog } from "../lib/dogVisibility";
 import RescueGroupsTracker from "../components/RescueGroupsTracker";
 import { buildDogProfileMetadata, normalizeDogLocation } from "../lib/dogProfileSeo";
@@ -885,6 +885,9 @@ export default function DogDetail() {
   const hasQuizMatch = isRealMatchScore(quizMatch);
   const limitedMatchInformation = quizMatch?.breakdown?.limitedInformation === true;
   const fitScoreLabel = formatFitScore(matchScorePct);
+  const fitCategory = hasQuizMatch
+    ? matchTierFromActivePct(matchScorePct, { limitedInformation: limitedMatchInformation })
+    : null;
   const matchReasons = getPositiveEvidenceItems(quizMatch?.breakdown, 6);
   const matchTradeoffs = getTradeoffEvidenceItems(quizMatch?.breakdown, 2);
   const matchEvidenceLabels = getEvidenceLabels(quizMatch?.breakdown);
@@ -1255,16 +1258,14 @@ export default function DogDetail() {
                     className="inline-flex flex-col items-start rounded-2xl bg-[#E8F6FB] px-3 py-2 text-left text-[11px] font-bold leading-tight tracking-[0.04em] text-[#123D56] ring-1 ring-[#176A8D]/10 hover:bg-[#D9EFF7]"
                     aria-label={[
                       "Open fit score details",
+                      fitCategory?.label,
                       fitScoreLabel,
                       fitScoreScope.prominent,
                       limitedMatchInformation ? "Limited listing information" : "",
                     ].filter(Boolean).join(". ")}
                   >
-                    <span>
-                      {limitedMatchInformation
-                        ? `${fitScoreLabel} · Limited listing information`
-                        : fitScoreLabel}
-                    </span>
+                    {fitCategory ? <span data-testid="profile-match-category">{fitCategory.label}</span> : null}
+                    <span className="text-[10px] font-semibold normal-case tracking-normal text-[#395B6C]">{fitScoreLabel}</span>
                     {fitScoreScope.prominent ? (
                         <span className="mt-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#395B6C]">
                         {fitScoreScope.prominent}
