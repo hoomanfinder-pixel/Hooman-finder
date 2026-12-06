@@ -82,7 +82,7 @@ test.describe("young children compatibility safety", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     await page
-      .getByRole("button", { name: /Open fit score details\. Fit score: \d+\/100/i })
+      .getByRole("button", { name: /Open fit score details\..*Fit score: \d+\/100/i })
       .click();
     const matchDialog = page.getByRole("dialog", { name: "Why this dog may fit" });
     await expect(matchDialog).toBeVisible();
@@ -134,7 +134,7 @@ test.describe("editing child ages preserves older-children-only exclusions", () 
     await expect(getResultCard(page, "Older Child Fit")).toBeVisible();
     await expect(getResultCard(page, "Family Friendly")).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+    await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
   await advanceQuizToQuestion(page, "kids_in_home");
     await page.locator('[data-quiz-question="kids_in_home"] label').filter({ hasText: "Under 3" }).click();
@@ -288,12 +288,12 @@ test.describe("match evidence coverage", () => {
     await expect(page).toHaveURL(/\/dog\/e2e-coverage-sparse/);
     await expect(
       page.getByRole("button", {
-        name: "Open fit score details. Fit score: 73/100. Based on 3 scored preferences. Limited listing information",
+        name: /Open fit score details\..*Fit score: 73\/100\. Based on 3 scored preferences\. Limited listing information/,
       })
     ).toBeVisible();
     await page
       .getByRole("button", {
-        name: "Open fit score details. Fit score: 73/100. Based on 3 scored preferences. Limited listing information",
+        name: /Open fit score details\..*Fit score: 73\/100\. Based on 3 scored preferences\. Limited listing information/,
       })
       .click();
     await expect(page.getByRole("dialog", { name: "Why this dog may fit" })).toContainText(

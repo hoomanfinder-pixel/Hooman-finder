@@ -906,7 +906,7 @@ export default function DogCard({
           </div>
 
           <div className="absolute inset-x-0 bottom-0 p-3 text-white sm:hidden">
-            <h2 className="hf-browse-card-title !text-white overflow-hidden whitespace-nowrap font-['Inter',sans-serif] text-[1.2rem] font-extrabold leading-tight tracking-[-0.035em] drop-shadow-sm">
+            <h2 aria-label={fullName} className="hf-browse-card-title !text-white overflow-hidden whitespace-nowrap font-['Inter',sans-serif] text-[1.2rem] font-extrabold leading-tight tracking-[-0.035em] drop-shadow-sm">
               {compactName}
             </h2>
 

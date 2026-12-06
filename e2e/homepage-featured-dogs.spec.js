@@ -140,6 +140,7 @@ test("warm mission statistic preserves its source and sits between the hero and 
 
 test("mobile-first homepage stays readable, accessible, and overflow-free across target widths", async ({
   page,
+  browserName,
 }) => {
   const viewports = [
     { width: 320, height: 800 },
@@ -226,7 +227,12 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     const officialListing = firstDogCard.getByRole("link", { name: "View official listing" });
     await expect(officialListing).toHaveAttribute("target", "_blank");
     await expect(officialListing).toHaveAttribute("href", /^https:\/\//);
-    await firstDog.press("Tab");
+    if (browserName === "webkit") {
+      // Safari only tabs through links when the platform's full keyboard navigation setting is enabled.
+      await officialListing.focus();
+    } else {
+      await page.keyboard.press("Tab");
+    }
     await expect(officialListing).toBeFocused();
 
     if (viewport.width <= 430) {

@@ -45,10 +45,10 @@ test.describe("profile gallery feedback", () => {
     await expect(page.getByRole("heading", { name: "Maple", exact: true })).toBeVisible();
     const photo = page.getByRole("img", { name: "Maple, adoptable Labrador Retriever Mix" });
     const initialSource = await photo.getAttribute("src");
-    await expect(page.getByText("1 / 2")).toBeVisible();
+    await expect(page.getByRole("group", { name: "1 of 2 photos" })).toBeVisible();
 
     await page.getByRole("button", { name: "Show next photo of Maple" }).click();
-    await expect(page.getByText("2 / 2")).toBeVisible();
+    await expect(page.getByRole("group", { name: "2 of 2 photos" })).toBeVisible();
     await expect(photo).not.toHaveAttribute("src", initialSource);
   });
 });
