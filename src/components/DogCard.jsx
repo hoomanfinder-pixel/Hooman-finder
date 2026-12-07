@@ -627,12 +627,14 @@ export default function DogCard({
   if (cardVariant === "saved") {
     return (
       <>
-        <Link
-          to={dogLink}
-          state={linkState}
-          className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[1.35rem] border border-[#183D35]/10 bg-white/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#946B42] sm:grid-cols-[116px_1fr_auto] sm:p-3"
-        >
-          <div className="relative col-span-2 aspect-[16/10] w-full overflow-hidden rounded-[1.05rem] bg-[#EFE8DC] sm:col-span-1 sm:aspect-square sm:w-[116px]">
+        <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.15rem] border border-[#176A8D]/10 bg-[#FFFCF7] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:rounded-[1.5rem]">
+          <Link
+            to={dogLink}
+            state={linkState}
+            aria-label={`View ${fullName}'s profile`}
+            className="flex min-w-0 flex-1 flex-col focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
+          >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EFE8DC]">
             {imgSrc ? (
               <img
                 src={imgSrc}
@@ -645,10 +647,11 @@ export default function DogCard({
               <PlaceholderPhoto name={dog?.name} />
             )}
 
+            <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/30 to-transparent" aria-hidden="true" />
             {urgency !== "Standard" ? (
               <span
                 className={[
-                  "absolute left-2 top-2 rounded-full px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.12em] shadow-sm",
+                  "absolute left-2 top-2 rounded-full px-2 py-1 text-[8px] font-extrabold uppercase tracking-[0.1em] shadow-sm sm:left-2.5 sm:top-2.5",
                   urgencyStyle(urgency),
                 ].join(" ")}
               >
@@ -657,40 +660,27 @@ export default function DogCard({
             ) : null}
           </div>
 
-          <div className="min-w-0 py-1">
-            <h3 className="overflow-hidden whitespace-nowrap font-['Fraunces',serif] text-xl font-semibold leading-none text-[#183D35]">
+          <div className="flex min-w-0 flex-1 flex-col p-2.5 sm:p-3.5">
+            <h3 className="overflow-hidden text-ellipsis whitespace-nowrap font-['Inter',sans-serif] text-base font-extrabold leading-tight tracking-[-0.025em] text-[#123D56] sm:text-xl">
               {savedName}
             </h3>
 
-            <p className="mt-1 truncate text-[11px] font-semibold text-[#6F6A66]">
+            <p className="mt-1 line-clamp-2 min-h-8 text-[10px] font-semibold leading-4 text-[#526B78] sm:text-xs">
+              {[ageLabel, displayBreed(dog), dog?.size].filter(Boolean).join(" · ") || "Details not listed"}
+            </p>
+            <p className="mt-1 truncate text-[10px] font-semibold leading-4 text-[#526B78]" title={displayLocation(dog)}>
+              <MapPinIcon className="mr-1 inline-block h-3 w-3 align-[-2px]" />{displayLocation(dog)}
+            </p>
+            <p className="mt-1 truncate border-t border-[#123D56]/8 pt-1.5 text-[9px] font-bold leading-4 text-[#6F6A66] sm:text-[10px]" title={shelterName(dog)}>
               {shelterName(dog)}
             </p>
-
-            <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#6F6A66]">
-              {descriptionPreview}
-            </p>
-
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(ageLabel ? [ageLabel, displayBreed(dog), dog?.size] : [displayBreed(dog), dog?.size])
-                .filter(Boolean)
-                .slice(0, 3)
-                .map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-[#f5f1e9] px-2 py-1 text-[10px] font-bold text-[#6F6A66] ring-1 ring-[#183D35]/5"
-                  >
-                    {tag}
-                  </span>
-                ))}
-            </div>
-
-            <p className="mt-2 hidden truncate text-xs text-[#6F6A66] sm:block">
-              {displayLocation(dog)}
-            </p>
           </div>
-
-          <div className="self-start">{heartButton}</div>
-        </Link>
+          </Link>
+          <div className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5">{heartButton}</div>
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {saveAnnouncement}
+          </span>
+        </article>
 
         {modals}
       </>

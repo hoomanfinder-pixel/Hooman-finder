@@ -186,7 +186,7 @@ export default function Saved() {
         </section>
 
         {loading ? (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             <p role="status" className="sr-only">
               Loading saved dogs.
             </p>
@@ -194,9 +194,9 @@ export default function Saved() {
               <div
                 key={index}
                 aria-hidden="true"
-                className="rounded-[1.5rem] bg-white p-3 shadow-sm ring-1 ring-[#183D35]/8"
+                className="rounded-[1.25rem] bg-white p-2.5 shadow-sm ring-1 ring-[#183D35]/8 sm:rounded-[1.5rem] sm:p-3"
               >
-                <div className="hf-skeleton aspect-[16/10] rounded-[1.1rem] sm:aspect-[4/3]" />
+                <div className="hf-skeleton aspect-[4/3] rounded-[0.95rem] sm:rounded-[1.1rem]" />
                 <div className="space-y-2 py-1">
                   <div className="hf-skeleton h-5 w-1/2 rounded-full" />
                   <div className="hf-skeleton h-3 w-1/3 rounded-full" />
@@ -254,7 +254,7 @@ export default function Saved() {
           </div>
         ) : (
           <section className="mt-3" data-site-reveal>
-            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+            <div data-testid="saved-dog-grid" className="grid items-start grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {dogs.map((dog) => (
                 <DogCard key={dog.id} dog={dog} showMatch={false} variant="saved" />
               ))}

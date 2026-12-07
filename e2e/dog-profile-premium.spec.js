@@ -205,6 +205,62 @@ test.describe("premium dog profile", () => {
   });
 });
 
+test.describe("shelter logo fallbacks", () => {
+  const logoLessDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-no-shelter-logo",
+    name: "Logo Fallback Dog",
+    shelters: { ...shelterFixture, logo_url: null },
+  };
+  test.use({ scenario: { dogs: [logoLessDog] } });
+
+  test("a missing logo uses branded shelter initials with an accessible name", async ({ page }) => {
+    await page.route("**/rest/v1/shelters*", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...shelterFixture, logo_url: null }),
+    }));
+    await page.goto(`/dog/${logoLessDog.id}`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("img", { name: `${shelterFixture.name} logo unavailable` })).toHaveText("GL");
+  });
+});
+
+test.describe("biography entity formatting", () => {
+  const encodedBioDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-encoded-biography",
+    name: "Encoded Biography Dog",
+    description: "Friendly &bull; playful &lt;img src=x onerror=alert(1)&gt;",
+  };
+  test.use({ scenario: { dogs: [encodedBioDog] } });
+
+  test("displays decoded bullets and strips encoded markup as text safely", async ({ page }) => {
+    await page.goto(`/dog/${encodedBioDog.id}`, { waitUntil: "domcontentloaded" });
+    const biography = page.locator("#dog-bio-text");
+    await expect(biography).toHaveText("Friendly • playful");
+    await expect(page.locator('main img[src="x"]')).toHaveCount(0);
+    await expect(page.locator("main script")).toHaveCount(0);
+  });
+});
+
+test.describe("broken shelter logo fallback", () => {
+  const brokenLogoDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-broken-shelter-logo",
+    name: "Broken Logo Dog",
+    shelters: { ...shelterFixture, logo_url: "https://broken-logo.example.org/logo.png" },
+  };
+  test.use({ scenario: { dogs: [brokenLogoDog] } });
+
+  test("a failed logo request switches to the branded fallback", async ({ page }) => {
+    await page.goto(`/dog/${brokenLogoDog.id}`, { waitUntil: "domcontentloaded" });
+    const logo = page.getByRole("img", { name: `${shelterFixture.name} logo` });
+    await expect(logo).toBeVisible();
+    await logo.evaluate((image) => image.dispatchEvent(new Event("error")));
+    await expect(page.getByRole("img", { name: `${shelterFixture.name} logo unavailable` })).toHaveText("GL");
+  });
+});
+
 test.describe("profile evidence states", () => {
   test.use({ scenario: { dogs: [estimatedDog] } });
 

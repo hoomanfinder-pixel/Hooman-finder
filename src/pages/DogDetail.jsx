@@ -121,6 +121,12 @@ function displayShelterName(dog) {
   return getDogSourceName(dog);
 }
 
+function shelterInitials(name) {
+  const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "HF";
+  return words.slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
+}
+
 function displayShelterLogo(dog) {
   return getDogSourceLogo(dog);
 }
@@ -1504,8 +1510,13 @@ export default function DogDetail() {
                   />
                 </div>
               ) : (
-                <div className="flex h-14 w-28 shrink-0 items-center justify-center rounded-xl border border-[#183D35]/10 bg-[#EFE8DC] text-lg font-extrabold text-[#6F6A66] sm:h-16 sm:w-36">
-                  {shelterName.charAt(0).toUpperCase()}
+                <div
+                  className="flex h-14 w-28 shrink-0 items-center justify-center rounded-xl border border-[#176A8D]/15 bg-[#E8F6FB] text-lg font-extrabold tracking-[0.08em] text-[#176A8D] sm:h-16 sm:w-36"
+                  role="img"
+                  aria-label={`${shelterName} logo unavailable`}
+                  title={`${shelterName} logo unavailable`}
+                >
+                  {shelterInitials(shelterName)}
                 </div>
               )}
 

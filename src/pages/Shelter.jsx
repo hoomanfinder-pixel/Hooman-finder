@@ -210,13 +210,14 @@ export default function Shelter() {
               No dogs currently listed.
             </p>
           ) : (
-            <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div data-testid="shelter-dog-grid" className="mt-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {dogs.slice(0, 6).map((dog) => (
                 <DogCard
                   key={dog.id}
                   dog={dog}
                   scorePct={null}
                   showMatch={false}
+                  variant="grid"
                 />
               ))}
             </div>

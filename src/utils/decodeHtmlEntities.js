@@ -7,6 +7,7 @@ const NAMED_ENTITIES = {
   quot: '"',
   apos: "'",
   nbsp: " ",
+  bull: "•",
   rsquo: "’",
   lsquo: "‘",
   rdquo: "”",

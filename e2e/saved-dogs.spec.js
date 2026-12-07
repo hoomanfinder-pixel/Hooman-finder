@@ -44,6 +44,26 @@ test("saved dogs renders public saves and removes a dog without leaving the page
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), SAVED_KEY)).toBe("[]");
 });
 
+test("saved dogs uses a compact responsive grid and keeps save controls operable", async ({ page }) => {
+  await openSavedDogs(page, dogFixtures.map(({ id }) => id));
+
+  for (const width of [320, 375, 390, 414, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const grid = page.getByTestId("saved-dog-grid");
+    await expect(grid).toBeVisible();
+    const columns = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+    expect(columns).toBe(width < 360 ? 1 : width >= 1280 ? 4 : width >= 1024 ? 3 : 2);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await expect(page.getByRole("link", { name: "View Maple's profile" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove Maple from saved dogs" }).click();
+  await expect(page.getByRole("heading", { name: "Maple", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "River", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), SAVED_KEY))
+    .toBe(JSON.stringify([dogFixtures[1].id]));
+});
+
 test.describe("saved dogs with unavailable listings", () => {
   test.use({ scenario: { dogs: [dogFixtures[0], unavailableDog] } });
 
