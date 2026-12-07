@@ -135,6 +135,29 @@ test.describe("premium dog profile", () => {
     await expect(note).toContainText("does not establish how often the dog chooses these activities");
   });
 
+  test("supports direct touch-friendly gallery indicators without changing photo evidence", async ({ page }) => {
+    await page.goto(`/dog/${richDog.id}?from=dogs`, { waitUntil: "domcontentloaded" });
+    const profilePhoto = page.getByRole("img", { name: `${richDog.name}, adoptable ${richDog.breed}` });
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_url);
+    const secondPhoto = page.getByRole("button", { name: `Show photo 2 of 2 of ${richDog.name}` });
+    await expect(secondPhoto).toBeVisible();
+    await secondPhoto.click();
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_urls[0]);
+    await expect(page.getByLabel("2 of 2 photos")).toBeVisible();
+    await page.getByRole("button", { name: `Show previous photo of ${richDog.name}` }).click();
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_url);
+    await page.locator(".hf-profile-gallery").evaluate((element) => {
+      const makeTouchEvent = (type, x) => {
+        const event = new Event(type, { bubbles: true });
+        Object.defineProperty(event, "changedTouches", { value: [{ clientX: x }] });
+        return event;
+      };
+      element.dispatchEvent(makeTouchEvent("touchstart", 300));
+      element.dispatchEvent(makeTouchEvent("touchend", 220));
+    });
+    await expect(profilePhoto).toHaveAttribute("src", richDog.photo_urls[0]);
+  });
+
   test("save control is accessible, announced, and survives reload", async ({ page }) => {
     await page.goto(`/dog/${richDog.id}`, { waitUntil: "domcontentloaded" });
 
@@ -176,8 +199,65 @@ test.describe("premium dog profile", () => {
 
     await page.goto(`/dog/${cautionDog.id}?session=${sessionId}&from=results`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /may fit parts of your home and routine/i })).toBeVisible();
+    await expect(page.getByTestId("profile-match-category")).toHaveText(/^(Limited information|Strong potential fit|Good potential fit|Potential fit)$/);
     await expect(page.getByText("Important compatibility caution").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "View official listing" })).toHaveAttribute("href", cautionDog.adoption_url);
+  });
+});
+
+test.describe("shelter logo fallbacks", () => {
+  const logoLessDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-no-shelter-logo",
+    name: "Logo Fallback Dog",
+    shelters: { ...shelterFixture, logo_url: null },
+  };
+  test.use({ scenario: { dogs: [logoLessDog] } });
+
+  test("a missing logo uses branded shelter initials with an accessible name", async ({ page }) => {
+    await page.route("**/rest/v1/shelters*", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...shelterFixture, logo_url: null }),
+    }));
+    await page.goto(`/dog/${logoLessDog.id}`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("img", { name: `${shelterFixture.name} logo unavailable` })).toHaveText("GL");
+  });
+});
+
+test.describe("biography entity formatting", () => {
+  const encodedBioDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-encoded-biography",
+    name: "Encoded Biography Dog",
+    description: "Friendly &bull; playful &lt;img src=x onerror=alert(1)&gt;",
+  };
+  test.use({ scenario: { dogs: [encodedBioDog] } });
+
+  test("displays decoded bullets and strips encoded markup as text safely", async ({ page }) => {
+    await page.goto(`/dog/${encodedBioDog.id}`, { waitUntil: "domcontentloaded" });
+    const biography = page.locator("#dog-bio-text");
+    await expect(biography).toHaveText("Friendly • playful");
+    await expect(page.locator('main img[src="x"]')).toHaveCount(0);
+    await expect(page.locator("main script")).toHaveCount(0);
+  });
+});
+
+test.describe("broken shelter logo fallback", () => {
+  const brokenLogoDog = {
+    ...dogFixtures[0],
+    id: "e2e-profile-broken-shelter-logo",
+    name: "Broken Logo Dog",
+    shelters: { ...shelterFixture, logo_url: "https://broken-logo.example.org/logo.png" },
+  };
+  test.use({ scenario: { dogs: [brokenLogoDog] } });
+
+  test("a failed logo request switches to the branded fallback", async ({ page }) => {
+    await page.goto(`/dog/${brokenLogoDog.id}`, { waitUntil: "domcontentloaded" });
+    const logo = page.getByRole("img", { name: `${shelterFixture.name} logo` });
+    await expect(logo).toBeVisible();
+    await logo.evaluate((image) => image.dispatchEvent(new Event("error")));
+    await expect(page.getByRole("img", { name: `${shelterFixture.name} logo unavailable` })).toHaveText("GL");
   });
 });
 
@@ -209,7 +289,7 @@ test.describe("limited and unavailable profiles", () => {
     await page.goto(`/dog/${limitedDog.id}`, { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("img", { name: `Photo unavailable for ${limitedDog.name}` })).toBeVisible();
-    await expect(page.getByText("A full description isn't available here yet.").last()).toBeVisible();
+    await expect(page.getByText("A full description isn't available here yet.").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Still unknown" })).toContainText("Good with dogs");
     await expect(page.getByRole("link", { name: "View official listing" })).toHaveAttribute("href", limitedDog.adoption_url);
   });

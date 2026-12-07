@@ -26,7 +26,6 @@ import {
 import { getDogSourceFilterId, getDogSourceName } from "../lib/dogSource";
 import {
   getFitScoreScope,
-  getRankingSignalKey,
   hasRealFitScore,
 } from "../lib/matchPresentation";
 import { trackQuizComplete, trackResultsView } from "../lib/googleAnalytics";
@@ -297,24 +296,8 @@ export default function Results() {
     [filteredRows, visibleMatchCount]
   );
 
-  const exactTieCounts = useMemo(() => {
-    const counts = new Map();
-    filteredRows.forEach((row) => {
-      if (!hasRealFitScore(row.scorePct, row.breakdown)) return;
-      const key = getRankingSignalKey(row);
-      counts.set(key, (counts.get(key) || 0) + 1);
-    });
-    return counts;
-  }, [filteredRows]);
-
   const scoredResult = rankedRows.find((row) => hasRealFitScore(row.scorePct, row.breakdown));
   const fitScoreScope = getFitScoreScope(scoredResult?.breakdown);
-  const leadingTieCount = filteredRows.length && hasRealFitScore(
-    filteredRows[0]?.scorePct,
-    filteredRows[0]?.breakdown
-  )
-    ? exactTieCounts.get(getRankingSignalKey(filteredRows[0])) || 1
-    : 1;
 
   const activeFilterCount = [
     rescueFilter !== "all",
@@ -381,7 +364,7 @@ export default function Results() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f5f1e9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen overflow-x-hidden bg-[#f5f1e9] font-['Inter',sans-serif] text-[#183D35]">
       <SEO
         title="Your Dog Adoption Matches | Hooman Finder"
         description="View your ranked Hooman Finder dog adoption matches based on your quiz answers and available shelter and rescue dog details."
@@ -390,16 +373,19 @@ export default function Results() {
         ogImageAlt="Dog adoption matches from Hooman Finder"
         noindex
       />
-      <header className="sticky top-0 z-50 border-b border-[#183D35]/10 bg-[#f5f1e9]/94 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2 sm:px-6 lg:px-8">
+      <header className="hf-blue-site-header sticky top-0 z-50 border-b border-[#C7D4BB]/60 bg-[#F5F1E9]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <Link
             to="/"
-            className="flex h-9 w-12 shrink-0 items-center justify-center rounded-xl bg-white/75 p-1.5 ring-1 ring-[#183D35]/8 sm:h-10 sm:w-14"
-            aria-label="Go home"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#176A8D]/20 bg-white p-1.5"
+            aria-label="Go to Hooman Finder homepage"
           >
             <img
               src="/logo-180.png"
               alt="Hooman Finder"
+              width="180"
+              height="163"
+              decoding="async"
               className="h-full w-full object-contain"
               onError={(e) => {
                 e.currentTarget.style.visibility = "hidden";
@@ -411,9 +397,9 @@ export default function Results() {
             <button
               type="button"
               onClick={goEditQuiz}
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-[#183D35]/15 bg-white/55 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#183D35] hover:bg-white sm:px-3.5 sm:tracking-[0.14em]"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-[#176A8D]/20 bg-white px-3 py-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#123D56] transition hover:bg-[#E8F6FB] sm:px-4 sm:text-[11px]"
             >
-              Edit Quiz
+              Edit quiz
             </button>
 
             <button
@@ -422,13 +408,13 @@ export default function Results() {
               aria-label="Filters"
               aria-expanded={filtersOpen}
               aria-controls="result-filters"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[#183D35] px-3 py-2 text-[10px] font-black uppercase tracking-[0.1em] text-[#F3C982] shadow-sm hover:bg-[#12332C] sm:px-4 sm:text-[11px] sm:tracking-[0.16em]"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[#176A8D] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.1em] text-white shadow-sm transition hover:bg-[#123D56] sm:px-4 sm:text-[11px]"
             >
               Filters
               {activeFilterCount > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F3C982] px-1.5 text-[10px] text-[#12332C]"
+                  className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[10px] text-[#123D56]"
                 >
                   {activeFilterCount}
                 </span>
@@ -439,90 +425,80 @@ export default function Results() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-5 lg:px-8">
-        <section data-site-reveal className="border-b border-[#183D35]/12 pb-4 pt-1 sm:pb-5">
-          <div className="flex items-center justify-between gap-3">
-            <Link
-              to="/dogs"
-              className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.18em] text-[#6F6A66] transition hover:text-[#183D35]"
-            >
-              ← Back to browse
-            </Link>
+      <main className="mx-auto w-full max-w-7xl px-3.5 pb-7 pt-2 sm:px-6 sm:py-5 lg:px-8">
+        <section data-site-reveal className="hf-results-intro border-b border-[#183D35]/12 pb-3 pt-0 sm:pb-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8C6843] sm:text-[11px]">
+              {isPersonalized ? "Personalized matches" : "Initial matches"}
+            </p>
             {!loading && !err ? (
-              <p className="text-right text-xs font-bold text-[#527166]" aria-live="polite">
-                {filteredRows.length} {filteredRows.length === 1 ? "dog" : "dogs"} to explore
+              <p className="hf-results-count shrink-0 text-right text-xs font-bold" aria-live="polite">
+                {filteredRows.length} {filteredRows.length === 1 ? "dog" : "dogs"}
               </p>
             ) : null}
           </div>
 
-          <div className="mt-2 flex flex-col gap-1.5 sm:mt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#8C6843]">
-                {isPersonalized ? "Personalized fit results" : "Matches so far"}
-              </p>
+          <h1 className="mt-1 max-w-2xl font-['Inter',sans-serif] text-[1.85rem] font-extrabold leading-[1.05] tracking-[-0.045em] text-[#123D56] sm:text-5xl">
+            Meet your kind of dog.
+          </h1>
 
-              <h1 className="mt-1 max-w-2xl font-['Fraunces',serif] text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-[#183D35] sm:text-5xl">
-                Meet your kind of dog.
-              </h1>
+          <p className="mt-1 max-w-2xl text-[12px] font-medium leading-[1.45] text-[#526B78] sm:text-sm sm:leading-6">
+            {isPersonalized
+              ? "Based on the lifestyle answers you shared and available dog information."
+              : "A first look based on your answers so far and available dog information."}
+          </p>
 
-              <p className="mt-1.5 max-w-2xl text-[13px] font-medium leading-5 text-[#5E6862] sm:text-sm sm:leading-6">
-                {isPersonalized
-                  ? "Based on your answers and the information currently available for each dog."
-                  : "Your matches are based on your answers so far and available dog information."}
-              </p>
-
-              {!isPersonalized ? (
-                <div className="mt-3 flex max-w-2xl flex-col gap-2 rounded-xl bg-white/60 px-3 py-2.5 min-[380px]:flex-row min-[380px]:items-center min-[380px]:gap-3 sm:px-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3 text-xs">
-                      <p className="font-bold text-[#183D35]">Lifestyle profile</p>
-                      <p className="shrink-0 font-semibold text-[#6F6A66]">
-                        {refineCompletion.answered} of {refineCompletion.total} answered
-                      </p>
-                    </div>
-                    <div
-                      className="mt-2 h-1 overflow-hidden rounded-full bg-[#183D35]/10"
-                      role="progressbar"
-                      aria-label="Lifestyle questionnaire progress"
-                      aria-valuemin={0}
-                      aria-valuemax={refineCompletion.total}
-                      aria-valuenow={refineCompletion.answered}
-                      aria-valuetext={`${refineCompletion.answered} of ${refineCompletion.total} lifestyle questions answered`}
-                    >
-                      <div
-                        className="h-full rounded-full bg-[#527166] transition-[width] duration-300"
-                        style={{ width: `${refineCompletion.total ? (refineCompletion.answered / refineCompletion.total) * 100 : 0}%` }}
-                      />
-                    </div>
-                    <p className="mt-1 text-[11px] leading-4 text-[#6F6A66]">
-                      More about your lifestyle can help refine these matches.
-                    </p>
-                  </div>
-                  <button type="button" onClick={startPersonalizeQuiz} className="inline-flex min-h-11 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[#183D35] px-3 py-2.5 text-xs font-bold text-[#F3C982] transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35] min-[380px]:w-auto min-[380px]:px-4">Refine my matches</button>
+          {!isPersonalized ? (
+            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-[1.2rem] bg-[#E8F6FB] px-3 py-2.5 sm:max-w-2xl sm:px-4">
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] leading-4 sm:text-xs">
+                  <p className="font-bold text-[#123D56]">Lifestyle profile</p>
+                  <p className="shrink-0 font-semibold text-[#526B78]">
+                    {refineCompletion.answered} of {refineCompletion.total}
+                  </p>
                 </div>
-              ) : (
-                <button type="button" onClick={startPersonalizeQuiz} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border border-[#183D35]/20 px-4 py-2.5 text-xs font-bold text-[#183D35] transition hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35]">Review lifestyle answers</button>
-              )}
-
-              <p className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66] sm:text-xs">
-                Listing details may be incomplete or estimated, and fit scores are not adoption odds. Confirm important traits with the shelter or foster.
-              </p>
-
-              {fitScoreScope.summary ? (
-                <p className="mt-1 max-w-2xl text-[10px] leading-4 text-[#6F6A66]">
-                  {fitScoreScope.summary}
-                </p>
-              ) : null}
-
-              {leadingTieCount > 1 ? (
-                <div className="mt-2 max-w-2xl text-[11px] leading-4 text-[#6F6A66]">
-                  <p>{leadingTieCount} dogs share the leading fit score; their order within this tied group does not indicate a stronger fit.</p>
+                <div
+                  className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#123D56]/10"
+                  role="progressbar"
+                  aria-label="Lifestyle questionnaire progress"
+                  aria-valuemin={0}
+                  aria-valuemax={refineCompletion.total}
+                  aria-valuenow={refineCompletion.answered}
+                  aria-valuetext={`${refineCompletion.answered} of ${refineCompletion.total} lifestyle questions answered`}
+                >
+                  <div
+                    className="h-full rounded-full bg-[#2690C0] transition-[width] duration-300"
+                    style={{ width: `${refineCompletion.total ? (refineCompletion.answered / refineCompletion.total) * 100 : 0}%` }}
+                  />
                 </div>
-              ) : null}
-
+              </div>
+              <button
+                type="button"
+                onClick={startPersonalizeQuiz}
+                className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full bg-[#176A8D] px-3 text-[11px] font-bold text-white transition hover:bg-[#123D56] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0] sm:px-4 sm:text-xs"
+              >
+                Refine my matches
+              </button>
             </div>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={startPersonalizeQuiz}
+              className="mt-2 inline-flex min-h-10 items-center justify-center rounded-full border border-[#176A8D]/25 bg-white px-3.5 text-xs font-bold text-[#123D56] transition hover:bg-[#E8F6FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
+            >
+              Review lifestyle answers
+            </button>
+          )}
 
+          <p className="mt-2 max-w-2xl text-[11px] leading-[1.45] text-[#526B78] sm:text-xs">
+            Listing details may be incomplete or estimated. Confirm important traits with the shelter or foster; scores are not adoption odds.
+          </p>
+
+          {fitScoreScope.count > 0 ? (
+            <p className="mt-1 max-w-2xl text-[10px] leading-4 text-[#526B78]">
+              Scores compare {fitScoreScope.count} answered matching {fitScoreScope.count === 1 ? "preference" : "preferences"}.
+            </p>
+          ) : null}
         </section>
 
         {filtersOpen ? (
@@ -670,7 +646,7 @@ export default function Results() {
         {loading ? (
           <DogGridSkeleton count={6} label="Loading matches." variant="match" />
         ) : err ? (
-          <div className="mt-5 rounded-[1.6rem] border border-red-200 bg-red-50 p-5">
+          <div className="hf-results-state mt-5 rounded-[1.6rem] border border-red-200 bg-red-50 p-5">
             <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
               We couldn't load your matches.
             </h2>
@@ -687,7 +663,7 @@ export default function Results() {
             </Link>
           </div>
         ) : filteredRows.length === 0 ? (
-          <div className="mt-5 rounded-[1.6rem] border border-[#183D35]/10 bg-white/62 p-5">
+          <div className="hf-results-state mt-5 rounded-[1.6rem] border border-[#183D35]/10 bg-white/62 p-5">
             <h2 className="font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">
               {activeFilterCount > 0 ? "No dogs match your current filters." : "No dogs are available to match right now."}
             </h2>
@@ -713,24 +689,20 @@ export default function Results() {
             </div>
           </div>
         ) : (
-          <section className="mt-4" data-site-reveal>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#6F6A66]">
-                Dogs to explore
-              </h2>
-
-              {activeFilterCount > 0 ? (
+          <section className="mt-2" data-site-reveal>
+            {activeFilterCount > 0 ? (
+              <div className="mb-2 flex justify-end">
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#6F6A66] underline underline-offset-4 hover:text-[#183D35]"
+                  className="min-h-9 px-2 text-[11px] font-bold text-[#176A8D] underline underline-offset-4 hover:text-[#123D56]"
                 >
-                  Clear
+                  Clear filters
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
 
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3 xl:gap-6">
+            <div className="hf-match-results-grid grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3 xl:gap-6" data-testid="match-results-grid">
               {visibleRows.map((row, idx) => (
                 <DogCard
                   key={row.dog?.id ?? idx}
@@ -741,7 +713,6 @@ export default function Results() {
                   sessionId={sessionId}
                   variant="match"
                   rank={idx + 1}
-                  isExactTie={(exactTieCounts.get(getRankingSignalKey(row)) || 0) > 1}
                 />
               ))}
             </div>

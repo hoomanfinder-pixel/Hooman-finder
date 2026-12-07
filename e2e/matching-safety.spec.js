@@ -82,7 +82,7 @@ test.describe("young children compatibility safety", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     await page
-      .getByRole("button", { name: /Open fit score details\. Fit score: \d+\/100/i })
+      .getByRole("button", { name: /Open fit score details\..*Fit score: \d+\/100/i })
       .click();
     const matchDialog = page.getByRole("dialog", { name: "Why this dog may fit" });
     await expect(matchDialog).toBeVisible();
@@ -104,14 +104,11 @@ test.describe("young children compatibility safety", () => {
 
     const generalCard = getResultCard(page, "Harper");
     await expect(generalCard).toBeVisible();
-    await expect(generalCard).toContainText(
-      "Based on 3 scored preferences: size, age, and children in the home."
-    );
-    await expect(generalCard).toContainText("This is not a complete compatibility assessment.");
+    await expect(page.getByText("Scores compare 3 answered matching preferences.")).toBeVisible();
+    await expect(page.getByText(/scores are not adoption odds/i)).toBeVisible();
+    await expect(generalCard).toContainText("Strong potential fit");
+    await expect(generalCard).toContainText("Fit score: 87/100");
     await expect(generalCard).not.toContainText(/supports a home with children/i);
-    await expect(
-      generalCard.getByLabel(/Fit score: \d+\/100.*Based on 3 scored preferences/i)
-    ).toBeVisible();
 
     await openResultProfile(generalCard);
     await expect(page).toHaveURL(/\/dog\/e2e-child-general-positive/);
@@ -137,7 +134,7 @@ test.describe("editing child ages preserves older-children-only exclusions", () 
     await expect(getResultCard(page, "Older Child Fit")).toBeVisible();
     await expect(getResultCard(page, "Family Friendly")).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+    await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
   await advanceQuizToQuestion(page, "kids_in_home");
     await page.locator('[data-quiz-question="kids_in_home"] label').filter({ hasText: "Under 3" }).click();
@@ -247,8 +244,8 @@ test.describe("alone-time preference ranking", () => {
     const lowerSuitabilityScore = await getCardPercentage(lowerSuitabilityCard);
 
     expect(fittingScore).toBeGreaterThan(lowerSuitabilityScore);
-    await expect(fittingCard).toContainText("Top potential fit");
-    await expect(lowerSuitabilityCard).toContainText("#2 potential fit");
+    await expect(fittingCard).toContainText("Strong potential fit");
+    await expect(lowerSuitabilityCard).toContainText("Good potential fit");
     await expect(lowerSuitabilityCard).toContainText(
       "Shelter-listed alone-time duration may not fit your weekday routine"
     );
@@ -282,10 +279,7 @@ test.describe("match evidence coverage", () => {
     const richCard = getResultCard(page, "Atlas");
     const sparseCard = getResultCard(page, "Sapphire");
     await expect(richCard).toContainText("Fit score: 87/100");
-    await expect(richCard).toContainText(
-      "Based on 3 scored preferences: children in the home, other pets in the home, and potty training."
-    );
-    await expect(richCard).toContainText("Based on 3 scored preferences");
+    await expect(page.getByText("Scores compare 3 answered matching preferences.")).toBeVisible();
     await expect(richCard).not.toContainText(/supports a home with children/i);
     await expect(sparseCard).toContainText("Fit score: 73/100");
     await expect(sparseCard).toContainText("Limited listing information");
@@ -294,12 +288,12 @@ test.describe("match evidence coverage", () => {
     await expect(page).toHaveURL(/\/dog\/e2e-coverage-sparse/);
     await expect(
       page.getByRole("button", {
-        name: "Open fit score details. Fit score: 73/100. Based on 3 scored preferences. Limited listing information",
+        name: /Open fit score details\..*Fit score: 73\/100\. Based on 3 scored preferences\. Limited listing information/,
       })
     ).toBeVisible();
     await page
       .getByRole("button", {
-        name: "Open fit score details. Fit score: 73/100. Based on 3 scored preferences. Limited listing information",
+        name: /Open fit score details\..*Fit score: 73\/100\. Based on 3 scored preferences\. Limited listing information/,
       })
       .click();
     await expect(page.getByRole("dialog", { name: "Why this dog may fit" })).toContainText(
@@ -311,7 +305,7 @@ test.describe("match evidence coverage", () => {
 test.describe("deeper quiz scoring", () => {
   test.use({ scenario: { dogs: deeperQuizDogs } });
 
-  test("exact ties are disclosed and refinement preserves the current session", async ({ page }) => {
+  test("equal scores keep their ranking and refinement preserves the current session", async ({ page }) => {
     const sessionId = "e2e-honest-ties";
     await openResultsWithAnswers(page, sessionId, {
       size_preference: ["medium"],
@@ -321,23 +315,18 @@ test.describe("deeper quiz scoring", () => {
       potty_requirement: "flexible",
     });
 
-    await expect(
-      page.getByText("Based on 2 scored preferences: size and age.", { exact: true })
-    ).toBeVisible();
-    await expect(page.getByText(/2 dogs share the leading fit score/)).toBeVisible();
-    await expect(getResultCard(page, "Quiet Homebody")).toContainText("Tied fit score");
-    await expect(getResultCard(page, "Quiet Homebody")).toContainText(
-      "Based on 2 scored preferences: size and age."
-    );
-    await expect(getResultCard(page, "Quiet Homebody")).toContainText(
-      "This is not a complete compatibility assessment."
-    );
+    await expect(page.getByText("Scores compare 2 answered matching preferences.")).toBeVisible();
+    await expect(getResultCard(page, "Quiet Homebody")).not.toContainText("Tied fit score");
+    await expect(getResultCard(page, "Quiet Homebody")).toContainText("Strong potential fit");
+    await expect(page.getByText(/scores are not adoption odds/i)).toBeVisible();
     await expect(
       getResultCard(page, "Quiet Homebody").getByLabel(
         /Fit score: 100\/100.*Based on 2 scored preferences/i
       )
     ).toBeVisible();
-    await expect(getResultCard(page, "Active Vocal")).toContainText("Tied fit score");
+    await expect(getResultCard(page, "Active Vocal")).not.toContainText("Tied fit score");
+    expect(await getCardPercentage(getResultCard(page, "Quiet Homebody")))
+      .toBe(await getCardPercentage(getResultCard(page, "Active Vocal")));
     await expect(page.getByText("Top potential fit")).toHaveCount(0);
     await expect(page.getByText("#2 potential fit")).toHaveCount(0);
 
@@ -356,9 +345,7 @@ test.describe("deeper quiz scoring", () => {
     await page.getByRole("button", { name: "See my matches", exact: true }).click();
 
     await expect(page).toHaveURL(new RegExp(`/results\\?session=${sessionId}`));
-    await expect(
-      page.getByText("Based on 3 scored preferences: size, age, and daily exercise.", { exact: true })
-    ).toBeVisible();
+    await expect(page.getByText("Scores compare 3 answered matching preferences.")).toBeVisible();
     const savedAnswers = await page.evaluate((id) => JSON.parse(
       window.localStorage.getItem(`hoomanFinder.quizResponses.local.v1:${id}`)
     ), sessionId);
@@ -388,8 +375,8 @@ test.describe("deeper quiz scoring", () => {
 
     const quietCard = getResultCard(page, "Quiet Homebody");
     const activeCard = getResultCard(page, "Active Vocal");
-    await expect(quietCard).toContainText("Top potential fit");
-    await expect(activeCard).toContainText("#2 potential fit");
+    await expect(quietCard).toContainText("Strong potential fit");
+    await expect(activeCard.getByText(/potential fit/i)).toBeVisible();
     expect(await getCardPercentage(quietCard)).toBeGreaterThan(await getCardPercentage(activeCard));
 
     await openResultProfile(quietCard);

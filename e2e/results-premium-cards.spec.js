@@ -57,7 +57,50 @@ test("premium cards qualify scores and preserve evidence, cautions, order, and p
     "href",
     /\/dog\/e2e-premium-caution/
   );
-  await expect(page.getByText("This is not a complete compatibility assessment.").first()).toBeVisible();
+  await expect(page.getByText(/scores are not adoption odds/i)).toBeVisible();
+  await expect(page.getByText(/Scores compare \d+ answered matching preferences/i)).toBeVisible();
+  await expect(page.getByTestId("match-results-grid").locator(".hf-result-card")).toHaveCount(3);
+});
+
+test("ranked match cards arrive in a restrained stagger and honor reduced motion", async ({ page }) => {
+  await openResultsWithAnswers(page, "e2e-result-reveal-motion", {
+    size_preference: ["medium"],
+    age_preference: ["adult"],
+    children_in_home: ["under_3"],
+    pets_in_home: ["dogs"],
+    potty_requirement: "must_be_trained",
+    housing_type: "apartment",
+    yard: "no",
+  });
+
+  const cards = page.getByTestId("match-results-grid").locator(".hf-result-card");
+  await expect(cards).toHaveCount(3);
+  const entrance = await cards.evaluateAll((items) => items.map((card) => {
+    const style = getComputedStyle(card);
+    return {
+      name: card.getAttribute("aria-label"),
+      animation: style.animationName,
+      delay: style.animationDelay,
+      duration: style.animationDuration,
+    };
+  }));
+
+  expect(entrance.map(({ name }) => name)).toEqual([
+    "Lumi match result",
+    "Sage match result",
+    "Cedar match result",
+  ]);
+  expect(entrance.map(({ animation }) => animation)).toEqual(Array(3).fill("hf-result-card-enter"));
+  expect(entrance.map(({ delay }) => delay)).toEqual(["0s", "0.055s", "0.11s"]);
+  expect(entrance.map(({ duration }) => duration)).toEqual(Array(3).fill("0.46s"));
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotionDuration = await cards.first().evaluate((card) => {
+    const duration = getComputedStyle(card).animationDuration;
+    const value = Number.parseFloat(duration);
+    return duration.endsWith("ms") ? value : value * 1000;
+  });
+  expect(reducedMotionDuration).toBeLessThan(1);
 });
 
 test("save control is dog-specific, stateful, announced, and keeps the storage format", async ({
@@ -82,7 +125,8 @@ test("save control is dog-specific, stateful, announced, and keeps the storage f
     .toBe('["e2e-premium-estimated"]');
 });
 
-test("results explain partial lifestyle progress without implying complete personalization", async ({ page }) => {
+test("preliminary results keep lifestyle progress compact and bring the first dog into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await openResultsWithAnswers(page, "e2e-result-lifestyle-progress", {
     size_preference: ["medium"],
     age_preference: ["adult"],
@@ -93,12 +137,17 @@ test("results explain partial lifestyle progress without implying complete perso
     first_time_owner: "yes",
   });
 
+  await expect(page.getByText("Initial matches", { exact: true })).toBeVisible();
   await expect(page.getByText("Lifestyle profile")).toBeVisible();
-  await expect(page.getByText("2 of 24 answered")).toBeVisible();
+  await expect(page.getByText("2 of 24", { exact: true })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Lifestyle questionnaire progress" }))
     .toHaveAttribute("aria-valuetext", "2 of 24 lifestyle questions answered");
   await expect(page.getByRole("button", { name: "Refine my matches" })).toBeVisible();
-  await expect(page.getByText("More about your lifestyle can help refine these matches.")).toBeVisible();
+  const firstMatchCard = page.getByRole("article", { name: /match result/i }).first();
+  await expect(firstMatchCard).toBeVisible();
+  const firstCard = await firstMatchCard.boundingBox();
+  expect(firstCard?.y).toBeLessThan(844);
+  await expectNoHorizontalOverflow(page);
 });
 
 for (const [label, viewport] of [

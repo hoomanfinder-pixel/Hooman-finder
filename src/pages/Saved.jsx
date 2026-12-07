@@ -1,11 +1,11 @@
 // src/pages/Saved.jsx
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import DogCard from "../components/DogCard";
 import SEO from "../components/SEO";
 import SiteFooter from "../components/SiteFooter";
-import SiteNavMenu from "../components/SiteNavMenu";
+import SiteHeader from "../components/SiteHeader";
 import { filterPublicDogs } from "../lib/dogVisibility";
 
 const SAVED_KEY = "hooman_saved_dog_ids_v1";
@@ -42,7 +42,6 @@ function readSavedIds() {
 }
 
 export default function Saved() {
-  const navigate = useNavigate();
 
   const [savedIds, setSavedIds] = useState(() => readSavedIds());
   const [loading, setLoading] = useState(true);
@@ -125,7 +124,6 @@ export default function Saved() {
     };
   }, [savedIds]);
 
-  const count = useMemo(() => dogs.length, [dogs]);
   const unavailableCount = missingIds.length + unavailableIds.length;
 
   function clearUnavailableSaves() {
@@ -158,7 +156,7 @@ export default function Saved() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
       <SEO
         title="Saved Adoptable Dogs | Hooman Finder"
         description="Review the adoptable dogs you saved while browsing Hooman Finder."
@@ -167,74 +165,28 @@ export default function Saved() {
         ogImageAlt="Saved adoptable dogs on Hooman Finder"
         noindex
       />
-      <header className="sticky top-0 z-50 border-b border-[#183D35]/10 bg-[#F5F1E9]/92 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
-          >
-            ← Back
-          </button>
-
-          <Link to="/" className="shrink-0" aria-label="Go home">
-            <img
-              src="/logo-180.png"
-              alt="Hooman Finder"
-              className="h-9 w-auto object-contain sm:h-11"
-              onError={(e) => {
-                e.currentTarget.style.visibility = "hidden";
-              }}
-            />
-          </Link>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/dogs"
-              className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.14em] text-[#6F6A66] hover:text-[#183D35]"
-            >
-              Browse
-            </Link>
-            <SiteNavMenu />
-          </div>
-        </div>
-      </header>
+      <SiteHeader ctas={[{ label: "Find my match", to: "/quiz", variant: "primary" }]} />
 
       <main className="mx-auto w-full max-w-6xl px-3.5 pb-8 pt-3 sm:px-6 sm:py-6">
         <section data-site-reveal className="border-b border-[#183D35]/12 pb-5 sm:pb-7">
-          <Link to="/dogs" className="inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-[0.2em] text-[#6F6A66] hover:text-[#183D35]">
-            ← Continue browsing
-          </Link>
-
-          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.27em] text-[#946B42]">Your shortlist</p>
               <h1 className="mt-1 font-['Fraunces',serif] text-[2.55rem] font-semibold leading-[1.02] tracking-[-0.025em] text-[#183D35] sm:text-6xl">
                 Saved dogs
               </h1>
 
-              <p className="mt-2 max-w-xl text-sm leading-6 text-[#6F6A66] sm:text-base">
-                A thoughtful shortlist to revisit. Open a profile to learn more and continue with the shelter or rescue.
+              <p className="mt-1 max-w-xl text-sm leading-5 text-[#6F6A66] sm:text-base sm:leading-6">
+                Revisit a favorite or continue directly with its shelter or rescue.
               </p>
             </div>
 
-            <Link
-              to="/quiz"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982] transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183D35]"
-            >
-              Find my match
-            </Link>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6F6A66]">
-            <span className="shrink-0 rounded-full bg-white/70 px-3 py-2 ring-1 ring-[#183D35]/10">
-              {count} saved dog{count === 1 ? "" : "s"}
-            </span>
-          </div>
         </section>
 
         {loading ? (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             <p role="status" className="sr-only">
               Loading saved dogs.
             </p>
@@ -242,9 +194,9 @@ export default function Saved() {
               <div
                 key={index}
                 aria-hidden="true"
-                className="rounded-[1.5rem] bg-white p-3 shadow-sm ring-1 ring-[#183D35]/8"
+                className="rounded-[1.25rem] bg-white p-2.5 shadow-sm ring-1 ring-[#183D35]/8 sm:rounded-[1.5rem] sm:p-3"
               >
-                <div className="hf-skeleton aspect-[16/10] rounded-[1.1rem] sm:aspect-[4/3]" />
+                <div className="hf-skeleton aspect-[4/3] rounded-[0.95rem] sm:rounded-[1.1rem]" />
                 <div className="space-y-2 py-1">
                   <div className="hf-skeleton h-5 w-1/2 rounded-full" />
                   <div className="hf-skeleton h-3 w-1/3 rounded-full" />
@@ -301,18 +253,8 @@ export default function Saved() {
             </div>
           </div>
         ) : (
-          <section className="mt-4" data-site-reveal>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#6F6A66]">
-                Saved picks
-              </h2>
-
-              <span className="rounded-full border border-[#183D35]/10 bg-white/58 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6F6A66]">
-                {count} saved
-              </span>
-            </div>
-
-            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+          <section className="mt-3" data-site-reveal>
+            <div data-testid="saved-dog-grid" className="grid items-start grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {dogs.map((dog) => (
                 <DogCard key={dog.id} dog={dog} showMatch={false} variant="saved" />
               ))}

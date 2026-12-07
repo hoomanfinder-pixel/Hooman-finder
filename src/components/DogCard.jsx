@@ -12,6 +12,7 @@ import { decodeHtmlEntities } from "../utils/decodeHtmlEntities";
 import { truncateAtWord } from "../utils/truncateAtWord";
 import { getTraitDisplay } from "../lib/traitDisplay";
 import { getChildFitChip } from "../lib/childCompatibility";
+import { MapPinIcon } from "./Icons";
 import {
   formatFitScore,
   getEvidenceLabels,
@@ -389,7 +390,6 @@ export default function DogCard({
   sessionId = null,
   variant = "grid",
   rank = null,
-  isExactTie = false,
 }) {
   const [openModal, setOpenModal] = useState(false);
   const [saved, setSaved] = useState(() => isSavedId(dog?.id));
@@ -627,12 +627,14 @@ export default function DogCard({
   if (cardVariant === "saved") {
     return (
       <>
-        <Link
-          to={dogLink}
-          state={linkState}
-          className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[1.35rem] border border-[#183D35]/10 bg-white/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#946B42] sm:grid-cols-[116px_1fr_auto] sm:p-3"
-        >
-          <div className="relative col-span-2 aspect-[16/10] w-full overflow-hidden rounded-[1.05rem] bg-[#EFE8DC] sm:col-span-1 sm:aspect-square sm:w-[116px]">
+        <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.15rem] border border-[#176A8D]/10 bg-[#FFFCF7] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:rounded-[1.5rem]">
+          <Link
+            to={dogLink}
+            state={linkState}
+            aria-label={`View ${fullName}'s profile`}
+            className="flex min-w-0 flex-1 flex-col focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
+          >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EFE8DC]">
             {imgSrc ? (
               <img
                 src={imgSrc}
@@ -645,10 +647,11 @@ export default function DogCard({
               <PlaceholderPhoto name={dog?.name} />
             )}
 
+            <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/30 to-transparent" aria-hidden="true" />
             {urgency !== "Standard" ? (
               <span
                 className={[
-                  "absolute left-2 top-2 rounded-full px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.12em] shadow-sm",
+                  "absolute left-2 top-2 rounded-full px-2 py-1 text-[8px] font-extrabold uppercase tracking-[0.1em] shadow-sm sm:left-2.5 sm:top-2.5",
                   urgencyStyle(urgency),
                 ].join(" ")}
               >
@@ -657,40 +660,27 @@ export default function DogCard({
             ) : null}
           </div>
 
-          <div className="min-w-0 py-1">
-            <h3 className="overflow-hidden whitespace-nowrap font-['Fraunces',serif] text-xl font-semibold leading-none text-[#183D35]">
+          <div className="flex min-w-0 flex-1 flex-col p-2.5 sm:p-3.5">
+            <h3 className="overflow-hidden text-ellipsis whitespace-nowrap font-['Inter',sans-serif] text-base font-extrabold leading-tight tracking-[-0.025em] text-[#123D56] sm:text-xl">
               {savedName}
             </h3>
 
-            <p className="mt-1 truncate text-[11px] font-semibold text-[#6F6A66]">
+            <p className="mt-1 line-clamp-2 min-h-8 text-[10px] font-semibold leading-4 text-[#526B78] sm:text-xs">
+              {[ageLabel, displayBreed(dog), dog?.size].filter(Boolean).join(" · ") || "Details not listed"}
+            </p>
+            <p className="mt-1 truncate text-[10px] font-semibold leading-4 text-[#526B78]" title={displayLocation(dog)}>
+              <MapPinIcon className="mr-1 inline-block h-3 w-3 align-[-2px]" />{displayLocation(dog)}
+            </p>
+            <p className="mt-1 truncate border-t border-[#123D56]/8 pt-1.5 text-[9px] font-bold leading-4 text-[#6F6A66] sm:text-[10px]" title={shelterName(dog)}>
               {shelterName(dog)}
             </p>
-
-            <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#6F6A66]">
-              {descriptionPreview}
-            </p>
-
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(ageLabel ? [ageLabel, displayBreed(dog), dog?.size] : [displayBreed(dog), dog?.size])
-                .filter(Boolean)
-                .slice(0, 3)
-                .map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-[#f5f1e9] px-2 py-1 text-[10px] font-bold text-[#6F6A66] ring-1 ring-[#183D35]/5"
-                  >
-                    {tag}
-                  </span>
-                ))}
-            </div>
-
-            <p className="mt-2 hidden truncate text-xs text-[#6F6A66] sm:block">
-              {displayLocation(dog)}
-            </p>
           </div>
-
-          <div className="self-start">{heartButton}</div>
-        </Link>
+          </Link>
+          <div className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5">{heartButton}</div>
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {saveAnnouncement}
+          </span>
+        </article>
 
         {modals}
       </>
@@ -698,13 +688,6 @@ export default function DogCard({
   }
 
   if (cardVariant === "match") {
-    const rankLabel = matchState.kind === "match"
-      ? isExactTie
-        ? "Tied fit score"
-        : rank === 1
-        ? "Top potential fit"
-        : `#${rank || "?"} potential fit`
-      : "";
     const primaryReason = matchState.reasons?.[0] || "";
     const locationLabel = displayLocation(dog);
 
@@ -712,8 +695,8 @@ export default function DogCard({
       <>
         <article
           aria-label={`${fullName} match result`}
-          className="hf-result-card group relative flex min-w-0 flex-col overflow-hidden rounded-[1.65rem] bg-white shadow-[0_12px_34px_rgba(24,61,53,0.10)] ring-1 ring-[#183D35]/8 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(24,61,53,0.14)] focus-within:ring-2 focus-within:ring-[#C79A36] focus-within:ring-offset-2 focus-within:ring-offset-[#F5F1E9]"
-          style={{ "--hf-result-delay": `${Math.min(Math.max((rank || 1) - 1, 0), 5) * 45}ms` }}
+          className="hf-result-card group relative flex min-w-0 flex-col overflow-hidden rounded-[1.65rem] bg-[#FFFCF7] shadow-[0_12px_34px_rgba(18,61,86,0.10)] ring-1 ring-[#176A8D]/10 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(18,61,86,0.14)] focus-within:ring-2 focus-within:ring-[#2690C0] focus-within:ring-offset-2 focus-within:ring-offset-[#FFF9EF]"
+          style={{ "--hf-result-delay": `${Math.min(Math.max((rank || 1) - 1, 0), 5) * 55}ms` }}
         >
           <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#EFE8DC] sm:aspect-[4/3]">
             {imgSrc ? (
@@ -732,12 +715,6 @@ export default function DogCard({
 
             <div className="pointer-events-none absolute left-3 right-[4.75rem] top-3 flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-wrap gap-2">
-                {rankLabel ? (
-                  <span className="inline-flex min-h-7 items-center rounded-full bg-white/92 px-3 py-1 text-[10px] font-black uppercase tracking-[0.11em] text-[#183D35] shadow-sm backdrop-blur">
-                    {rankLabel}
-                  </span>
-                ) : null}
-
                 {urgency !== "Standard" ? (
                   <span
                     className={[
@@ -758,11 +735,7 @@ export default function DogCard({
           <div className="flex flex-1 flex-col p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="line-clamp-1 text-[10px] font-black uppercase leading-4 tracking-[0.14em] text-[#6F6A66]">
-                  {shelterName(dog)}
-                </p>
-
-                <h2 className="mt-0.5 font-['Fraunces',serif] text-[1.85rem] font-semibold leading-[1.05] text-[#183D35] sm:text-[2.05rem]">
+                <h2 className="font-['Inter',sans-serif] text-[1.75rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-[#123D56] sm:text-[2rem]">
                   {fullName}
                 </h2>
               </div>
@@ -772,28 +745,23 @@ export default function DogCard({
               {[ageLabel, displayBreed(dog), dog?.size].filter(Boolean).join(" · ")}
             </p>
 
-            <p className="mt-1 text-sm leading-5 text-[#6F6A66]">
-              <span aria-hidden="true">📍 </span>{locationLabel}
+            <p className="mt-1 text-xs leading-5 text-[#526B78]">
+              <MapPinIcon className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />{locationLabel}
+              <span className="mx-1.5 text-[#2690C0]" aria-hidden="true">·</span>
+              <span>{shelterName(dog)}</span>
             </p>
 
             {showMatch && tier ? (
               <section
-                className="mt-3 border-y border-[#183D35]/10 py-3"
-                aria-label={[matchState.pillText, fitScoreScope.prominent].filter(Boolean).join(". ")}
+                className="mt-3 rounded-2xl bg-[#E8F6FB] px-3.5 py-3"
+                aria-label={[tier.label, matchState.subhead, formatFitScore(scorePct), fitScoreScope.prominent].filter(Boolean).join(". ")}
               >
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#527166]">
-                    {tier.label}
-                  </p>
-                  <p className="shrink-0 font-['Fraunces',serif] text-xl font-semibold text-[#183D35]">
-                    {matchState.kind === "match" ? formatFitScore(scorePct) : matchState.pillText}
-                  </p>
-                </div>
-                {matchState.kind === "match" && fitScoreScope.summary ? (
-                  <p className="mt-1.5 text-xs font-semibold leading-5 text-[#6F6A66]">
-                    {fitScoreScope.summary} This is not a complete compatibility assessment.
-                  </p>
-                ) : null}
+                <p className="font-['Inter',sans-serif] text-[15px] font-extrabold leading-5 tracking-[-0.02em] text-[#123D56]">
+                  {tier.label}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-[#526B78]">
+                  {matchState.kind === "match" ? formatFitScore(scorePct) : matchState.pillText}
+                </p>
               </section>
             ) : null}
 
@@ -811,10 +779,7 @@ export default function DogCard({
 
             {primaryReason ? (
               <div className="mt-3 text-sm leading-5 text-[#183D35]">
-                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#527166]">
-                  Why this dog may fit
-                </div>
-                <p className="mt-1 font-semibold">{primaryReason}</p>
+                <p className="font-semibold">{primaryReason}</p>
               </div>
             ) : (
               <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#6F6A66]">
@@ -868,10 +833,10 @@ export default function DogCard({
               <Link
                 to={dogLink}
                 state={linkState}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#183D35] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#F3C982] shadow-sm transition hover:bg-[#12332C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C79A36]"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#176A8D] px-5 py-3 text-sm font-bold text-white shadow-[0_5px_14px_rgba(23,106,141,0.18)] transition hover:bg-[#123D56] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2690C0]"
                 aria-label={`View profile for ${fullName}`}
               >
-                View Profile
+                Meet {compactName}
               </Link>
             </div>
 
@@ -911,7 +876,7 @@ export default function DogCard({
           )}
 
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/35 to-transparent sm:h-20" />
-          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#102d27]/95 via-[#102d27]/55 to-transparent sm:hidden" />
+          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#123D56]/95 via-[#123D56]/52 to-transparent sm:hidden" />
 
           <div className="absolute left-2 right-2 top-2 flex items-start justify-between gap-1.5 sm:left-2.5 sm:right-2.5 sm:top-2.5 sm:gap-2">
             <div className="flex min-w-0 flex-wrap gap-1">
@@ -931,19 +896,16 @@ export default function DogCard({
           </div>
 
           <div className="absolute inset-x-0 bottom-0 p-3 text-white sm:hidden">
-            <p className="truncate text-[8px] font-black uppercase tracking-[0.14em] text-white/75">
-              {shelterName(dog)}
-            </p>
-
-            <h2 className="mt-0.5 overflow-hidden whitespace-nowrap font-['Fraunces',serif] text-lg font-semibold leading-tight">
+            <h2 aria-label={fullName} className="hf-browse-card-title !text-white overflow-hidden whitespace-nowrap font-['Inter',sans-serif] text-[1.2rem] font-extrabold leading-tight tracking-[-0.035em] drop-shadow-sm">
               {compactName}
             </h2>
 
             {mobileMetaLine ? (
-              <p className="mt-0.5 truncate text-[10px] font-medium leading-4 text-white/85">
+              <p className="mt-1 truncate text-xs font-semibold leading-4 text-white/95">
                 {mobileMetaLine}
               </p>
             ) : null}
+            <p className="mt-0.5 truncate text-[9px] font-semibold leading-4 text-white/80">{shelterName(dog)}</p>
           </div>
         </div>
 

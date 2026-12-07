@@ -67,7 +67,7 @@ export default function OptionSelect({
   return (
     <section className="hf-quiz-question-card" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
       <div className="mb-4 sm:mb-6">
-        <h2 ref={headingRef} id={titleId} tabIndex={-1} style={{ outline: "none" }} className="max-w-3xl font-['Fraunces',serif] text-[2.05rem] font-medium leading-[1.04] tracking-[-0.035em] text-[#183D35] focus:outline-none sm:text-[2.7rem]">{title}</h2>
+        <h2 ref={headingRef} id={titleId} tabIndex={-1} style={{ outline: "none" }} className="max-w-3xl font-['Inter',sans-serif] text-[2.05rem] font-bold leading-[1.04] tracking-[-0.035em] text-[#183D35] focus:outline-none sm:text-[2.7rem]">{title}</h2>
         {description && <p id={descriptionId} className="mt-2 max-w-2xl text-[15px] leading-6 text-[#635D56] sm:text-base">{description}</p>}
         {rankingDisclosure && <p className="mt-3 max-w-2xl text-sm leading-5 text-[#635D56]">{rankingDisclosure}</p>}
       </div>

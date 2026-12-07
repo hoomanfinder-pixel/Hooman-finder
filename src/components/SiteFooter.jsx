@@ -4,10 +4,10 @@ import { Link } from "react-router-dom";
 
 export default function SiteFooter() {
   return (
-    <footer className="border-t border-[#C7D4BB]/60 bg-[#F5F1E9]">
+    <footer className="border-t border-[#176A8D]/15 bg-[#E8F6FB]">
       <div className="mx-auto max-w-6xl px-4 py-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-[#6F6A66]">
+          <p className="text-xs text-[#395B6C]">
             Hooman Finder helps you discover adoptable dogs by lifestyle fit. Continue
             the adoption process directly with the listing shelter or rescue.
           </p>
@@ -15,31 +15,31 @@ export default function SiteFooter() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             <Link
               to="/about"
-              className="text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               About
             </Link>
             <Link
               to="/shelters/join"
-              className="text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               For shelters &amp; rescues
             </Link>
             <Link
               to="/contact"
-              className="text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               Contact
             </Link>
             <Link
               to="/privacy"
-              className="text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               Privacy
             </Link>
             <Link
               to="/terms"
-              className="text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               Terms
             </Link>
@@ -48,7 +48,7 @@ export default function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Follow Hooman Finder on Instagram (opens in a new tab)"
-              className="inline-flex items-center gap-1.5 text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="inline-flex items-center gap-1.5 text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -69,7 +69,7 @@ export default function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Follow Hooman Finder on TikTok (opens in a new tab)"
-              className="inline-flex items-center gap-1.5 text-[#183D35]/75 underline-offset-4 hover:text-[#183D35] hover:underline"
+              className="inline-flex items-center gap-1.5 text-[#123D56]/80 underline-offset-4 hover:text-[#176A8D] hover:underline"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -89,7 +89,7 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-3 text-[11px] text-[#6F6A66]">
+        <div className="mt-3 text-[11px] text-[#395B6C]">
           © {new Date().getFullYear()} Hooman Finder
         </div>
       </div>

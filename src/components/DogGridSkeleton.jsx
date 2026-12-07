@@ -42,7 +42,8 @@ export default function DogGridSkeleton({ count = 6, label = "Loading adoptable 
       </p>
       <div className={isMatch
         ? "grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6"
-        : "grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"}
+        : "grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"}
+        data-testid={isMatch ? undefined : "dog-grid-skeleton"}
       >
         {Array.from({ length: count }).map((_, index) => (
           <SkeletonCard key={index} variant={variant} />

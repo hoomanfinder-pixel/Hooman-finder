@@ -120,13 +120,23 @@ export async function answerEssentialQuiz(
 
 export async function advanceQuizToQuestion(page, questionId) {
   for (let step = 0; step < 50; step += 1) {
-    if (await page.locator(`[data-quiz-question="${questionId}"]`).count()) return;
+    if (await page.locator('[data-quiz-question="' + questionId + '"]').count()) return;
+    const currentTurn = page.locator("[data-quiz-turn]").first();
+    if (await currentTurn.count()) {
+      await currentTurn.evaluate(async (element) => {
+        const turn = element.getAnimations().find((animation) =>
+          animation.animationName.startsWith("hf-quiz-carousel-") && animation.playState === "running"
+        );
+        if (turn) await turn.finished.catch(() => {});
+      });
+    }
+    if (await page.locator('[data-quiz-question="' + questionId + '"]').count()) return;
     const continueButton = page.getByRole("button", { name: "Continue" });
     if (await continueButton.isEnabled()) await continueButton.click();
-    else if (await page.getByRole("button", { name: "Skip", exact: true }).count()) await page.getByRole("button", { name: "Skip", exact: true }).click();
-    else throw new Error(`Could not advance to quiz question ${questionId}`);
+    else if (await page.getByRole("button", { name: "Skip", exact: true }).isEnabled()) await page.getByRole("button", { name: "Skip", exact: true }).click();
+    else throw new Error("Could not advance to quiz question " + questionId);
   }
-  throw new Error(`Quiz question ${questionId} was not reached`);
+  throw new Error("Quiz question " + questionId + " was not reached");
 }
 
 export async function completeEssentialQuiz(page, sessionId, answers = {}) {

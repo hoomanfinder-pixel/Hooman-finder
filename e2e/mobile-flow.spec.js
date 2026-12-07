@@ -45,7 +45,7 @@ test("mobile homepage to quiz to results stays usable without horizontal overflo
   await expect(page.getByRole("button", { name: "Refine my matches", exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  const editQuiz = page.getByRole("button", { name: "Edit Quiz", exact: true });
+  const editQuiz = page.getByRole("button", { name: "Edit quiz", exact: true });
   const filters = page.getByRole("button", { name: "Filters", exact: true });
   await expect(editQuiz).toBeVisible();
   await expect(filters).toBeVisible();

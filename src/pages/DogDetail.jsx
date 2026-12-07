@@ -1,5 +1,5 @@
 // src/pages/DogDetail.jsx
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import SEO from "../components/SEO";
@@ -7,7 +7,7 @@ import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import Breadcrumbs, { StructuredData } from "../components/Breadcrumbs";
 import { breadcrumbJsonLd } from "../lib/structuredData";
-import { computeRankedMatches } from "../lib/matchingLogic";
+import { computeRankedMatches, matchTierFromActivePct } from "../lib/matchingLogic";
 import { isPubliclyVisibleDog } from "../lib/dogVisibility";
 import RescueGroupsTracker from "../components/RescueGroupsTracker";
 import { buildDogProfileMetadata, normalizeDogLocation } from "../lib/dogProfileSeo";
@@ -119,6 +119,12 @@ function displayBreed(dog) {
 
 function displayShelterName(dog) {
   return getDogSourceName(dog);
+}
+
+function shelterInitials(name) {
+  const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "HF";
+  return words.slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
 }
 
 function displayShelterLogo(dog) {
@@ -356,6 +362,7 @@ export default function DogDetail() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [shelterLogoFailed, setShelterLogoFailed] = useState(false);
+  const galleryTouchStartX = useRef(null);
 
   useEffect(() => {
     if (sessionId) setActiveQuizSessionId(sessionId);
@@ -519,6 +526,20 @@ export default function DogDetail() {
     setImgSrc(galleryUrls[wrapped]);
   }
 
+  function handleGalleryTouchStart(event) {
+    galleryTouchStartX.current = event.changedTouches?.[0]?.clientX ?? null;
+  }
+
+  function handleGalleryTouchEnd(event) {
+    const startX = galleryTouchStartX.current;
+    const endX = event.changedTouches?.[0]?.clientX;
+    galleryTouchStartX.current = null;
+    if (!hasMultiplePhotos || !Number.isFinite(startX) || !Number.isFinite(endX)) return;
+    const delta = endX - startX;
+    if (Math.abs(delta) < 42) return;
+    goToPhoto(galleryIndex + (delta < 0 ? 1 : -1));
+  }
+
   useEffect(() => {
     setImgSrc(resolvedImage || FALLBACK_IMG);
     setImageFailed(false);
@@ -583,7 +604,7 @@ export default function DogDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+      <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
         {seo}
         <SiteHeader back={{ to: "/dogs", label: "Back to dogs" }} />
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8" aria-busy="true">
@@ -611,7 +632,7 @@ export default function DogDetail() {
 
   if (loadError || !dog) {
     return (
-      <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+      <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
         {seo}
         <SiteHeader back={{ to: "/dogs", label: "Back to dogs" }} />
         <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-14">
@@ -644,7 +665,7 @@ export default function DogDetail() {
 
   if (!dogIsPublic) {
     return (
-      <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+      <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
         {seo}
         <SiteHeader back={{ to: "/dogs", label: "Back to dogs" }} />
         <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-14">
@@ -870,6 +891,9 @@ export default function DogDetail() {
   const hasQuizMatch = isRealMatchScore(quizMatch);
   const limitedMatchInformation = quizMatch?.breakdown?.limitedInformation === true;
   const fitScoreLabel = formatFitScore(matchScorePct);
+  const fitCategory = hasQuizMatch
+    ? matchTierFromActivePct(matchScorePct, { limitedInformation: limitedMatchInformation })
+    : null;
   const matchReasons = getPositiveEvidenceItems(quizMatch?.breakdown, 6);
   const matchTradeoffs = getTradeoffEvidenceItems(quizMatch?.breakdown, 2);
   const matchEvidenceLabels = getEvidenceLabels(quizMatch?.breakdown);
@@ -896,7 +920,7 @@ export default function DogDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
+    <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
       {seo}
       <RescueGroupsTracker dog={dog} />
       {matchInfoOpen && hasQuizMatch
@@ -1150,9 +1174,9 @@ export default function DogDetail() {
             { label: name, to: `/dog/${id}` },
           ]}
         />
-        <section data-site-reveal className="mt-3 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_58px_rgba(24,61,53,0.14)] ring-1 ring-[#183D35]/8 sm:mt-4 sm:rounded-[2.25rem]">
+        <section data-site-reveal className="hf-profile-hero mt-3 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_58px_rgba(18,61,86,0.12)] ring-1 ring-[#176A8D]/10 sm:mt-4 sm:rounded-[2.25rem]">
           <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr]">
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#dfe7d7] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[34rem]">
+            <div className="hf-profile-gallery relative aspect-[16/10] w-full overflow-hidden bg-[#F4CF73]/25 sm:aspect-[16/11] lg:aspect-auto lg:min-h-[34rem]" onTouchStart={handleGalleryTouchStart} onTouchEnd={handleGalleryTouchEnd}>
               {hasDogPhoto ? (
                 <button
                   type="button"
@@ -1172,10 +1196,10 @@ export default function DogDetail() {
                   </span>
                 </button>
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_top,#eef3e8,#dfe7d7)] px-6 text-center" role="img" aria-label={`Photo unavailable for ${name}`}>
-                  <span className="text-6xl" aria-hidden="true">🐶</span>
-                  <p className="mt-4 font-['Fraunces',serif] text-2xl font-semibold text-[#183D35]">Photo unavailable</p>
-                  <p className="mt-2 max-w-xs text-sm leading-6 text-[#527166]">The official listing may have more photos of {name}.</p>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_top,#FFF6D9,#E8F6FB)] px-6 text-center" role="img" aria-label={`Photo unavailable for ${name}`}>
+                  <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-white/80 text-3xl text-[#176A8D]" aria-hidden="true">♡</span>
+                  <p className="mt-4 font-['Inter',sans-serif] text-2xl font-extrabold text-[#123D56]">A photo is on its way</p>
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-[#395B6C]">Check the official listing for any photos currently available for {name}.</p>
                 </div>
               )}
 
@@ -1185,46 +1209,51 @@ export default function DogDetail() {
                     type="button"
                     onClick={() => goToPhoto(galleryIndex - 1)}
                     aria-label={`Show previous photo of ${name}`}
-                    className="absolute left-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#183D35]/40 text-lg leading-none text-white backdrop-blur-sm transition hover:bg-[#183D35]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-10 sm:w-10"
+                    className="absolute left-2 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-[#123D56]/65 text-white backdrop-blur-sm transition hover:bg-[#123D56]/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    ‹
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => goToPhoto(galleryIndex + 1)}
                     aria-label={`Show next photo of ${name}`}
-                    className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#183D35]/40 text-lg leading-none text-white backdrop-blur-sm transition hover:bg-[#183D35]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-10 sm:w-10"
+                    className="absolute right-2 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-[#123D56]/65 text-white backdrop-blur-sm transition hover:bg-[#123D56]/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    ›
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
                   </button>
 
-                  <div aria-live="polite" className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#183D35]/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                    {galleryIndex + 1} / {galleryUrls.length}
+                  <div role="group" aria-label={`${galleryIndex + 1} of ${galleryUrls.length} photos`} className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-[#123D56]/70 px-1.5 py-1 backdrop-blur-sm">
+                    {galleryUrls.map((url, index) => (
+                      <button key={`${url}-${index}`} type="button" onClick={() => goToPhoto(index)} aria-label={`Show photo ${index + 1} of ${galleryUrls.length} of ${name}`} aria-current={index === galleryIndex ? "true" : undefined} className="inline-flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                        <span aria-hidden="true" className={`h-2 rounded-full transition-[width,background-color] duration-200 ${index === galleryIndex ? "w-5 bg-white" : "w-2 bg-white/55"}`} />
+                      </button>
+                    ))}
+                    <span aria-live="polite" className="px-1 text-[10px] font-bold text-white">{galleryIndex + 1}/{galleryUrls.length}</span>
                   </div>
                 </>
               ) : null}
 
             </div>
 
-            <div className="flex flex-col justify-center bg-[#183D35] px-5 py-6 text-white sm:px-8 sm:py-9 lg:px-10 lg:py-11">
+            <div className="hf-profile-summary flex flex-col justify-center bg-[#FFF9EF] px-5 py-5 text-[#123D56] sm:px-8 sm:py-8 lg:px-10 lg:py-10">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-black uppercase tracking-[0.2em] text-[#F3C982]">Adoptable dog profile</p>
+                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#176A8D]">A dog looking for a home</p>
                 <button
                   type="button"
                   onClick={onToggleSaved}
-                  className="hf-save-button inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-sm font-black text-white ring-1 ring-white/20 hover:bg-white hover:text-[#183D35]"
+                  className="hf-save-button inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-[#123D56] ring-1 ring-[#176A8D]/20 hover:bg-[#E8F6FB]"
                   aria-label={saved ? `♥ Saved — Remove ${name} from saved dogs` : `♡ Save ${name}`}
                   aria-pressed={saved}
                   data-saved={saved ? "true" : "false"}
                 >
-                  <span className="hf-save-heart text-lg text-[#F3C982]" aria-hidden="true">{saved ? "♥" : "♡"}</span>
+                  <span className="hf-save-heart text-lg text-[#E88D55]" aria-hidden="true">{saved ? "♥" : "♡"}</span>
                   {saved ? "Saved" : "Save"}
                 </button>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <h1 className="font-['Fraunces',serif] text-[2.9rem] font-semibold leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl">
+                <h1 className="font-['Inter',sans-serif] text-[2.65rem] font-extrabold leading-[0.98] tracking-[-0.045em] text-[#123D56] sm:text-6xl">
                   {name}
                 </h1>
 
@@ -1232,38 +1261,36 @@ export default function DogDetail() {
                   <button
                     type="button"
                     onClick={() => setMatchInfoOpen(true)}
-                    className="inline-flex flex-col items-start rounded-2xl bg-white/10 px-3 py-2 text-left text-[11px] font-black uppercase leading-tight tracking-[0.14em] text-white ring-1 ring-white/20 hover:bg-white/15"
+                    className="inline-flex flex-col items-start rounded-2xl bg-[#E8F6FB] px-3 py-2 text-left text-[11px] font-bold leading-tight tracking-[0.04em] text-[#123D56] ring-1 ring-[#176A8D]/10 hover:bg-[#D9EFF7]"
                     aria-label={[
                       "Open fit score details",
+                      fitCategory?.label,
                       fitScoreLabel,
                       fitScoreScope.prominent,
                       limitedMatchInformation ? "Limited listing information" : "",
                     ].filter(Boolean).join(". ")}
                   >
-                    <span>
-                      {limitedMatchInformation
-                        ? `${fitScoreLabel} · Limited listing information`
-                        : fitScoreLabel}
-                    </span>
+                    {fitCategory ? <span data-testid="profile-match-category">{fitCategory.label}</span> : null}
+                    <span className="text-[10px] font-semibold normal-case tracking-normal text-[#395B6C]">{fitScoreLabel}</span>
                     {fitScoreScope.prominent ? (
-                      <span className="mt-0.5 text-[10px] font-bold normal-case tracking-normal text-white/65">
+                        <span className="mt-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#395B6C]">
                         {fitScoreScope.prominent}
                       </span>
                     ) : null}
                   </button>
                 ) : null}
               </div>
-              <p className="mt-2 text-sm font-semibold text-white/65">{location}</p>
+              <p className="mt-2 text-sm font-semibold text-[#395B6C]">{location}</p>
 
               <div className="mt-3 flex flex-wrap gap-2">
                 {quickFacts.map((fact) => (
-                  <QuickFact key={`${fact.label}-${fact.value}`} label={fact.label} value={fact.value} tone="dark" />
+                  <QuickFact key={`${fact.label}-${fact.value}`} label={fact.label} value={fact.value} />
                 ))}
               </div>
 
-              <div className="mt-4 border-t border-white/15 pt-4 sm:mt-6 sm:pt-5">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-[#F3C982]">Continue with the source</p>
-                <p className="mt-1.5 text-sm leading-5 text-white/72">
+              <div className="mt-4 border-t border-[#176A8D]/15 pt-4 sm:mt-6 sm:pt-5">
+                <p className="text-xs font-extrabold uppercase tracking-[0.13em] text-[#176A8D]">Take the next step</p>
+                <p className="mt-1.5 text-sm leading-5 text-[#395B6C]">
                   {shelterName} manages availability, applications, fees, and final adoption decisions.
                 </p>
 
@@ -1273,8 +1300,8 @@ export default function DogDetail() {
                   rel="noreferrer"
                   className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-sm font-black ${
                     applyLink
-                      ? "bg-[#F3C982] text-[#183D35] hover:bg-[#f7d695]"
-                      : "cursor-not-allowed bg-white/12 text-white/55"
+                      ? "bg-[#176A8D] text-white hover:bg-[#123D56]"
+                      : "cursor-not-allowed bg-[#123D56]/10 text-[#395B6C]"
                   }`}
                   onClick={(e) => {
                     if (!applyLink) {
@@ -1289,7 +1316,7 @@ export default function DogDetail() {
                   {applyLabel}
                 </a>
 
-                <p className="mt-2 text-xs leading-4 text-white/58">
+                <p className="mt-2 text-xs leading-4 text-[#526B78]">
                   Opens the validated official listing in a new tab.
                 </p>
               </div>
@@ -1483,8 +1510,13 @@ export default function DogDetail() {
                   />
                 </div>
               ) : (
-                <div className="flex h-14 w-28 shrink-0 items-center justify-center rounded-xl border border-[#183D35]/10 bg-[#EFE8DC] text-lg font-extrabold text-[#6F6A66] sm:h-16 sm:w-36">
-                  {shelterName.charAt(0).toUpperCase()}
+                <div
+                  className="flex h-14 w-28 shrink-0 items-center justify-center rounded-xl border border-[#176A8D]/15 bg-[#E8F6FB] text-lg font-extrabold tracking-[0.08em] text-[#176A8D] sm:h-16 sm:w-36"
+                  role="img"
+                  aria-label={`${shelterName} logo unavailable`}
+                  title={`${shelterName} logo unavailable`}
+                >
+                  {shelterInitials(shelterName)}
                 </div>
               )}
 
@@ -1630,16 +1662,21 @@ function EvidenceGroup({ title, tone, items, wide = false }) {
 
   return (
     <section className={`rounded-[1.35rem] p-4 ring-1 ${styles[tone]}`} aria-label={title}>
-      <h3 className="text-sm font-black text-[#183D35]">{title}</h3>
-      {items.length ? (
-        <div className={`mt-3 grid gap-2.5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
-          {items.map(({ label, trait }) => (
-            <TraitCard key={label} label={label} trait={trait} tone={tone} />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-3 text-sm leading-6 text-[#6F6A66]">No details in this category.</p>
-      )}
+      <details open>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <h3 className="text-sm font-black text-[#183D35]">{title}</h3>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-[#176A8D] transition-transform open:rotate-180"><path d="m4 7 6 6 6-6" /></svg>
+        </summary>
+        {items.length ? (
+          <div className={`mt-3 grid gap-2.5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
+            {items.map(({ label, trait }) => (
+              <TraitCard key={label} label={label} trait={trait} tone={tone} />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm leading-6 text-[#6F6A66]">No details in this category.</p>
+        )}
+      </details>
     </section>
   );
 }

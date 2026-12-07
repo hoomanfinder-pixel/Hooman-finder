@@ -24,11 +24,22 @@ const incrementalDogs = Array.from({ length: 30 }, (_, index) => ({
 }));
 
 async function continueToQuizQuestion(page, questionId) {
+  async function finishQuestionTurn() {
+    const incomingCard = page.locator('[data-quiz-motion-role="incoming"]');
+    if (await incomingCard.count()) await incomingCard.waitFor({ state: "detached" });
+  }
+
   for (let step = 0; step < 40; step += 1) {
+    await finishQuestionTurn();
     if (await page.locator(`[data-quiz-question="${questionId}"]`).count()) return;
     const continueButton = page.getByRole("button", { name: "Continue" });
-    if (await continueButton.isEnabled()) await continueButton.click();
-    else if (await page.getByRole("button", { name: "Skip" }).count()) await page.getByRole("button", { name: "Skip" }).click();
+    if (await continueButton.isEnabled()) {
+      await continueButton.click();
+      await finishQuestionTurn();
+    } else if (await page.getByRole("button", { name: "Skip" }).count()) {
+      await page.getByRole("button", { name: "Skip" }).click();
+      await finishQuestionTurn();
+    }
     else throw new Error(`Could not advance to quiz question ${questionId}`);
   }
   throw new Error(`Quiz question ${questionId} was not reached`);
@@ -58,7 +69,7 @@ test("homepage navigates to browse dogs", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/dogs$/);
   await expect(
-    page.getByRole("heading", { name: "Browse current adoptable rescue dogs." }),
+    page.getByRole("heading", { name: "Find adoptable dogs." }),
   ).toBeVisible();
   await expect(page.getByText("2 available dogs")).toBeVisible();
 });
@@ -218,7 +229,7 @@ test("unchanged quiz payloads keep identical match outcomes after edit and re-sa
   await expect(page.locator(".hf-result-card").first()).toBeVisible();
   const outcomesBefore = await readOutcomes();
 
-  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
   await continueToQuizQuestion(page, "potty_requirement");
   await page.getByRole("button", { name: "Update Matches", exact: true }).click();
   await expect(page.locator(".hf-result-card").first()).toBeVisible();
@@ -282,7 +293,7 @@ test("anonymous quiz stays local across refresh, results, profile, edit, and res
   ).toBeVisible();
 
   await page.getByRole("link", { name: /back to matches/i }).click();
-  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
   await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
   await continueToQuizQuestion(page, "potty_requirement");
@@ -321,7 +332,7 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Shelter or rescue").selectOption({ label: "Great Lakes Dog Rescue (2)" });
   await page.getByLabel("State").selectOption("MI");
-  await page.getByLabel("Age").selectOption("adult");
+  await page.getByRole("combobox", { name: "Age", exact: true }).selectOption("adult");
   await page.getByLabel("Size").selectOption("Medium");
   await page.getByLabel("Energy").selectOption("Moderate");
   for (const label of ["Hypoallergenic", "Potty trained", "Kids", "Cats", "Dogs"]) {
@@ -345,7 +356,7 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
     return JSON.stringify(JSON.parse(window.localStorage.getItem(key))) === JSON.stringify(expected);
   }, { id: sessionId, expected: expectedFilters })).toBe(true);
 
-  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`session=${sessionId}&mode=dealbreakers&edit=1`));
   await expect(page.getByRole("button", { name: "Update Matches", exact: true })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Essentials quiz progress" })).toHaveAttribute("aria-valuetext", /5 answered/);
@@ -359,19 +370,19 @@ test("edit drafts and all ten result filters persist without crossing quiz sessi
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByLabel("Shelter or rescue")).toHaveValue("rescuegroups:e2e-org-1");
   await expect(page.getByLabel("State")).toHaveValue("MI");
-  await expect(page.getByLabel("Age")).toHaveValue("adult");
+  await expect(page.getByRole("combobox", { name: "Age", exact: true })).toHaveValue("adult");
   await expect(page.getByLabel("Size")).toHaveValue("Medium");
   await expect(page.getByLabel("Energy")).toHaveValue("Moderate");
   for (const label of ["Hypoallergenic", "Potty trained", "Kids", "Cats", "Dogs"]) {
     await expect(page.getByLabel(label)).toBeChecked();
   }
 
-  await page.getByRole("button", { name: "Edit Quiz", exact: true }).click();
+  await page.getByRole("button", { name: "Edit quiz", exact: true }).click();
   await chooseQuizAnswer(page, "size_preference", "Any size / flexible");
   await continueToQuizQuestion(page, "potty_requirement");
   await page.getByRole("button", { name: "Personalize my matches" }).click();
   await expect(page.locator('[data-quiz-question="dog_social_preference"] input:checked')).toHaveCount(1);
-  await page.getByRole("button", { name: "Update Matches", exact: true }).click();
+  await page.getByRole("button", { name: /^Update(?: Matches)?$/ }).click();
 
   const answersAfterUpdate = await page.evaluate((id) => JSON.parse(
     window.localStorage.getItem(`hoomanFinder.quizResponses.local.v1:${id}`)
@@ -414,7 +425,7 @@ test("browse opens a complete dog profile and saved state survives reload", asyn
 
   await page.getByRole("link", { name: /Maple/ }).first().click();
   await expect(page).toHaveURL(/\/dog\/e2e-dog-maple/);
-  await expect(page.getByText("Adoptable dog profile")).toBeVisible();
+  await expect(page.getByText("A dog looking for a home")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Maple", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open larger photo of Maple" })).toBeVisible();
   const dogImage = page.getByRole("img", { name: /Maple, adoptable/i });

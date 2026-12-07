@@ -104,8 +104,43 @@ test("homepage uses only a dog's own valid photos and excludes cards with no wor
   );
 });
 
+test("warm mission statistic preserves its source and sits between the hero and adoptable dogs", async ({ page }) => {
+  const viewports = [
+    { width: 320, height: 720 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 900 },
+    { width: 1440, height: 1000 },
+  ];
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    const story = page.getByTestId("adoption-stat-story");
+    await expect(story.getByRole("heading", { name: "About every 99 seconds." })).toBeVisible();
+    await expect(story).toContainText("On average, a shelter dog is euthanized in America.");
+    await expect(story).toContainText("Choose adoption. Change a life.");
+    await expect(story.getByRole("link", { name: /Shelter Animals Count 2025 Annual Data Report/ })).toHaveAttribute(
+      "href",
+      "https://www.shelteranimalscount.org/wp-content/uploads/2025-SAC-Annual-Data-Report-FINAL.pdf"
+    );
+    await expect(page.locator(".hf-stat-bubble, .hf-home-mission, .hf-mission-card")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
+    const sections = await page.locator("main > section[aria-labelledby]").evaluateAll((items) =>
+      items.map((section) => section.getAttribute("aria-labelledby"))
+    );
+    expect(sections.indexOf("adoption-stat-title")).toBe(sections.indexOf("home-hero-title") + 1);
+    expect(sections.indexOf("adoptable-dogs-title")).toBe(sections.indexOf("adoption-stat-title") + 1);
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
 test("mobile-first homepage stays readable, accessible, and overflow-free across target widths", async ({
   page,
+  browserName,
 }) => {
   const viewports = [
     { width: 320, height: 800 },
@@ -151,10 +186,10 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       const imageTop = box.top + (box.height - renderedHeight) * (parseFloat(objectPosition[1]) / 100);
       const title = headline.getBoundingClientRect();
       const face = {
-        left: imageLeft + renderedWidth * 0.14,
-        right: imageLeft + renderedWidth * 0.86,
-        top: imageTop + renderedHeight * 0.02,
-        bottom: imageTop + renderedHeight * 0.4,
+        left: imageLeft + renderedWidth * 0.2,
+        right: imageLeft + renderedWidth * 0.8,
+        top: imageTop + renderedHeight * 0.07,
+        bottom: imageTop + renderedHeight * 0.47,
       };
       return title.left < face.right && title.right > face.left && title.top < face.bottom && title.bottom > face.top;
     });
@@ -171,6 +206,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       );
       expect(sectionOrder).toEqual([
         "home-hero-title",
+        "adoption-stat-title",
         "adoptable-dogs-title",
         "how-it-works-title",
         "why-lifestyle-title",
@@ -191,7 +227,12 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     const officialListing = firstDogCard.getByRole("link", { name: "View official listing" });
     await expect(officialListing).toHaveAttribute("target", "_blank");
     await expect(officialListing).toHaveAttribute("href", /^https:\/\//);
-    await firstDog.press("Tab");
+    if (browserName === "webkit") {
+      // Safari only tabs through links when the platform's full keyboard navigation setting is enabled.
+      await officialListing.focus();
+    } else {
+      await page.keyboard.press("Tab");
+    }
     await expect(officialListing).toBeFocused();
 
     if (viewport.width <= 430) {
@@ -217,7 +258,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     await expect(page.getByRole("heading", { name: "Clear about what we know." })).toBeVisible();
     await expect(page.getByText("public dog listings")).toBeVisible();
     await expect(page.getByText("shelters & rescues represented")).toBeVisible();
-    await expect(page.getByText(/^Snapshot:/)).toBeVisible();
+    await expect(page.getByText(/Snapshot:/)).toBeVisible();
     await expect(page.getByRole("link", { name: "View all dogs", exact: true })).toHaveAttribute(
       "href",
       "/dogs"

@@ -2,10 +2,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import SiteNavMenu from "./SiteNavMenu";
+import { ArrowLeftIcon } from "./Icons";
 
 const CTA_VARIANTS = {
-  primary: "bg-[#183D35] text-[#F3C982] hover:bg-[#12332C]",
-  secondary: "border border-[#C7D4BB] bg-white text-[#183D35] hover:bg-[#EFE8DC]",
+  primary: "bg-[#176A8D] text-white hover:bg-[#123D56]",
+  secondary: "border border-[#176A8D]/20 bg-white text-[#123D56] hover:bg-[#E8F6FB]",
 };
 
 // Shared chrome for pages with a simple "logo + CTAs" or "back link + CTAs"
@@ -14,20 +15,13 @@ const CTA_VARIANTS = {
 // keep their own bespoke header and just match this palette in place.
 export default function SiteHeader({ back = null, ctas = [] }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#C7D4BB]/60 bg-[#F5F1E9]/95 backdrop-blur">
+    <header className="hf-blue-site-header sticky top-0 z-40 border-b border-[#C7D4BB]/60 bg-[#F5F1E9]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        {back ? (
-          <Link
-            to={back.to}
-            className="shrink-0 text-sm font-semibold text-[#183D35] hover:underline"
-          >
-            ← {back.label}
-          </Link>
-        ) : (
+        <div className="flex min-w-0 shrink items-center gap-2">
           <Link
             to="/"
             aria-label="Go to Hooman Finder homepage"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C7D4BB] bg-white p-1.5"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#176A8D]/20 bg-white p-1.5"
           >
             <img
               src="/logo-180.png"
@@ -41,7 +35,15 @@ export default function SiteHeader({ back = null, ctas = [] }) {
               }}
             />
           </Link>
-        )}
+          {back ? (
+            <Link
+              to={back.to}
+              className="inline-flex min-h-11 min-w-0 shrink items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#123D56] hover:bg-[#E8F6FB] hover:underline sm:gap-2 sm:px-3 sm:text-sm"
+            >
+              <ArrowLeftIcon /> <span className="truncate">{back.label}</span>
+            </Link>
+          ) : null}
+        </div>
 
         {ctas.length ? (
           <div className="flex items-center gap-2">
