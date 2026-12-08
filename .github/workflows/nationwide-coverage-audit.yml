@@ -116,6 +116,102 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Find latest daily operations report for the founder briefing
+        id: daily-operations
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const repository = await github.rest.repos.get({ owner: context.repo.owner, repo: context.repo.repo });
+            const defaultBranch = repository.data.default_branch;
+            const repositoryId = repository.data.id;
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'production-monitoring.yml',
+              per_page: 25,
+            });
+            let found = null;
+            for (const run of data.workflow_runs || []) {
+              if (run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
+              if (String(run.path || '').split('@')[0] !== '.github/workflows/production-monitoring.yml') continue;
+              if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+              if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
+              const result = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: run.id,
+                per_page: 100,
+              });
+              const suffix = `${run.id}-${run.run_attempt}`;
+              const artifact = (result.data.artifacts || []).find((item) => !item.expired && item.name.startsWith('operations-coordinator-') && item.name.endsWith(suffix) && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
+              if (!artifact) continue;
+              const artifactRun = artifact.workflow_run;
+              if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+              found = {
+                run_id: String(run.id), artifact_name: artifact.name,
+                provenance: {
+                  workflow_file: 'production-monitoring.yml', workflow_id: String(run.workflow_id),
+                    repository: `${context.repo.owner}/${context.repo.repo}`, repository_id: repositoryId, head_repository_id: run.head_repository?.id || repositoryId,
+                  default_branch: defaultBranch, head_branch: run.head_branch, head_sha: run.head_sha,
+                  event: run.event, run_id: String(run.id), run_attempt: run.run_attempt,
+                  run_created_at: run.created_at, artifact_name: artifact.name,
+                  artifact_created_at: artifact.created_at, size_in_bytes: artifact.size_in_bytes,
+                },
+              };
+              break;
+            }
+            const manifestPath = path.join(process.env.GITHUB_WORKSPACE, 'operations-input', 'provenance.json');
+            fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+            fs.writeFileSync(manifestPath, JSON.stringify({ schema_version: 1, sources: found ? { daily: found.provenance } : {} }), { mode: 0o600 });
+            core.setOutput('run_id', found?.run_id || '');
+            core.setOutput('artifact_name', found?.artifact_name || '');
+            if (!found) core.info('No trusted default-branch daily operations artifact was available.');
+
+      - name: Download latest daily operations report
+        if: steps.daily-operations.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.daily-operations.outputs.artifact_name }}
+          path: operations-input/daily
+          run-id: ${{ steps.daily-operations.outputs.run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Create weekly founder operations briefing
+        id: weekly-operations
+        if: always()
+        continue-on-error: true
+        run: >-
+          node scripts/run-operations-coordinator.mjs
+          --mode=weekly
+          --daily=operations-input/daily/report.json
+          --coverage=coverage-output/report.json
+          --provenance=operations-input/provenance.json
+          --provenance-required=daily
+          --output=weekly-operations-output
+
+      - name: Upload weekly founder briefing
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-operations-briefing-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            weekly-operations-output/report.json
+            weekly-operations-output/report.md
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Note coordinator failure without changing audit outcome
+        if: always() && steps.weekly-operations.outcome != 'success'
+        continue-on-error: true
+        run: echo 'Weekly operations briefing failed; the existing coverage audit result is preserved.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Fail visibly when inventory is unverified
         if: always() && (steps.audit.outcome == 'failure' || steps.audit.outputs.verification_status != 'verified')
         run: exit 1

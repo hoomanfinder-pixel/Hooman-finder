@@ -39,18 +39,54 @@ jobs:
 
       - name: Find the latest RescueGroups sync run
         id: latest-sync
+        continue-on-error: true
         uses: actions/github-script@v7
         with:
           script: |
+            const fs = require('fs');
+            const path = require('path');
+            const repository = await github.rest.repos.get({ owner: context.repo.owner, repo: context.repo.repo });
+            const defaultBranch = repository.data.default_branch;
+            const repositoryId = repository.data.id;
             const { data } = await github.rest.actions.listWorkflowRuns({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'sync-rescuegroups-dogs.yml',
-              per_page: 1,
+              per_page: 25,
             });
-            const run = data.workflow_runs?.[0];
-            core.setOutput('run_id', run?.id || '');
-            core.setOutput('run_attempt', run?.run_attempt || '');
+            let found = null;
+            for (const run of data.workflow_runs || []) {
+              if (run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
+              if (String(run.path || '').split('@')[0] !== '.github/workflows/sync-rescuegroups-dogs.yml') continue;
+              if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+              if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
+              const result = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: run.id, per_page: 100 });
+              const artifactName = `rescuegroups-sync-status-${run.id}-${run.run_attempt}`;
+              const artifact = (result.data.artifacts || []).find((item) => item.name === artifactName && !item.expired && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
+              if (!artifact) continue;
+              const artifactRun = artifact.workflow_run;
+              if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+              found = {
+                workflow_file: 'sync-rescuegroups-dogs.yml', workflow_id: String(run.workflow_id),
+                repository: `${context.repo.owner}/${context.repo.repo}`, repository_id: repositoryId, head_repository_id: run.head_repository?.id || repositoryId,
+                default_branch: defaultBranch, head_branch: run.head_branch, head_sha: run.head_sha,
+                event: run.event, run_id: String(run.id), run_attempt: run.run_attempt,
+                run_created_at: run.created_at, artifact_name: artifact.name,
+                artifact_created_at: artifact.created_at, size_in_bytes: artifact.size_in_bytes,
+              };
+              break;
+            }
+            if (found) {
+              const provenancePath = path.join(process.env.GITHUB_WORKSPACE, 'operations-input', 'provenance.json');
+              fs.mkdirSync(path.dirname(provenancePath), { recursive: true });
+              fs.writeFileSync(provenancePath, JSON.stringify({ schema_version: 1, sources: { sync: found } }), { mode: 0o600 });
+              core.setOutput('run_id', found.run_id);
+              core.setOutput('run_attempt', String(found.run_attempt));
+            } else {
+              core.info('No trusted default-branch sync artifact was available. Inventory evidence will be marked unavailable.');
+              core.setOutput('run_id', '');
+              core.setOutput('run_attempt', '');
+            }
 
       - name: Download that sync run's private source freshness evidence
         if: steps.latest-sync.outputs.run_id != ''
@@ -60,6 +96,117 @@ jobs:
           name: rescuegroups-sync-status-${{ steps.latest-sync.outputs.run_id }}-${{ steps.latest-sync.outputs.run_attempt }}
           path: monitoring-input
           run-id: ${{ steps.latest-sync.outputs.run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Locate the latest enrichment, logo, coverage, and prior operations artifacts
+        id: operations-artifacts
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const repository = await github.rest.repos.get({ owner: context.repo.owner, repo: context.repo.repo });
+            const defaultBranch = repository.data.default_branch;
+            const repositoryId = repository.data.id;
+            async function findArtifact(workflowFile, prefix, skipRunId = null) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: workflowFile,
+                per_page: 25,
+              });
+              for (const run of data.workflow_runs || []) {
+                if (String(run.id) === String(skipRunId) || run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
+                if (String(run.path || '').split('@')[0] !== `.github/workflows/${workflowFile}`) continue;
+                if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+                if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
+                const result = await github.rest.actions.listWorkflowRunArtifacts({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id,
+                  per_page: 100,
+                });
+                const suffix = `${run.id}-${run.run_attempt}`;
+                const artifact = (result.data.artifacts || []).find((item) => !item.expired && item.name.startsWith(prefix) && item.name.endsWith(suffix) && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
+                if (!artifact) continue;
+                const artifactRun = artifact.workflow_run;
+                if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+                return {
+                  run_id: String(run.id), artifact_name: artifact.name,
+                  provenance: {
+                    workflow_file: workflowFile, workflow_id: String(run.workflow_id),
+                    repository: `${context.repo.owner}/${context.repo.repo}`, repository_id: repositoryId, head_repository_id: run.head_repository?.id || repositoryId,
+                    default_branch: defaultBranch, head_branch: run.head_branch, head_sha: run.head_sha,
+                    event: run.event, run_id: String(run.id), run_attempt: run.run_attempt,
+                    run_created_at: run.created_at, artifact_name: artifact.name,
+                    artifact_created_at: artifact.created_at, size_in_bytes: artifact.size_in_bytes,
+                  },
+                };
+              }
+              return { run_id: '', artifact_name: '', provenance: null };
+            }
+            const manifestPath = path.join(process.env.GITHUB_WORKSPACE, 'operations-input', 'provenance.json');
+            let manifest = { schema_version: 1, sources: {} };
+            try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* sync lookup may have been unavailable */ }
+            manifest.sources ||= {};
+            const sources = [
+              ['enrichment', 'enrich-dogs-ai.yml', 'ai-enrichment-status-'],
+              ['logos', 'discover-shelter-logos.yml', 'shelter-logo-status-'],
+              ['coverage', 'nationwide-coverage-audit.yml', 'nationwide-coverage-'],
+              ['previous', 'production-monitoring.yml', 'operations-coordinator-'],
+            ];
+            for (const [key, workflow, prefix] of sources) {
+              const found = await findArtifact(workflow, prefix, key === 'previous' ? context.runId : null);
+              core.setOutput(`${key}_run_id`, found.run_id);
+              core.setOutput(`${key}_artifact_name`, found.artifact_name);
+              if (found.provenance) manifest.sources[key === 'previous' ? 'state' : key] = found.provenance;
+            }
+            fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+            fs.writeFileSync(manifestPath, JSON.stringify(manifest), { mode: 0o600 });
+
+      - name: Download latest enrichment summary
+        if: steps.operations-artifacts.outputs.enrichment_run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.operations-artifacts.outputs.enrichment_artifact_name }}
+          path: operations-input/enrichment
+          run-id: ${{ steps.operations-artifacts.outputs.enrichment_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Download latest logo summary
+        if: steps.operations-artifacts.outputs.logos_run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.operations-artifacts.outputs.logos_artifact_name }}
+          path: operations-input/logos
+          run-id: ${{ steps.operations-artifacts.outputs.logos_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Download latest matching coverage report
+        if: steps.operations-artifacts.outputs.coverage_run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.operations-artifacts.outputs.coverage_artifact_name }}
+          path: operations-input/coverage
+          run-id: ${{ steps.operations-artifacts.outputs.coverage_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Download previous operations state
+        if: steps.operations-artifacts.outputs.previous_run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.operations-artifacts.outputs.previous_artifact_name }}
+          path: operations-input/previous
+          run-id: ${{ steps.operations-artifacts.outputs.previous_run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
 
@@ -87,3 +234,38 @@ jobs:
           path: monitoring-output/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Run deterministic daily operations coordinator
+        id: operations-coordinator
+        if: always()
+        continue-on-error: true
+        run: >-
+          node scripts/run-operations-coordinator.mjs
+          --mode=daily
+          --sync=monitoring-input/rescuegroups-sync-status.json
+          --enrichment=operations-input/enrichment/ai-enrichment-status.json
+          --logos=operations-input/logos/shelter-logo-status.json
+          --monitoring=monitoring-output/report.json
+          --coverage=operations-input/coverage/report.json
+          --state=operations-input/previous/state.json
+          --provenance=operations-input/provenance.json
+          --provenance-required=sync,enrichment,logos,coverage,state
+          --output=operations-output
+
+      - name: Upload daily operations report and bounded queue state
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: operations-coordinator-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            operations-output/report.json
+            operations-output/report.md
+            operations-output/state.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Note coordinator failure without changing monitor outcome
+        if: always() && steps.operations-coordinator.outcome != 'success'
+        continue-on-error: true
+        run: echo 'Operations coordinator failed; its failure is recorded here without changing the existing monitoring result.' >> "$GITHUB_STEP_SUMMARY"

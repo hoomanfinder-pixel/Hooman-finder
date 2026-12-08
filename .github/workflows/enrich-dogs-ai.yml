@@ -41,6 +41,8 @@ jobs:
           node-version: 24
       - run: npm install
       - name: Enrich a bounded number of eligible dogs
+        id: enrichment
+        continue-on-error: true
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -49,3 +51,17 @@ jobs:
           BATCH_SIZE: ${{ github.event_name == 'workflow_dispatch' && inputs.batch_size || 25 }}
           MAX_BATCHES: ${{ github.event_name == 'workflow_dispatch' && inputs.max_batches || 4 }}
         run: node scripts/enrich-dogs-ai.cjs --drain --limit="$BATCH_SIZE" --max-batches="$MAX_BATCHES" --max-attempts=3
+
+      - name: Upload aggregate enrichment operations evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-enrichment-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitoring-output/ai-enrichment-status.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Preserve failure status for the bounded enrichment run
+        if: always() && steps.enrichment.outcome != 'success'
+        run: exit 1

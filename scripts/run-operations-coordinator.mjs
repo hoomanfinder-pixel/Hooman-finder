@@ -1,0 +1,86 @@
+import fs from "node:fs";
+import path from "node:path";
+import { buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
+import { verifyOperationsArtifactProvenance } from "./operationsArtifactProvenance.mjs";
+
+const args = Object.fromEntries(process.argv.slice(2).map((argument) => {
+  const match = argument.match(/^--([a-z-]+)=(.*)$/);
+  if (!match) throw new Error(`Invalid argument: ${argument}`);
+  return [match[1], match[2]];
+}));
+
+function readJson(filename) {
+  if (!filename) return null;
+  const resolved = path.resolve(filename);
+  let stat;
+  try { stat = fs.lstatSync(resolved); } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    return { __artifact_error: "unreadable_file" };
+  }
+  if (!stat.isFile() || stat.size > MAX_OPERATIONS_INPUT_BYTES) return { __artifact_error: "oversized_or_nonregular_file" };
+  try { return JSON.parse(fs.readFileSync(resolved, "utf8")); }
+  catch { return { __artifact_error: "malformed_json" }; }
+}
+
+function verifyRequiredArtifacts(artifacts, provenance, requiredInputs) {
+  const required = String(requiredInputs || "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (!required.length) return artifacts;
+  const sourceMetadata = provenance?.schema_version === 1 && typeof provenance === "object" && !provenance.__artifact_error
+    ? provenance.sources || {}
+    : {};
+  for (const input of required) {
+    if (!Object.hasOwn(artifacts, input) || artifacts[input] === null) continue;
+    const result = verifyOperationsArtifactProvenance(artifacts[input], sourceMetadata[input], {
+      input,
+      repository: process.env.GITHUB_REPOSITORY || null,
+      repositoryId: process.env.GITHUB_REPOSITORY_ID || null,
+    });
+    if (!result.valid) {
+      process.stderr.write(`Operations input rejected (${input}: ${result.reason}).\n`);
+      artifacts[input] = { __artifact_error: `invalid_provenance_${result.reason}` };
+    }
+  }
+  return artifacts;
+}
+
+function writePrivateJson(filename, value) {
+  const resolved = path.resolve(filename);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  fs.writeFileSync(resolved, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  fs.chmodSync(resolved, 0o600);
+}
+
+const now = args.now ? new Date(args.now) : new Date();
+const runId = args["run-id"] || process.env.GITHUB_RUN_ID || `local-${Date.now()}`;
+const mode = args.mode || "daily";
+const provenance = readJson(args.provenance);
+const artifacts = verifyRequiredArtifacts({
+  sync: readJson(args.sync),
+  enrichment: readJson(args.enrichment),
+  logos: readJson(args.logos),
+  monitoring: readJson(args.monitoring),
+  coverage: readJson(args.coverage),
+  state: readJson(args.state),
+  daily: readJson(args.daily),
+}, provenance, args["provenance-required"]);
+const report = mode === "weekly"
+  ? buildWeeklyFounderBriefing({ dailyReport: artifacts.daily, coverage: artifacts.coverage, now, runId })
+  : buildOperationsReport({
+    now, runId, mode,
+    sync: artifacts.sync,
+    enrichment: artifacts.enrichment,
+    logos: artifacts.logos,
+    monitoring: artifacts.monitoring,
+    coverage: artifacts.coverage,
+    previousState: artifacts.state,
+  });
+
+const summary = renderOperationsSummary(report);
+const output = path.resolve(args.output || "operations-output");
+fs.mkdirSync(output, { recursive: true });
+writePrivateJson(path.join(output, "state.json"), report.state);
+writePrivateJson(path.join(output, "report.json"), report);
+fs.writeFileSync(path.join(output, "report.md"), `${summary}\n`, { mode: 0o600 });
+fs.chmodSync(path.join(output, "report.md"), 0o600);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+process.stdout.write(`${summary}\n`);

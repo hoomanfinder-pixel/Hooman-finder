@@ -14,6 +14,7 @@ import { fetchPublicInventorySnapshot } from "./publicCoverageInventory.mjs";
 import {
   buildNationwideCoverageReport,
   buildUnverifiedCoverageReport,
+  classifyInventoryVerificationFailure,
   compareCoverageReports,
   getCoverageReportRevisions,
   isAggregateOnlyReport,
@@ -236,12 +237,8 @@ async function runNationwideMode(args) {
       revisions,
     });
   } catch (error) {
-    const reason = error?.name === "IncompleteInventorySnapshotError"
-      ? "Inventory pagination or exact-count validation failed."
-      : error?.cause
-        ? "Public inventory query failed."
-        : "Public inventory access or validation failed.";
-    report = buildUnverifiedCoverageReport({ reason, referenceTimestamp, revisions });
+    const { reason, failureCategory } = classifyInventoryVerificationFailure(error);
+    report = buildUnverifiedCoverageReport({ reason, failureCategory, referenceTimestamp, revisions });
   }
   const previous = readPreviousReport(args.previous);
   report.comparison = compareCoverageReports(report, previous);
