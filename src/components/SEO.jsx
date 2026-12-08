@@ -1,10 +1,18 @@
 import { useEffect } from "react";
+import {
+  DEFAULT_SOCIAL_IMAGE_ALT,
+  DEFAULT_SOCIAL_IMAGE_PATH,
+} from "../lib/socialMetadata.js";
 
 const SITE_URL = "https://hoomanfinder.com";
-const DEFAULT_IMAGE = `${SITE_URL}/home-hero-dogs.jpg`;
+const DEFAULT_IMAGE = `${SITE_URL}${DEFAULT_SOCIAL_IMAGE_PATH}`;
 const DEFAULT_DESCRIPTION =
   "Hooman Finder helps you compare adoptable rescue dogs by lifestyle fit, home, routine, energy, and care needs.";
-const DEFAULT_IMAGE_ALT = "Rescue dogs looking for their future home";
+const LEGACY_DEFAULT_IMAGES = new Set([
+  "/home-hero-dogs.jpg",
+  "/home-hero-adopter-dog-hd.jpg",
+  "/hero-dog.jpg",
+]);
 
 function absoluteUrl(value) {
   if (!value) return "";
@@ -53,7 +61,7 @@ export default function SEO({
   canonicalUrl,
   ogTitle,
   ogDescription,
-  ogImage = DEFAULT_IMAGE,
+  ogImage = DEFAULT_SOCIAL_IMAGE_PATH,
   ogImageAlt,
   twitterTitle,
   twitterDescription,
@@ -63,8 +71,10 @@ export default function SEO({
     const safeTitle = title || "Hooman Finder";
     const safeDescription = description || DEFAULT_DESCRIPTION;
     const canonical = canonicalUrl || absoluteUrl(canonicalPath) || SITE_URL;
-    const image = absoluteUrl(ogImage) || DEFAULT_IMAGE;
-    const imageAlt = ogImageAlt || DEFAULT_IMAGE_ALT;
+    const usesDefaultImage = !ogImage || LEGACY_DEFAULT_IMAGES.has(ogImage)
+      || ogImage === DEFAULT_SOCIAL_IMAGE_PATH;
+    const image = usesDefaultImage ? DEFAULT_IMAGE : absoluteUrl(ogImage) || DEFAULT_IMAGE;
+    const imageAlt = usesDefaultImage ? DEFAULT_SOCIAL_IMAGE_ALT : ogImageAlt || DEFAULT_SOCIAL_IMAGE_ALT;
 
     document.title = safeTitle;
     upsertCanonical(canonical);
@@ -103,6 +113,24 @@ export default function SEO({
       property: "og:image:alt",
       content: imageAlt,
     });
+    if (usesDefaultImage) {
+      upsertMeta('meta[property="og:image:width"]', {
+        property: "og:image:width",
+        content: "1200",
+      });
+      upsertMeta('meta[property="og:image:height"]', {
+        property: "og:image:height",
+        content: "630",
+      });
+      upsertMeta('meta[property="og:image:type"]', {
+        property: "og:image:type",
+        content: "image/jpeg",
+      });
+    } else {
+      document.head.querySelectorAll('meta[property^="og:image:"]').forEach((element) => {
+        if (element.getAttribute("property") !== "og:image:alt") element.remove();
+      });
+    }
 
     upsertMeta('meta[name="twitter:card"]', {
       name: "twitter:card",

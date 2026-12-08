@@ -23,7 +23,8 @@
     "generate:dog-sitemap": "node scripts/generate-dog-sitemap.cjs",
     "sync:rescuegroups": "node sync-rescuegroups-dogs.cjs",
     "dry-run:rescuegroups-reconciliation": "node scripts/dry-run-rescuegroups-reconciliation.cjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:brand-sharing-assets": "node scripts/generate-brand-sharing-assets.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",

@@ -6,9 +6,10 @@ import {
 } from "./dogSource.js";
 import { normalizeImageUrl } from "./urlSafety.js";
 import { decodeHtmlEntities } from "../utils/decodeHtmlEntities.js";
+import { DEFAULT_SOCIAL_IMAGE_ALT, DEFAULT_SOCIAL_IMAGE_URL } from "./socialMetadata.js";
 
 const SITE_URL = "https://hoomanfinder.com";
-const DEFAULT_IMAGE = `${SITE_URL}/home-hero-adopter-dog-hd.jpg`;
+const DEFAULT_IMAGE = DEFAULT_SOCIAL_IMAGE_URL;
 
 function cleanText(value) {
   if (value === null || value === undefined) return "";
@@ -131,9 +132,11 @@ export function buildDogProfileMetadata(dog, id, { publiclyVisible = true } = {}
     canonicalUrl,
     description,
     image: profile.image || DEFAULT_IMAGE,
-    imageAlt: publiclyVisible
-      ? `${name}, adoptable ${breed}`
-      : `${name}, dog with unavailable adoption status`,
+    imageAlt: profile.image
+      ? publiclyVisible
+        ? `${name}, adoptable ${breed}`
+        : `${name}, dog with unavailable adoption status`
+      : DEFAULT_SOCIAL_IMAGE_ALT,
     noindex: !publiclyVisible,
     title,
   };
