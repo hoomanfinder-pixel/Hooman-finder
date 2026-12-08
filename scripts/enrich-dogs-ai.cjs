@@ -3852,6 +3852,7 @@ async function startAiRun(maxDogs) {
 
 async function finishAiRun(stats, { status = determineRunStatus(stats), error = null, failures = [], backlogRemainingCount = null } = {}) {
   if (!activeAiRunId || !supabase) return;
+  const runId = activeAiRunId;
   const finalStats = stats || activeAiRunStats;
   const finalFailures = failures.length ? failures : activeAiRunFailures;
   const finalStatus = status === "success" && (error || Number(finalStats?.failed || 0) > 0)
@@ -3868,6 +3869,35 @@ async function finishAiRun(stats, { status = determineRunStatus(stats), error = 
     .update(payload)
     .eq("id", activeAiRunId);
   if (updateError) console.error(`Could not finalize AI enrichment run log: ${updateError.message}`);
+  const runCostEstimate = (runTokenUsage.input * MODEL_INPUT_USD_PER_MILLION + runTokenUsage.output * MODEL_OUTPUT_USD_PER_MILLION) / 1_000_000;
+  const remainingEstimate = Number.isInteger(backlogRemainingCount) && backlogRemainingCount > 0
+    ? estimateBacklogUsage(backlogRemainingCount, recentUsageRuns)
+    : null;
+  try {
+    await fs.mkdir("monitoring-output", { recursive: true });
+    await fs.writeFile("monitoring-output/ai-enrichment-status.json", `${JSON.stringify({
+    schema_version: 1,
+    generated_at: new Date().toISOString(),
+    run_id: runId,
+    model: MODEL,
+    status: payload.status,
+    attempted: payload.attempted_count,
+    updated: payload.succeeded_count,
+    skipped: payload.skipped_count,
+    failed: payload.failed_count,
+    backlog_remaining: Number.isInteger(backlogRemainingCount) ? backlogRemainingCount : null,
+    backlog_persistent: Number.isInteger(backlogRemainingCount) && shouldAlertForPersistentBacklog(backlogRemainingCount, previousBacklogCounts),
+    backlog_growing: Number.isInteger(backlogRemainingCount) && shouldAlertForBacklogGrowth(backlogRemainingCount, previousBacklogCounts),
+    input_tokens: payload.input_tokens,
+    output_tokens: payload.output_tokens,
+    total_tokens: payload.total_tokens,
+    estimated_run_cost_usd: Number(runCostEstimate.toFixed(6)),
+    estimated_remaining_cost_usd: remainingEstimate?.estimatedUsd ?? null,
+    run_record_update_failed: Boolean(updateError),
+    }, null, 2)}\n`, { mode: 0o600 });
+  } catch (artifactError) {
+    console.warn(`Could not write aggregate enrichment operations evidence: ${artifactError?.code || "write_failed"}`);
+  }
   activeAiRunId = null;
   activeAiRunStats = null;
   activeAiRunFailures = [];
@@ -3953,7 +3983,7 @@ async function main() {
     const dogs = await fetchDogs({ limit, force, dogId });
     if (!dogs.length) {
       console.log("No dogs found to enrich.");
-      if (!dryRun) await finishAiRun(emptyRunStats());
+      if (!dryRun) await finishAiRun(emptyRunStats(), { backlogRemainingCount: 0 });
       return;
     }
 
@@ -4034,7 +4064,7 @@ async function main() {
 
   console.log(`\nEligible enrichment queue cleared after ${batchesRun} batch(es).`);
   printRunStats(totals, { heading: "AI enrichment queue drain complete" });
-  await finishAiRun(totals, { status: determineRunStatus(totals), failures });
+  await finishAiRun(totals, { status: determineRunStatus(totals), failures, backlogRemainingCount: 0 });
   await writeEnrichmentSummary({ status: "queue cleared", stats: totals });
 }
 

@@ -29,6 +29,20 @@ function validateWriteMode({ apply, writesEnabled }) {
   return apply && writesEnabled;
 }
 
+function buildLogoOperationsSummary(summary, { runId = null, generatedAt = new Date().toISOString() } = {}) {
+  return {
+    schema_version: 1,
+    generated_at: generatedAt,
+    run_id: runId,
+    status: Number(summary.failed || 0) > 0 ? 'partial' : 'success',
+    counts: Object.fromEntries([
+      'considered', 'skipped_verified', 'discovered', 'verified_existing', 'filled', 'replaced',
+      'rejected', 'no_candidate', 'fetch_failed', 'broken', 'deferred', 'apply_attempted',
+      'applied', 'skipped_changed_state', 'failed',
+    ].map((key) => [key, Number(summary[key]) || 0])),
+  };
+}
+
 async function mapConcurrent(rows, concurrency, worker) {
   const output = new Array(rows.length);
   let cursor = 0;
@@ -130,6 +144,16 @@ async function main() {
   });
   const report = { summary, results };
   console.log(JSON.stringify(report, null, 2));
+  const fs = require('node:fs');
+  try {
+    fs.mkdirSync('monitoring-output', { recursive: true });
+    fs.writeFileSync('monitoring-output/shelter-logo-status.json', `${JSON.stringify(buildLogoOperationsSummary(summary, {
+      runId: process.env.GITHUB_RUN_ID || null,
+    }), null, 2)}\n`, { mode: 0o600 });
+    fs.chmodSync('monitoring-output/shelter-logo-status.json', 0o600);
+  } catch (artifactError) {
+    console.warn(`Could not write aggregate shelter-logo operations evidence: ${artifactError?.code || 'write_failed'}`);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const fs = require('node:fs');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Shelter logo ${summary.mode}\n\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\`\n`);
@@ -138,4 +162,4 @@ async function main() {
 
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });
 
-module.exports = { boundedInteger, incrementSummary, mapConcurrent, parseShelterIds, selectDueShelters, validateWriteMode };
+module.exports = { boundedInteger, buildLogoOperationsSummary, incrementSummary, mapConcurrent, parseShelterIds, selectDueShelters, validateWriteMode };

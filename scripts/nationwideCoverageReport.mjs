@@ -496,16 +496,48 @@ export function buildNationwideCoverageReport({
   };
 }
 
-export function buildUnverifiedCoverageReport({ reason, referenceTimestamp = new Date().toISOString(), revisions = getCoverageReportRevisions() } = {}) {
+export function buildUnverifiedCoverageReport({ reason, failureCategory = "unverified_inventory", referenceTimestamp = new Date().toISOString(), revisions = getCoverageReportRevisions() } = {}) {
   return {
     ...revisions,
     verification: {
       status: "unverified",
       reason: String(reason || "Inventory access or validation failed.").slice(0, 180),
+      failure_category: String(failureCategory || "unverified_inventory").slice(0, 64),
       reference_timestamp: referenceTimestamp,
     },
     comparison: { status: "unavailable", reason: "Current inventory is unverified." },
   };
+}
+
+export function classifyInventoryVerificationFailure(error) {
+  const incomplete = error?.name === "IncompleteInventorySnapshotError";
+  const causeCode = String(error?.cause?.code || "");
+  const httpStatus = Number(error?.cause?.status || error?.status || 0);
+  const safeDatabaseCategories = {
+    "42501": "database_permission_denied",
+    "42P01": "database_relation_missing",
+    "42703": "database_column_missing",
+    "PGRST301": "public_read_authentication_failed",
+    "PGRST116": "public_query_cardinality_error",
+    "PGRST100": "public_query_syntax_error",
+  };
+  const message = String(error?.message || "");
+  const missingConfig = /Missing public read-only Supabase configuration/.test(message);
+  const failureCategory = incomplete
+    ? "inventory_pagination_or_count_validation"
+    : safeDatabaseCategories[causeCode]
+      || (httpStatus >= 400 ? `public_api_http_${httpStatus}` : null)
+      || (/Public inventory query failed/.test(message) ? "public_inventory_query_failed" : null)
+      || (missingConfig ? "missing_public_read_configuration" : null)
+      || (error?.name === "TypeError" ? "inventory_network_or_configuration_error" : "unexpected_inventory_access_error");
+  const reason = incomplete
+    ? "Inventory pagination or exact-count validation failed."
+    : error?.cause
+      ? "Public inventory query failed."
+      : missingConfig
+        ? "Public read-only Supabase configuration is missing."
+        : "Public inventory access or validation failed.";
+  return { reason, failureCategory };
 }
 
 export function compareCoverageReports(current, previous) {
@@ -622,7 +654,7 @@ export function renderFounderSummary(report) {
     return [
       "# Nationwide matching coverage",
       "",
-      `**Status: Unverified.** ${report.verification?.reason || "Inventory could not be verified."}`,
+      `**Status: Unverified.** ${report.verification?.reason || "Inventory could not be verified."} Diagnostic category: \`${report.verification?.failure_category || "unverified_inventory"}\`.`,
       "",
       "Coverage values are unavailable and must not be interpreted as zero.",
     ].join("\n");

@@ -37,6 +37,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Discover and validate shelter logos
+        id: discovery
+        continue-on-error: true
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -46,3 +48,17 @@ jobs:
           --limit="${{ inputs.limit || 20 }}"
           --concurrency=3
           ${{ (github.event_name == 'schedule' || inputs.apply) && '--apply' || '' }}
+
+      - name: Upload aggregate shelter-logo operations evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: shelter-logo-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitoring-output/shelter-logo-status.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Preserve discovery failure status
+        if: always() && steps.discovery.outcome != 'success'
+        run: exit 1
