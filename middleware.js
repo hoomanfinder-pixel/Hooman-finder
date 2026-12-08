@@ -1,5 +1,6 @@
 import { isPubliclyVisibleDog } from "./src/lib/dogVisibility.js";
 import { buildRescueGroupsTrackerHtml } from "./src/lib/rescueGroupsTracker.js";
+import { DEFAULT_SOCIAL_IMAGE_URL, DEFAULT_SOCIAL_IMAGE_ALT } from "./src/lib/socialMetadata.js";
 import {
   buildDogProfileMetadata,
   getConfirmedDogProfile,
@@ -215,6 +216,10 @@ export function injectDogMetadata(html, metadata) {
     `<meta name="twitter:image:alt" content="${imageAlt}" />`
   );
 
+  if (metadata.image !== DEFAULT_SOCIAL_IMAGE_URL) {
+    result = result.replace(/\s*<meta\b(?=[^>]*\bproperty=["']og:image:(?:width|height|type)["'])[^>]*>/gi, "");
+  }
+
   if (metadata.noindex) {
     result = replaceTag(
       result,
@@ -332,8 +337,8 @@ function shelterMetadata(shelter) {
     title: `${name} Dogs for Adoption${location ? ` in ${location}` : ""} | Hooman Finder`,
     description: `View current adoptable dogs from ${name}${location ? ` in ${location}` : ""}, with confirmed profile details and links to the official adoption source.`,
     canonicalUrl: `https://hoomanfinder.com/shelter/${encodeURIComponent(shelter.id)}`,
-    image: "https://hoomanfinder.com/home-hero-dogs.jpg",
-    imageAlt: `Adoptable dogs from ${name}`,
+    image: DEFAULT_SOCIAL_IMAGE_URL,
+    imageAlt: DEFAULT_SOCIAL_IMAGE_ALT,
     noindex: false,
     name,
     location,
@@ -383,8 +388,8 @@ function notFoundDocument(html, label = "Page") {
     title: `${label} Not Found | Hooman Finder`,
     description: "The requested Hooman Finder page could not be found.",
     canonicalUrl: "https://hoomanfinder.com/404",
-    image: "https://hoomanfinder.com/home-hero-dogs.jpg",
-    imageAlt: "Hooman Finder",
+    image: DEFAULT_SOCIAL_IMAGE_URL,
+    imageAlt: DEFAULT_SOCIAL_IMAGE_ALT,
     noindex: true,
   };
   const snapshot = '<main data-not-found="true"><h1>Page not found</h1><p>This page does not exist or is no longer available.</p><p><a href="/dogs">Browse current adoptable dogs</a></p></main>';
