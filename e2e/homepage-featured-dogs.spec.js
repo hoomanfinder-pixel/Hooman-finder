@@ -144,9 +144,20 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
 }) => {
   const viewports = [
     { width: 320, height: 800 },
+    { width: 340, height: 800 },
+    { width: 359, height: 800 },
+    { width: 360, height: 800 },
+    { width: 361, height: 812 },
     { width: 375, height: 812 },
     { width: 390, height: 844 },
+    { width: 400, height: 844 },
+    { width: 414, height: 896 },
     { width: 430, height: 932 },
+    { width: 480, height: 850 },
+    { width: 560, height: 850 },
+    { width: 639, height: 850 },
+    { width: 640, height: 850 },
+    { width: 680, height: 850 },
     { width: 768, height: 1024 },
     { width: 1024, height: 900 },
     { width: 1440, height: 1000 },
@@ -156,6 +167,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
 
     await expect(
       page.getByRole("heading", { name: "Find your kind of dog." })
@@ -165,11 +177,28 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     const primaryCta = page.locator("[data-home-primary-cta]");
     await expect(primaryCta).toBeVisible();
     await expect(primaryCta).toHaveAttribute("href", "/quiz");
-    await expect(
-      page.getByRole("link", { name: "Browse adoptable dogs", exact: true })
-    ).toHaveAttribute("href", "/dogs");
+    const browseLink = page.getByRole("link", { name: "Browse adoptable dogs", exact: true });
+    await expect(browseLink).toHaveAttribute("href", "/dogs");
     const ctaBox = await primaryCta.boundingBox();
     expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height);
+    const headlineBox = await page.locator("#home-hero-title").boundingBox();
+    const descriptionBox = await page.locator(".hf-editorial-description").boundingBox();
+    expect(descriptionBox.y, `hero copy must clear the headline at ${viewport.width}px`).toBeGreaterThanOrEqual(headlineBox.y + headlineBox.height + 2);
+    const browseBox = await browseLink.boundingBox();
+    expect(browseBox.height, `browse link needs a 44px touch target at ${viewport.width}px`).toBeGreaterThanOrEqual(44);
+    const ctaContrast = await primaryCta.evaluate((element) => {
+      const luminance = (hex) => {
+        const rgb = hex.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16) / 255);
+        const linear = rgb.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+      };
+      const toHex = (value) => `#${value.match(/[\d.]+/g).map((part) => Math.round(Number(part)).toString(16).padStart(2, "0")).join("")}`;
+      const style = getComputedStyle(element);
+      const background = luminance(toHex(style.backgroundColor));
+      const foreground = luminance(toHex(style.color));
+      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    });
+    expect(ctaContrast, "primary CTA text and background must meet WCAG AA").toBeGreaterThanOrEqual(4.5);
 
     const faceAndHeadlineOverlap = await page.evaluate(() => {
       const img = document.querySelector("[data-home-hero-photo] img");
@@ -201,6 +230,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
 
     if (viewport.width === 390) {
+      await expect(page.locator('link[rel="icon"][type="image/png"]')).toHaveAttribute("sizes", "96x96");
       const sectionOrder = await page.locator("main > section[aria-labelledby]").evaluateAll(
         (sections) => sections.map((section) => section.getAttribute("aria-labelledby"))
       );
@@ -269,6 +299,19 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     );
     await expectNoHorizontalOverflow(page);
   }
+
+  for (const width of [320, 340, 360, 375, 390, 430, 560, 640, 680]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.addStyleTag({
+      content: "#home-hero-title, .hf-editorial-description { font-family: Arial, sans-serif !important; letter-spacing: normal !important; }",
+    });
+    const headlineBox = await page.locator("#home-hero-title").boundingBox();
+    const descriptionBox = await page.locator(".hf-editorial-description").boundingBox();
+    expect(descriptionBox.y, `fallback-font hero copy must clear the headline at ${width}px`).toBeGreaterThanOrEqual(headlineBox.y + headlineBox.height + 2);
+    const primaryCtaBox = await page.locator("[data-home-primary-cta]").boundingBox();
+    expect(primaryCtaBox.y + primaryCtaBox.height, `fallback-font CTA must remain visible at ${width}px`).toBeLessThanOrEqual(850);
+  }
 });
 
 test("homepage content remains visible when reduced motion is requested", async ({ page }) => {
@@ -279,4 +322,41 @@ test("homepage content remains visible when reduced motion is requested", async 
   await expect(page.getByRole("heading", { name: "Find your kind of dog." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your next chapter could have four paws." })).toBeVisible();
+});
+
+test("final homepage CTA features the responsive Libby portrait with readable button states", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const image = page.getByTestId("libby-brand-portrait");
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toHaveAttribute("alt", /Libby, the family's rescue dog.*not an adoption listing/);
+  await expect(image).toHaveAttribute("srcset", "/libby-soccer-768.webp 768w, /libby-soccer-1200.webp 1200w");
+  const imageDetails = await image.evaluate((element) => ({
+    loaded: element.complete && element.naturalWidth > 0,
+    ratio: element.naturalWidth / element.naturalHeight,
+    objectFit: getComputedStyle(element).objectFit,
+  }));
+  expect(imageDetails.loaded).toBe(true);
+  expect(imageDetails.ratio).toBeCloseTo(1.5, 2);
+  expect(imageDetails.objectFit).toBe("contain");
+
+  const action = page.getByRole("link", { name: "Find My Match", exact: true });
+  const contrast = async () => action.evaluate((element) => {
+    const luminance = (rgb) => {
+      const channels = rgb.match(/[\d.]+/g).map(Number).map((value) => value / 255);
+      const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const style = getComputedStyle(element);
+    const foreground = luminance(style.color);
+    const background = luminance(style.backgroundColor);
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
+  await action.hover();
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
+  await page.keyboard.press("Tab");
+  await action.focus();
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
 });
