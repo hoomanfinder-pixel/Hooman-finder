@@ -298,3 +298,40 @@ test("homepage content remains visible when reduced motion is requested", async 
   await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your next chapter could have four paws." })).toBeVisible();
 });
+
+test("final homepage CTA features the responsive Libby portrait with readable button states", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const image = page.getByTestId("libby-brand-portrait");
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toHaveAttribute("alt", /Libby, the family's rescue dog.*not an adoption listing/);
+  await expect(image).toHaveAttribute("srcset", "/libby-soccer-768.webp 768w, /libby-soccer-1200.webp 1200w");
+  const imageDetails = await image.evaluate((element) => ({
+    loaded: element.complete && element.naturalWidth > 0,
+    ratio: element.naturalWidth / element.naturalHeight,
+    objectFit: getComputedStyle(element).objectFit,
+  }));
+  expect(imageDetails.loaded).toBe(true);
+  expect(imageDetails.ratio).toBeCloseTo(1.5, 2);
+  expect(imageDetails.objectFit).toBe("contain");
+
+  const action = page.getByRole("link", { name: "Find My Match", exact: true });
+  const contrast = async () => action.evaluate((element) => {
+    const luminance = (rgb) => {
+      const channels = rgb.match(/[\d.]+/g).map(Number).map((value) => value / 255);
+      const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const style = getComputedStyle(element);
+    const foreground = luminance(style.color);
+    const background = luminance(style.backgroundColor);
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
+  await action.hover();
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
+  await page.keyboard.press("Tab");
+  await action.focus();
+  expect(await contrast()).toBeGreaterThanOrEqual(4.5);
+});

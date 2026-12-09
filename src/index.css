@@ -2430,8 +2430,13 @@ button:disabled,
 .hf-home-movement .hf-home-trust > div { background: #163b52; }
 .hf-home-movement .hf-home-trust > div > div > div > article { background: #204c64; }
 .hf-home-movement .hf-home-final-cta > div { background: #163b52; box-shadow: 0 30px 90px rgb(22 59 82 / 18%); }
-.hf-home-movement .hf-home-final-cta > div a { background: var(--hf-movement-blue); }
-.hf-home-movement .hf-home-final-cta > div a:hover { background: #116b91; }
+.hf-home-movement .hf-home-final-cta > div a { background: var(--hf-movement-blue); color: #fff; }
+.hf-home-movement .hf-home-final-cta > div a:hover,
+.hf-home-movement .hf-home-final-cta > div a:focus-visible { background: #0f5f80; color: #fff; }
+.hf-home-movement .hf-libby-portrait-panel {
+  background: radial-gradient(ellipse at 52% 54%, #fff1dc 0%, #f5dfbf 54%, #ead4b1 100%);
+}
+.hf-home-movement .hf-libby-portrait { object-fit: contain; object-position: center; }
 .hf-home-movement .hf-home-footer { border-color: rgb(22 59 82 / 10%); background: var(--hf-movement-cream); }
 .hf-home-movement .hf-home-footer p, .hf-home-movement .hf-home-footer a { color: #5e707a; }
 

@@ -458,9 +458,26 @@ export default function HomeWarmIntelligence() {
               <p className="mt-5 max-w-lg text-sm leading-7 text-white/70">Answer a short lifestyle quiz, explore potential matches, and continue with the official shelter or rescue.</p>
               <Link to="/quiz" className="group mt-7 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-[#176B91] px-7 text-[13px] font-black uppercase tracking-[0.09em] text-white transition hover:-translate-y-0.5 hover:bg-[#125A7A] active:translate-y-0 active:scale-[0.985] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-fit">Find My Match <ArrowIcon className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" /></Link>
             </div>
-            <div className="relative min-h-[260px] sm:min-h-[360px] lg:min-h-[470px]">
-              <img src="/home-cta-dog.jpg" alt="A dog looking attentively to the side" width="700" height="350" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[58%_center]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#294F46]/50 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#294F46]/42 lg:to-transparent" />
+            <div className="hf-libby-portrait-panel relative min-h-[260px] overflow-hidden sm:min-h-[360px] lg:min-h-[470px]">
+              <picture className="absolute inset-0 block">
+                <source
+                  type="image/webp"
+                  srcSet="/libby-soccer-768.webp 768w, /libby-soccer-1200.webp 1200w"
+                  sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1236px) 46vw, 543px"
+                />
+                <img
+                  data-testid="libby-brand-portrait"
+                  src="/libby-soccer-1200.webp"
+                  srcSet="/libby-soccer-768.webp 768w, /libby-soccer-1200.webp 1200w"
+                  sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1236px) 46vw, 543px"
+                  alt="Libby, the family's rescue dog, standing with a soccer ball. This brand portrait is not an adoption listing."
+                  width="1200"
+                  height="800"
+                  loading="lazy"
+                  decoding="async"
+                  className="hf-libby-portrait absolute inset-0 h-full w-full object-contain p-3 sm:p-5"
+                />
+              </picture>
             </div>
           </div>
         </section>
