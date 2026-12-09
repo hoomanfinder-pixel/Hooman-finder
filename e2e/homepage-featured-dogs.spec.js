@@ -144,9 +144,20 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
 }) => {
   const viewports = [
     { width: 320, height: 800 },
+    { width: 340, height: 800 },
+    { width: 359, height: 800 },
+    { width: 360, height: 800 },
+    { width: 361, height: 812 },
     { width: 375, height: 812 },
     { width: 390, height: 844 },
+    { width: 400, height: 844 },
+    { width: 414, height: 896 },
     { width: 430, height: 932 },
+    { width: 480, height: 850 },
+    { width: 560, height: 850 },
+    { width: 639, height: 850 },
+    { width: 640, height: 850 },
+    { width: 680, height: 850 },
     { width: 768, height: 1024 },
     { width: 1024, height: 900 },
     { width: 1440, height: 1000 },
@@ -156,6 +167,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
 
     await expect(
       page.getByRole("heading", { name: "Find your kind of dog." })
@@ -286,6 +298,19 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
       "/quiz"
     );
     await expectNoHorizontalOverflow(page);
+  }
+
+  for (const width of [320, 340, 360, 375, 390, 430, 560, 640, 680]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.addStyleTag({
+      content: "#home-hero-title, .hf-editorial-description { font-family: Arial, sans-serif !important; letter-spacing: normal !important; }",
+    });
+    const headlineBox = await page.locator("#home-hero-title").boundingBox();
+    const descriptionBox = await page.locator(".hf-editorial-description").boundingBox();
+    expect(descriptionBox.y, `fallback-font hero copy must clear the headline at ${width}px`).toBeGreaterThanOrEqual(headlineBox.y + headlineBox.height + 2);
+    const primaryCtaBox = await page.locator("[data-home-primary-cta]").boundingBox();
+    expect(primaryCtaBox.y + primaryCtaBox.height, `fallback-font CTA must remain visible at ${width}px`).toBeLessThanOrEqual(850);
   }
 });
 

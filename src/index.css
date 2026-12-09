@@ -2456,7 +2456,7 @@ button:disabled,
   .hf-home-movement .hf-movement-hero .hf-editorial-eyebrow span { width: 16px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-title { width: fit-content; max-width: 100%; margin-top: 13px; font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; font-size: clamp(32px, 9.5vw, 39px); font-weight: 850; letter-spacing: -.075em; line-height: .96; }
   .hf-home-movement .hf-movement-hero .hf-editorial-title em::after { height: .065em; bottom: -.065em; }
-  .hf-home-movement .hf-movement-hero .hf-editorial-support { align-self: start; width: 100%; margin-top: -50px; }
+  .hf-home-movement .hf-movement-hero .hf-editorial-support { align-self: start; width: 100%; margin-top: 12px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-description { font-size: 13px; line-height: 1.48; }
   .hf-home-movement .hf-movement-hero .hf-editorial-actions { align-items: flex-start; flex-direction: column; gap: 3px; margin-top: 13px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-cta { min-height: 50px; padding-inline: 15px; font-size: 12px; }
@@ -2483,7 +2483,6 @@ button:disabled,
   .hf-home-movement .hf-movement-hero .hf-editorial-title { font-size: clamp(30px, 9.2vw, 33px); }
   .hf-home-movement .hf-movement-hero .hf-editorial-figure::before { inset-block: 5% 8%; }
   .hf-home-movement .hf-movement-hero .hf-editorial-dog { top: -6px; left: 4px; width: 168px; }
-  .hf-home-movement .hf-movement-hero .hf-editorial-support { margin-top: 4px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-cta { padding-inline: 12px; font-size: 11px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-figure { height: 330px; }
 }
