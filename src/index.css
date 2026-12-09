@@ -2483,7 +2483,7 @@ button:disabled,
   .hf-home-movement .hf-movement-hero .hf-editorial-title { font-size: clamp(30px, 9.2vw, 33px); }
   .hf-home-movement .hf-movement-hero .hf-editorial-figure::before { inset-block: 5% 8%; }
   .hf-home-movement .hf-movement-hero .hf-editorial-dog { top: -6px; left: 4px; width: 168px; }
-  .hf-home-movement .hf-movement-hero .hf-editorial-support { margin-top: -30px; }
+  .hf-home-movement .hf-movement-hero .hf-editorial-support { margin-top: 4px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-cta { padding-inline: 12px; font-size: 11px; }
   .hf-home-movement .hf-movement-hero .hf-editorial-figure { height: 330px; }
 }
