@@ -165,11 +165,28 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     const primaryCta = page.locator("[data-home-primary-cta]");
     await expect(primaryCta).toBeVisible();
     await expect(primaryCta).toHaveAttribute("href", "/quiz");
-    await expect(
-      page.getByRole("link", { name: "Browse adoptable dogs", exact: true })
-    ).toHaveAttribute("href", "/dogs");
+    const browseLink = page.getByRole("link", { name: "Browse adoptable dogs", exact: true });
+    await expect(browseLink).toHaveAttribute("href", "/dogs");
     const ctaBox = await primaryCta.boundingBox();
     expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height);
+    const headlineBox = await page.locator("#home-hero-title").boundingBox();
+    const descriptionBox = await page.locator(".hf-editorial-description").boundingBox();
+    expect(descriptionBox.y, `hero copy must clear the headline at ${viewport.width}px`).toBeGreaterThanOrEqual(headlineBox.y + headlineBox.height + 2);
+    const browseBox = await browseLink.boundingBox();
+    expect(browseBox.height, `browse link needs a 44px touch target at ${viewport.width}px`).toBeGreaterThanOrEqual(44);
+    const ctaContrast = await primaryCta.evaluate((element) => {
+      const luminance = (hex) => {
+        const rgb = hex.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16) / 255);
+        const linear = rgb.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+      };
+      const toHex = (value) => `#${value.match(/[\d.]+/g).map((part) => Math.round(Number(part)).toString(16).padStart(2, "0")).join("")}`;
+      const style = getComputedStyle(element);
+      const background = luminance(toHex(style.backgroundColor));
+      const foreground = luminance(toHex(style.color));
+      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    });
+    expect(ctaContrast, "primary CTA text and background must meet WCAG AA").toBeGreaterThanOrEqual(4.5);
 
     const faceAndHeadlineOverlap = await page.evaluate(() => {
       const img = document.querySelector("[data-home-hero-photo] img");
@@ -201,6 +218,7 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     await expect(page.getByRole("heading", { name: "Meet adoptable dogs." })).toBeVisible();
 
     if (viewport.width === 390) {
+      await expect(page.locator('link[rel="icon"][type="image/png"]')).toHaveAttribute("sizes", "96x96");
       const sectionOrder = await page.locator("main > section[aria-labelledby]").evaluateAll(
         (sections) => sections.map((section) => section.getAttribute("aria-labelledby"))
       );
