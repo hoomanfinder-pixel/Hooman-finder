@@ -229,6 +229,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/09a10e2e-f91a-44cd-9a34-7968bfd7953b</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/09bfc7a2-91e4-4cf8-8572-d0662259d410</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>daily</changefreq>
@@ -241,20 +247,8 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/0a87517b-75b0-4514-9f77-db3292cf9d57</loc>
-    <lastmod>2026-09-06</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/0aaf7fe9-3d44-42a4-8bf8-29127d3f2707</loc>
     <lastmod>2026-11-18</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/0ae13171-470c-4093-9a71-abbe5f956247</loc>
-    <lastmod>2026-12-07</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -272,7 +266,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/0b996775-f6a0-4786-9f8d-90db625ce00e</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -314,7 +308,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/0d6dde7e-9908-491e-bd1c-75c583667695</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -380,7 +374,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/10c68fd1-ceb7-4e4b-b6f0-844eeb280825</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -422,7 +416,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/130b28b7-8a0c-43f9-9178-2ccbd1c4c2ae</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -459,6 +453,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/1448de45-2a34-48ff-b4ec-b40255e990e5</loc>
     <lastmod>2026-11-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/149cccf6-2e7d-4921-98c5-f35038d701a1</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -607,12 +607,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/19a179a8-1231-4090-a664-0adb79857d6a</loc>
-    <lastmod>2026-12-09</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/1a623bbf-3e18-44b1-8798-445983a5a4c1</loc>
     <lastmod>2026-02-14</lastmod>
     <changefreq>daily</changefreq>
@@ -627,12 +621,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/1a6968ac-1ea2-461c-a626-30c4fd66b48e</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/1ae7aa8b-7102-42f0-afab-0a71922bc55a</loc>
-    <lastmod>2026-11-16</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -770,13 +758,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/21737d3a-2d81-42b0-a27a-ed96ebfa7a55</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/21f8b346-25d2-47c3-934c-83efccca6603</loc>
-    <lastmod>2026-11-03</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -902,7 +890,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/26bc520d-00c3-4c4f-9a6e-1e251c384cb6</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1015,6 +1003,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/2dc8ec54-d288-4ab4-b2f5-624dffd2fd54</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/2e239abe-9a77-4eb8-b0ba-352910f1c492</loc>
     <lastmod>2026-03-11</lastmod>
     <changefreq>daily</changefreq>
@@ -1077,12 +1071,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/30387275-6292-4cd2-9431-9cb07d436186</loc>
     <lastmod>2026-11-24</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/3055ad97-0738-4f98-a761-12892bbaf1e1</loc>
-    <lastmod>2026-11-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1215,12 +1203,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/36e8a7fd-6a5b-45a1-81ba-07da4e770766</loc>
     <lastmod>2026-04-25</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/37005901-36ca-415d-9e68-e47aa4d12233</loc>
-    <lastmod>2026-11-16</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1388,7 +1370,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/3cc55ff3-e0c6-4d9b-9a58-a2c55d4b1f34</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1561,6 +1543,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/43819a55-5271-4c78-90bb-67615136285c</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/439f84bf-9b85-4642-8a9f-9a4c415ae92a</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
@@ -1592,7 +1580,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/45193c8c-609d-4105-b564-f9460855f35c</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/452a4326-8d1d-4e20-8001-6de09330afa0</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1634,7 +1628,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/46f771b6-7ee6-4dbd-bb74-35e74042f124</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1658,7 +1652,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/475b999a-1fbf-49dd-b582-cc45912d2f51</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1737,6 +1731,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/4b3eca3c-791b-40e2-b3d2-c8d5aa052fa8</loc>
     <lastmod>2026-11-18</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/4b441ad6-7e5c-4ff3-8b82-7538062698f1</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1910,7 +1910,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/52371db4-64f2-4a96-9a00-43be740a65f0</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2012,7 +2012,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/561d1611-c722-46d9-85cf-c596f0b5ff89</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2077,6 +2077,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/581fc5ed-ac3f-4f49-8f55-a7693c828cef</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/58e36f4d-c5e2-469c-bf92-09b8658f1829</loc>
     <lastmod>2026-10-18</lastmod>
     <changefreq>daily</changefreq>
@@ -2096,7 +2102,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/595c3f54-944d-4a38-9285-afea019e9874</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2113,6 +2119,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/59a8c905-ce14-47f1-b267-838d560a44f3</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/59cc5d9e-d535-40a5-bea1-144f83b60b82</loc>
     <lastmod>2026-11-16</lastmod>
     <changefreq>daily</changefreq>
@@ -2125,20 +2137,8 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/59ec3263-a1a5-45ce-997d-dad34b48cf4d</loc>
-    <lastmod>2026-12-06</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/5a61c616-930b-4969-8dd0-6c7d6f7f40de</loc>
     <lastmod>2026-09-23</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/5ab649f2-7731-4ea5-b392-274ac31059d4</loc>
-    <lastmod>2026-12-04</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2282,7 +2282,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/6051cb7b-c14f-41a4-b105-f4b39447f109</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2348,13 +2348,19 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/63bf9e2c-5bc7-4007-89d3-627b9687ab46</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/64111ca8-b598-4ae3-bac3-e65df25a2a16</loc>
     <lastmod>2026-12-09</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/6426f360-b294-4f16-8e98-0d601dcd7d1b</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2438,7 +2444,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/6755067d-c9a0-4098-8e90-503c53e9166e</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2486,7 +2492,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/6911ef37-b9e5-4caf-b9f1-f146b0312fb8</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/6971491b-2f20-4fef-aee0-86510846dca5</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2504,7 +2516,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/6a9879eb-2153-488d-9101-6c4fd90f975e</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2547,12 +2559,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/6cfa86da-2d0d-45a0-aac3-868defe2ba87</loc>
     <lastmod>2026-11-12</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/6d152424-886a-44f8-be99-2090b96476be</loc>
-    <lastmod>2026-09-06</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2629,14 +2635,14 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/717f8e34-84f9-467a-8b13-f9e4ce115919</loc>
-    <lastmod>2026-12-06</lastmod>
+    <loc>https://hoomanfinder.com/dog/71f5f398-4318-420f-9bca-4e82a5ee0b0f</loc>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/71f5f398-4318-420f-9bca-4e82a5ee0b0f</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://hoomanfinder.com/dog/726ce5ae-7a7d-4856-b4e3-579f37b63162</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2690,7 +2696,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/7539dcb7-431b-4d23-ad91-af4531e1d6ee</loc>
-    <lastmod>2026-07-10</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2732,7 +2738,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/766a55f2-98e6-49c3-bf15-764339ea9cfc</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2767,6 +2773,18 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/78099d53-328b-4cd7-9993-346cbf1f8446</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/782729da-a265-4cd6-8a1c-6abcffa489bd</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/788adc71-ed4a-4910-83fa-8bd5f871628e</loc>
     <lastmod>2026-10-26</lastmod>
     <changefreq>daily</changefreq>
@@ -2792,7 +2810,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/7a3ea020-2898-4800-8770-6256ad537d36</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2815,8 +2833,8 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/7bd56998-8fbc-4c49-8a49-9f69c82bf261</loc>
-    <lastmod>2026-12-09</lastmod>
+    <loc>https://hoomanfinder.com/dog/7bd389f7-347b-4722-a6af-96bfb02a2957</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2847,12 +2865,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/7caf8fd6-f6df-49bf-b811-7ce573309386</loc>
     <lastmod>2023-09-03</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/7cd27df3-8f42-463e-ab9a-a820f6d1341d</loc>
-    <lastmod>2026-11-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2936,7 +2948,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/7faa5815-387a-4c51-8c38-a9a0ddc38eda</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2948,7 +2960,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/8008e50d-d88d-4956-8cf8-4d4cf4e1dbe8</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2960,7 +2972,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/813886e1-b9e1-4a88-a6fc-af0716a30e5b</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3002,7 +3014,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/826b5011-5126-40c5-8557-ff1ba851ad59</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3122,7 +3134,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/89aede48-5325-4ee5-b750-ff1f07607fea</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/89f835a9-f6c6-49bf-8cdf-bff4452afca8</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3147,12 +3165,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/8ae169f3-f504-4d28-9318-0749ca3f33d8</loc>
     <lastmod>2026-11-20</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/8b12bea0-5838-4f31-b410-2f84c13cdee7</loc>
-    <lastmod>2026-12-03</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3260,7 +3272,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/8fbe7c6c-905d-47a2-9a5a-078ffb2235bb</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3284,7 +3296,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/908c55bf-f559-44aa-aac9-6a30ece7a0a1</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3314,13 +3326,19 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/916a0c2e-b653-4a7f-b8e6-f2e41ab9fad0</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/91c7c7b5-3080-4cea-8bdf-333aff9b025d</loc>
     <lastmod>2026-11-02</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/91f35bb5-a0d9-4c92-8c1b-e635fd5a9863</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3345,6 +3363,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/92b29e6e-8c8b-4899-afe7-14ff5e663ee6</loc>
     <lastmod>2026-07-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/92b8d7dd-4fa0-4563-bd34-81fb29a3867f</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3482,7 +3506,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/97e1fa4f-de6e-4854-8025-d3dee0b09b78</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3561,12 +3585,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/994814af-d647-47dd-8dce-879696ce3837</loc>
     <lastmod>2026-11-18</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/9984f5b1-f2c0-40a7-bc41-3898501dc011</loc>
-    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3727,12 +3745,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/9f75d919-08fb-4ec2-aa5d-ea5d7f5451d5</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/9fbc8bd4-823b-4b70-afc2-6cae1628cb51</loc>
     <lastmod>2026-11-07</lastmod>
     <changefreq>daily</changefreq>
@@ -3800,7 +3812,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/a3061ae0-aee3-4d24-bc23-d03a737af955</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3836,7 +3848,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/a58702d6-2738-4ea9-b8a2-bf05193bd0f9</loc>
-    <lastmod>2026-05-10</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3854,7 +3866,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/a680726c-7e2c-48a1-95e9-326cf5a9c013</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3872,7 +3884,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/a6eb3d4b-0706-4779-b7f4-b28d1caf943e</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3891,12 +3903,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/a83fea62-f273-44c1-89ea-88e0b28f106b</loc>
     <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/a86af628-1e18-4bab-a4d7-3d67832921f5</loc>
-    <lastmod>2026-11-01</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4028,13 +4034,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/ae1f675f-44a6-4e41-8b73-f77e97cdd925</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/ae3eee97-e7f1-4ff4-9139-7a8c9633c24a</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4052,7 +4058,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/aeb564df-4d4a-4244-ab98-02af53e7bfb3</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4094,7 +4100,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/b075b377-b060-445d-8d39-5cbce75ecefe</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4207,6 +4213,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/b49164e7-85d6-401f-bda2-9fc7b66d49f0</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/b543cf44-0669-4da8-b3ec-dda952d5c282</loc>
     <lastmod>2026-10-03</lastmod>
     <changefreq>daily</changefreq>
@@ -4285,6 +4297,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/b86ebd4c-9f83-471d-926d-a48c012a21d6</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/b9054ddd-2b7c-4cdf-ac08-7b2dfd2ba449</loc>
     <lastmod>2026-11-12</lastmod>
     <changefreq>daily</changefreq>
@@ -4323,6 +4341,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/ba6396a2-0e13-4550-95ab-da782de9ab8a</loc>
     <lastmod>2026-05-14</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/ba660566-6320-49d7-894d-09e004275581</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4640,7 +4664,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/c709f998-25e8-42ee-9895-52ddf348f093</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4676,13 +4700,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/c92a6119-413e-4060-b95e-0c27ac66d8d8</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/c9bc09a7-eef1-4a6c-aa59-1438d431e2e5</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4694,7 +4718,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/ca260eaf-745e-4c81-a1df-85eab232e90d</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4801,6 +4825,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/cdf0c663-b43a-467e-bed5-61ac0a3d4bab</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/cdfc034b-d061-40b3-91a4-70900a21b1f2</loc>
     <lastmod>2026-11-08</lastmod>
     <changefreq>daily</changefreq>
@@ -4808,13 +4838,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/ce42049a-0846-49e0-8163-af27998ec018</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/ce882f5a-0845-4e73-a74c-90643f5b1531</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4856,13 +4886,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/cf5a433f-4d01-4456-ac95-9936bed25e50</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/d03548aa-4e3d-4271-a72f-44ff41d4285c</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -4909,6 +4939,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/d3dc5612-9d59-448f-8617-b09a0f850550</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/d4339276-798c-4e3e-8894-21c8e3a66050</loc>
     <lastmod>2026-09-14</lastmod>
     <changefreq>daily</changefreq>
@@ -4946,13 +4982,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/d5283883-7fcc-464d-abe7-585107fbfb04</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/d5489d74-2c40-456a-8337-1166f1b5b414</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5000,7 +5036,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/d724985c-3181-4b7b-b4b8-e07fab2ffcda</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5048,7 +5084,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/d9562f6e-6001-44fe-8fc0-5078fca7942e</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5108,7 +5144,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/db087c1d-8221-47a4-9250-16558e857d73</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5133,6 +5169,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/db9e9e38-f26b-4149-bbe2-6658b29f684b</loc>
     <lastmod>2026-12-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/dbd068d1-90dd-41ed-8e73-38e2cc3cd2fd</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5174,7 +5216,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/de01d6a3-7170-4f11-a5d4-8a96a283043e</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5186,7 +5228,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/de20573a-399e-42dc-b569-c0ba4839ec55</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5420,7 +5462,13 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/e4c73c12-5c10-4ea0-96cb-765d86fba5e9</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/e4dd4b96-633a-4e62-906d-7b8585b3e44e</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5433,12 +5481,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/e530fe8d-1301-4132-b16a-79a18d2491c2</loc>
     <lastmod>2023-08-31</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/e53c2e19-c730-4d59-b3fe-dc3c3c6d556b</loc>
-    <lastmod>2026-12-06</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5474,7 +5516,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/e6534b37-a997-4058-a0c7-8eaee00975f8</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5569,6 +5611,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/ea5ed47a-65ab-456c-b43d-6b8e299e2125</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/eaca7496-1686-4a16-8211-6c0417b7cbec</loc>
     <lastmod>2026-11-16</lastmod>
     <changefreq>daily</changefreq>
@@ -5576,7 +5624,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/eadad940-c2ab-4c75-8d6e-e6d71a20b977</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5641,12 +5689,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/ec57fece-2b65-4711-8eae-f62f0c778d65</loc>
-    <lastmod>2026-08-01</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/ecd5feac-fc22-4e8e-b63c-67191c0604a2</loc>
     <lastmod>2026-11-18</lastmod>
     <changefreq>daily</changefreq>
@@ -5683,6 +5725,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/eeb22b5a-0fc6-4482-a9d9-a8d555e035dc</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/eee925d1-a79b-4b4e-bb5e-dbecc392035a</loc>
     <lastmod>2026-11-20</lastmod>
     <changefreq>daily</changefreq>
@@ -5703,6 +5751,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/ef8c2909-afba-43d9-b410-7d0dbb603fcd</loc>
     <lastmod>2026-11-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/efc2ee07-1c49-4b66-9482-c1e9ad56cf66</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5750,7 +5804,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/f207eec3-7ff9-4cb4-9f70-3f28a45913bd</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5792,7 +5846,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/f4c05bf5-acb1-44a5-b5f8-b75de4673912</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5845,12 +5899,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hoomanfinder.com/dog/f5d1482a-032a-4218-a332-2d9c639f1fd3</loc>
-    <lastmod>2026-12-01</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hoomanfinder.com/dog/f60312a0-0e18-40e6-8a7f-9cbf78d8ebad</loc>
     <lastmod>2026-12-07</lastmod>
     <changefreq>daily</changefreq>
@@ -5864,7 +5912,7 @@
   </url>
   <url>
     <loc>https://hoomanfinder.com/dog/f62d81c7-d128-48dd-8e51-688b4ba3e3ff</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5883,6 +5931,12 @@
   <url>
     <loc>https://hoomanfinder.com/dog/f6ef4732-8fd0-4fb2-aaea-78136f3170aa</loc>
     <lastmod>2026-11-21</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://hoomanfinder.com/dog/f6f8baeb-e183-428d-9660-80976b6588ff</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -5959,6 +6013,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/fa599268-5698-4f11-a3f6-29565503f282</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/fa70e70f-e644-46b6-b861-e6f9ab5843f8</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
@@ -6019,6 +6079,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://hoomanfinder.com/dog/fc80b681-2108-4850-a4fb-e184d5c7bd90</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://hoomanfinder.com/dog/fca49054-236b-4664-9e49-2561c2e67beb</loc>
     <lastmod>2026-06-03</lastmod>
     <changefreq>daily</changefreq>
@@ -6027,12 +6093,6 @@
   <url>
     <loc>https://hoomanfinder.com/dog/fd0e05ff-ce7e-4ba6-a8e1-92e176c02805</loc>
     <lastmod>2026-12-05</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://hoomanfinder.com/dog/fdd2eaf4-d802-43ee-a1e3-9e252257cae8</loc>
-    <lastmod>2026-11-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
