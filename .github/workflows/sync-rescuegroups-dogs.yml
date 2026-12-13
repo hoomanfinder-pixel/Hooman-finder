@@ -2,11 +2,15 @@ name: Sync RescueGroups Dogs
 
 on:
   schedule:
-    # Runs every day at 7:00 AM Eastern during daylight saving time.
-    # GitHub Actions uses UTC, so 11:00 UTC = 7:00 AM EDT.
-    - cron: "0 11 * * *"
+    # Keep the daily cadence and avoid the start-of-hour scheduling peak.
+    - cron: "17 11 * * *"
 
   workflow_dispatch:
+    inputs:
+      reconciliation_only:
+        description: "Refresh RescueGroups inventory and public artifacts without DACC bio enrichment"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -57,7 +61,7 @@ jobs:
         # other shelter — the script itself never blanks or
         # overwrites an existing description on failure, so degrading
         # gracefully here is safe. See scripts/enrich-dacc-bios.cjs.
-        if: steps.rescuegroups_sync.outcome == 'success'
+        if: steps.rescuegroups_sync.outcome == 'success' && !inputs.reconciliation_only
         continue-on-error: true
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -79,3 +83,11 @@ jobs:
       - name: Fail workflow if RescueGroups sync failed
         if: always() && steps.rescuegroups_sync.outcome != 'success'
         run: exit 1
+
+      - name: Check production ingestion health
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/check-production-ingestion.mjs >> "$GITHUB_STEP_SUMMARY"

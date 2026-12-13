@@ -144,15 +144,27 @@ async function fetchRosterPage({
 }
 
 function requireInteger(value, label, { minimum = 0 } = {}) {
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < minimum) {
+  const number = typeof value === "number" ||
+    (typeof value === "string" && /^\d+$/.test(value))
+    ? Number(value)
+    : NaN;
+  if (!Number.isSafeInteger(number) || number < minimum) {
     throw new IncompleteRosterError(`Invalid RescueGroups metadata ${label}: ${value}`);
   }
   return number;
 }
 
 function validatePage({ json, requestedOrgId, requestedPage, pageLimit }) {
-  if (!json || !Array.isArray(json.data) || !json.meta) {
+  // RescueGroups can omit data entirely for an empty first page.
+  const metadataOnlyEmptyPage = json?.meta && !Object.hasOwn(json, "data") &&
+    requestedPage === 1 &&
+    json.meta.count === 0 &&
+    json.meta.countReturned === 0 &&
+    json.meta.pageReturned === 1 &&
+    json.meta.limit === pageLimit &&
+    json.meta.pages === 0;
+  const animals = metadataOnlyEmptyPage ? [] : json?.data;
+  if (!json?.meta || Object.hasOwn(json, "errors") || !Array.isArray(animals)) {
     const error = new IncompleteRosterError("RescueGroups response is missing data or metadata.");
     error.retryableResponse = true;
     throw error;
@@ -174,9 +186,9 @@ function validatePage({ json, requestedOrgId, requestedPage, pageLimit }) {
       `RescueGroups used limit ${limit}; expected ${pageLimit}.`
     );
   }
-  if (countReturned !== json.data.length) {
+  if (countReturned !== animals.length) {
     throw new IncompleteRosterError(
-      `RescueGroups countReturned ${countReturned} does not match ${json.data.length} rows.`
+      `RescueGroups countReturned ${countReturned} does not match ${animals.length} rows.`
     );
   }
 
@@ -187,7 +199,7 @@ function validatePage({ json, requestedOrgId, requestedPage, pageLimit }) {
     );
   }
 
-  for (const animal of json.data) {
+  for (const animal of animals) {
     const animalId = cleanId(animal?.id);
     if (!animalId) {
       throw new IncompleteRosterError("RescueGroups returned an animal without an ID.");
@@ -203,7 +215,7 @@ function validatePage({ json, requestedOrgId, requestedPage, pageLimit }) {
     }
   }
 
-  return { count, countReturned, pageReturned, limit, pages };
+  return { count, pages, animals };
 }
 
 async function fetchCompleteRescueGroupsRoster({
@@ -280,7 +292,7 @@ async function fetchCompleteRescueGroupsRoster({
       );
     }
 
-    for (const animal of json.data) {
+    for (const animal of meta.animals) {
       const animalId = String(animal.id);
       if (authoritativeIds.has(animalId)) {
         throw new IncompleteRosterError(

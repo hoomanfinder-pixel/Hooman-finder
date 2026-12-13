@@ -6,6 +6,7 @@ import {
   buildMonitoringMarkdown,
   classifyExternalLinkResult,
   classifyMonitoringRequest,
+  evaluateIngestionHealth,
   evaluateMonitoringCredentials,
   evaluatePublicDogFreshness,
   evaluateSyncApiFailure,
@@ -27,6 +28,37 @@ function healthyAdapter(overrides = {}) {
     ...overrides,
   };
 }
+
+test("production ingestion health reports partial refreshes, stale eligible dogs, and stuck runs", () => {
+  const now = Date.parse("2026-12-13T18:00:00Z");
+  const dog = {
+    source: "rescuegroups",
+    rescuegroups_id: "123",
+    external_id: "123",
+    rescuegroups_org_id: "8099",
+    ingestion_source_id: "source",
+    ingestion_sources: {
+      source_type: "rescuegroups", external_org_id: "8099", enabled: true, publication_eligible: true,
+    },
+    last_checked_at: "2026-12-10T17:59:59Z",
+    placement_state: "GA",
+    photo_url: "https://example.org/dog.jpg",
+    adoption_url: "https://example.org/adopt",
+    adoptable: true,
+    availability_status: "available",
+  };
+  const results = evaluateIngestionHealth({
+    sources: [{ external_org_id: "8099", last_sync_status: "partial" }],
+    staleCandidates: [dog, { ...dog, imported_status: "quarantined" }, { ...dog, last_checked_at: "2026-12-10T18:00:00Z" }],
+    overdueRuns: [
+      { status: "running", started_at: "2026-12-13T15:59:59Z" },
+      { status: "running", started_at: "2026-12-13T16:00:00Z" },
+      { status: "success", started_at: "2026-12-13T12:00:00Z" },
+    ],
+  }, { now });
+  assert.deepEqual(results.map((result) => result.status), ["fail", "fail", "fail"]);
+  for (const result of results) assert.match(result.detail, /^1 /);
+});
 
 test("healthy production journey passes every adoption-blocking check", async () => {
   const result = await runWebsiteJourney(healthyAdapter(), { matchTimeoutMs: 50 });

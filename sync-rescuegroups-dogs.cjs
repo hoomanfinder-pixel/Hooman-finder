@@ -917,11 +917,11 @@ function applyPublicationFilterToExistingUpdate(updateRow, reason) {
   };
 }
 
-async function fetchDogsForRescue(rescue) {
+async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroupsRoster) {
   console.log("");
   console.log(`Fetching dogs for: ${rescue.name}`);
 
-  const roster = await fetchCompleteRescueGroupsRoster({
+  const roster = await fetchRoster({
     apiUrl: RESCUEGROUPS_API_URL,
     apiKey: RESCUEGROUPS_API_KEY,
     orgId: rescue.rescueGroupsOrgId,
@@ -932,10 +932,11 @@ async function fetchDogsForRescue(rescue) {
     allowVerifiedEmptyRoster: rescue.allowVerifiedEmptyRoster === true,
   });
 
-  const { getRescueGroupsPublicationIneligibilityReason } = await import(
+  const { getRescueGroupsPublicationIneligibilityReason, isBlockedRescueGroupsAnimalId } = await import(
     "./src/lib/dogVisibility.js"
   );
   const allMappedDogs = roster.animals
+    .filter((animal) => !isBlockedRescueGroupsAnimalId(animal.id))
     .map((animal) => mapAnimalToDogRow(animal, roster.included, rescue, {
       locationRelationshipRequested: true,
     }))
@@ -1207,8 +1208,9 @@ async function startIngestionRun(rescue) {
 async function finishIngestionRun(rescue, runId, outcome) {
   const now = new Date().toISOString();
   const failed = Number(outcome.upsertResult?.failed || (outcome.error && !outcome.error.upsertResult ? 1 : 0));
-  const status = outcome.error?.partial ? "partial" : outcome.error ? "failed" : failed > 0 ? "partial" : "success";
-  const errorSummary = outcome.error ? describeError(outcome.error).slice(0, 2000) : null;
+  const quarantineReason = outcome.roster?.quarantineReason;
+  const status = outcome.error?.partial ? "partial" : outcome.error ? "failed" : failed > 0 || quarantineReason ? "partial" : "success";
+  const errorSummary = outcome.error ? describeError(outcome.error).slice(0, 2000) : quarantineReason || null;
   const runUpdate = {
     finished_at: now,
     status,
@@ -1309,7 +1311,18 @@ async function syncConfiguredRescues({
 
       totalUpserted += syncResult.inserted + syncResult.updated;
       if (onRunFinish) await onRunFinish(rescue, runId, result);
-      sourceOutcomes.push(sourceOutcome(rescue, "success", { fetched: result.roster.count, ...syncResult, last_successful_sync_at: new Date().toISOString() }));
+      const sourceDetails = { fetched: result.roster.count, ...syncResult };
+      if (result.roster.quarantineReason) {
+        sourceOutcomes.push(sourceOutcome(rescue, "partial", {
+          ...sourceDetails,
+          error_category: "unverified_empty_roster",
+        }));
+      } else {
+        sourceOutcomes.push(sourceOutcome(rescue, "success", {
+          ...sourceDetails,
+          last_successful_sync_at: new Date().toISOString(),
+        }));
+      }
     } catch (error) {
       if (onRunFinish && runId) await onRunFinish(rescue, runId, { error });
       failures.push({ rescue, error });

@@ -15,6 +15,16 @@ import { buildDogMetadata, injectDogDocument } from "../../middleware.js";
 
 const require = createRequire(import.meta.url);
 const { collectPaginatedDogs } = require("../../scripts/enrich-dogs-ai.cjs");
+const { fetchDogsForRescue } = require("../../sync-rescuegroups-dogs.cjs");
+
+const REPORTED_FRAUDULENT_IDS = [
+  "22962707", "22962730", "22962800", "22962955", "22962956", "22962963",
+  "22962967", "22962969", "22963001", "22963169", "22963269", "22963275",
+  "22963280", "22963284", "22963287", "22963296", "22963301", "22963302",
+  "22963309", "22963347", "22966033", "22966040", "22966066", "22966079",
+  "22966108", "22966361", "22966364", "22966376", "22966402", "22966404",
+  "22966413", "22966427", "22966561",
+];
 
 const ROOT = new URL("../../", import.meta.url);
 const migration = readFileSync(new URL("supabase/migrations/20260916000000_add_phase1_ingestion_foundation.sql", ROOT), "utf8");
@@ -78,6 +88,38 @@ test("disabled source kill switch hides all linked dogs without deleting them", 
   });
   assert.equal(isPubliclyVisibleDog(dog, { now: policyNow }), false);
   assert.match(getRescueGroupsPublicationIneligibilityReason(dog, { now: policyNow }), /source disabled/);
+});
+
+test("publication blocks the incident animal IDs without blocking Bailey or Max", () => {
+  assert.equal(new Set(REPORTED_FRAUDULENT_IDS).size, 33);
+  for (const animalId of REPORTED_FRAUDULENT_IDS) {
+    const blockedDog = eligibleDog({ rescuegroups_id: animalId, external_id: animalId });
+    assert.equal(isPubliclyVisibleDog(blockedDog, { now: policyNow }), false);
+    assert.equal(
+      getRescueGroupsPublicationIneligibilityReason(
+        { ...blockedDog, rescuegroups_id: null },
+        { now: policyNow }
+      ),
+      "blocked RescueGroups animal ID"
+    );
+  }
+
+  for (const animalId of ["22490898", "22751412"]) {
+    const dog = eligibleDog({ rescuegroups_id: animalId, external_id: animalId });
+    assert.equal(isPubliclyVisibleDog(dog, { now: policyNow }), true);
+  }
+});
+
+test("the synchronization path drops all 33 fraudulent animals before mapping", async () => {
+  const legitimateIds = ["22490898", "22751412"];
+  const { dogs } = await fetchDogsForRescue(
+    { name: "Save the Satos", rescueGroupsOrgId: "10580" },
+    async () => ({
+      included: [],
+      animals: [...REPORTED_FRAUDULENT_IDS, ...legitimateIds].map((id) => ({ id })),
+    })
+  );
+  assert.deepEqual(dogs.map((dog) => dog.rescuegroups_id), legitimateIds);
 });
 
 test("animal-specific RescueGroups tracker renders in server detail only for valid RG rows", () => {
