@@ -6,6 +6,16 @@ export const PUBLICATION_CHECK_MAX_AGE_MS = 72 * 60 * 60 * 1000;
 const ACTIVE_STATUSES = new Set(["active", "available", "unknown"]);
 const VERIFIED_CONFIDENCE = new Set(["current", "trusted", "verified"]);
 const BLOCKED_IMPORT_STATUSES = new Set(["disabled", "hidden", "quarantined", "unavailable"]);
+// RescueGroups incident notice for Save the Satos (10580), December 5, 2026.
+// Animal IDs are provider-wide, so a reassigned organization cannot bypass the block.
+const BLOCKED_RESCUEGROUPS_ANIMAL_IDS = new Set([
+  "22962707", "22962730", "22962800", "22962955", "22962956", "22962963",
+  "22962967", "22962969", "22963001", "22963169", "22963269", "22963275",
+  "22963280", "22963284", "22963287", "22963296", "22963301", "22963302",
+  "22963309", "22963347", "22966033", "22966040", "22966066", "22966079",
+  "22966108", "22966361", "22966364", "22966376", "22966402", "22966404",
+  "22966413", "22966427", "22966561",
+]);
 const US_JURISDICTIONS = new Set([
   "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA",
   "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD",
@@ -27,6 +37,10 @@ function clean(value) {
 
 function lower(value) {
   return clean(value).toLowerCase();
+}
+
+export function isBlockedRescueGroupsAnimalId(value) {
+  return BLOCKED_RESCUEGROUPS_ANIMAL_IDS.has(clean(value));
 }
 
 function hasReliableUrl(value, { trustedHostOnly = false } = {}) {
@@ -80,6 +94,9 @@ export function getRescueGroupsPublicationIneligibilityReason(
 
   const animalId = clean(dog.rescuegroups_id);
   const externalId = clean(dog.external_id);
+  if (isBlockedRescueGroupsAnimalId(animalId) || isBlockedRescueGroupsAnimalId(externalId)) {
+    return "blocked RescueGroups animal ID";
+  }
   if (!animalId || !externalId) return "missing authoritative RescueGroups animal ID";
   if (animalId !== externalId) return "RescueGroups identity mismatch";
 

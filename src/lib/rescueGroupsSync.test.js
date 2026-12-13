@@ -798,6 +798,37 @@ test("private source-health artifact contains only sanitized aggregate source da
   }
 });
 
+test("unverified empty refreshes remain partial and preserve the last successful timestamp", async () => {
+  const lastSuccessfulAt = "2026-11-24T11:00:00.000Z";
+  const source = {
+    ...rescue("Empty source", "8099"),
+    ingestionSourceState: { last_successful_sync_at: lastSuccessfulAt },
+  };
+  const result = await syncConfiguredRescues({
+    rescues: [source],
+    fetchDogs: async () => ({
+      roster: {
+        count: 0,
+        complete: true,
+        staleMarkingAllowed: false,
+        quarantineReason: "Zero-result roster is not explicitly verified as legitimate",
+        authoritativeIds: new Set(),
+      },
+      dogs: [],
+    }),
+    attachShelters: async () => {},
+    upsert: async (dogs) => {
+      assert.deepEqual(dogs, []);
+      return { inserted: 0, updated: 0, failed: 0 };
+    },
+    markUnavailable: async () => assert.fail("an unverified empty roster cannot mark dogs stale"),
+    logger: silentLogger,
+  });
+  assert.equal(result.sourceOutcomes[0].status, "partial");
+  assert.equal(result.sourceOutcomes[0].error_category, "unverified_empty_roster");
+  assert.equal(result.sourceOutcomes[0].last_successful_sync_at, lastSuccessfulAt);
+});
+
 test("successful source refreshes still upsert and run availability checks", async () => {
   const rescues = [rescue("Source A", "1"), rescue("Source B", "2")];
   const attachedIds = [];

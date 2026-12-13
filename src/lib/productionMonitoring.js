@@ -1,6 +1,9 @@
+import { isPubliclyVisibleDog, PUBLICATION_CHECK_MAX_AGE_MS } from "./dogVisibility.js";
+
 export const DEFAULT_MATCH_TIMEOUT_MS = 30_000;
 export const DEFAULT_SYNC_MAX_AGE_MS = 36 * 60 * 60 * 1000;
-export const PUBLIC_LISTING_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+export const PUBLIC_LISTING_MAX_AGE_MS = PUBLICATION_CHECK_MAX_AGE_MS;
+export const INGESTION_RUN_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 export const SOURCE_SYNC_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 export const SYNC_STATUS_ARTIFACT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const ANALYTICS_HOSTS = [
@@ -262,6 +265,30 @@ export function evaluatePublicDogFreshness(dog, {
     "pass",
     `The displayed RescueGroups dog was authoritatively checked ${Math.max(0, Math.round(ageMs / 3_600_000))} hours ago.`
   );
+}
+
+export function evaluateIngestionHealth({ sources, staleCandidates, overdueRuns }, { now = Date.now() } = {}) {
+  const unhealthy = sources.filter(({ last_sync_status }) => ["failed", "partial"].includes(last_sync_status));
+  const recoveredTimestamp = new Date(now).toISOString();
+  const stale = staleCandidates.filter((dog) => {
+    const checkedAt = Date.parse(dog.last_checked_at);
+    return (!Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt > PUBLIC_LISTING_MAX_AGE_MS) &&
+      isPubliclyVisibleDog({ ...dog, last_checked_at: recoveredTimestamp }, { now });
+  });
+  const stuck = overdueRuns.filter((run) =>
+    run.status === "running" && now - Date.parse(run.started_at) > INGESTION_RUN_MAX_AGE_MS
+  );
+  const sourceLabels = unhealthy.map((source) => `${source.external_org_id} (${source.last_sync_status})`);
+  return [
+    check("RescueGroups per-source sync", unhealthy.length ? "fail" : "pass",
+      unhealthy.length
+        ? `${unhealthy.length} enabled source(s) report a failed or partial refresh: ${sourceLabels.join(", ")}.`
+        : `No failed or partial refreshes reported by ${sources.length} enabled sources.`),
+    check("RescueGroups stale inventory", stale.length ? "fail" : "pass",
+      `${stale.length} otherwise eligible listing(s) are excluded by missing, stale, or invalid verification timestamps.`),
+    check("RescueGroups unfinished ingestion runs", stuck.length ? "fail" : "pass",
+      `${stuck.length} ingestion run(s) have been in running status for more than two hours.`),
+  ];
 }
 
 export function classifyExternalLinkResult({ url, ok = false, status = null, error = "" }) {

@@ -56,6 +56,8 @@ function fetchRoster(fetchImpl, overrides = {}) {
     buildRequestBody: () => ({ data: { filters: [] } }),
     fetchImpl,
     timeoutMs: 1000,
+    sleep: async () => {},
+    logger: { warn() {} },
     ...overrides,
   });
 }
@@ -224,6 +226,82 @@ test("zero roster is complete but quarantined from stale marking by default", as
   assert.equal(roster.complete, true);
   assert.equal(roster.staleMarkingAllowed, false);
   assert.match(roster.quarantineReason, /Zero-result roster/);
+});
+
+test("metadata-only zero responses preserve empty-roster quarantine and allow later recovery", async () => {
+  const { meta } = pageJson({});
+  const writes = [];
+  const reconcile = (payload) => reconcileCompleteRoster({
+    source: { name: "Managed rescue" },
+    fetchRoster: () => fetchRoster(async () => response(payload)),
+    mapRoster: async (roster) => ({ rows: roster.animals }),
+    upsert: async (rows) => {
+      if (rows.length) writes.push(rows.map((row) => row.id));
+      return { failed: 0 };
+    },
+    markUnavailable: async (_source, ids) => { writes.push(ids); },
+  });
+  const empty = await reconcile({ meta });
+  assert.equal(empty.roster.complete, true);
+  assert.equal(empty.staleResult.skipped, true);
+  assert.deepEqual(writes, []);
+  const recovered = await reconcile(pageJson({ ids: ["1"] }));
+  assert.equal(recovered.roster.staleMarkingAllowed, true);
+  assert.deepEqual(writes, [["1"], ["1"]]);
+});
+
+test("a retry that returns zero metadata does not authorize stale marking", async () => {
+  let attempts = 0;
+  const { meta } = pageJson({});
+  const roster = await fetchRoster(async () => {
+    attempts += 1;
+    if (attempts === 1) return response({ meta }, { ok: false, status: 503 });
+    return response({ meta });
+  }, { sleep: async () => {}, logger: { warn() {} } });
+  assert.equal(attempts, 2);
+  assert.equal(roster.staleMarkingAllowed, false);
+});
+
+test("omitted data requires exact zero metadata and excludes error documents", async () => {
+  const { meta } = pageJson({});
+  for (const payload of [
+    { data: null, meta },
+    { meta, errors: [{ status: 404 }] },
+    ...Object.entries({
+      count: 1, countReturned: 1, pageReturned: 2, limit: 0, pages: 1,
+    }).map(([key, value]) => ({ meta: { ...meta, [key]: value } })),
+    { meta: { ...meta, countReturned: null } },
+    { meta: { ...meta, count: undefined } },
+  ]) {
+    await assert.rejects(fetchRoster(async () => response(payload)), IncompleteRosterError);
+  }
+});
+
+test("an explicit empty array cannot authorize stale marking with coerced zero metadata", async () => {
+  const payload = pageJson({});
+  for (const value of [null, false, "", []]) {
+    await assert.rejects(
+      fetchRoster(async () => response({ ...payload, meta: { ...payload.meta, count: value } }), {
+        allowVerifiedEmptyRoster: true,
+      }),
+      /Invalid RescueGroups metadata count/
+    );
+  }
+});
+
+test("a later metadata-only page cannot turn partial pagination into an empty roster", async () => {
+  await assert.rejects(fetchRoster(async (url) => {
+    if (new URL(url).searchParams.get("page") === "1") {
+      return response(pageJson({ ids: ["1"], count: 2, limit: 1 }));
+    }
+    return response({ meta: pageJson({ page: 2, limit: 1 }).meta });
+  }, { pageLimit: 1 }), IncompleteRosterError);
+});
+
+test("an animal with no organization relationship cannot be treated as verified", async () => {
+  const payload = pageJson({ ids: ["1"] });
+  delete payload.data[0].relationships;
+  await assert.rejects(fetchRoster(async () => response(payload)), /did not identify requested organization/);
 });
 
 test("removed dogs stale, present dogs remain, and cross-org rows are isolated", () => {
