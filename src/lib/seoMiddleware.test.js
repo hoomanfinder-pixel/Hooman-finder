@@ -49,6 +49,11 @@ test("nonexistent dogs return 404 while unavailable dogs remain 200 noindex", as
   }, async () => {
     const missing = await middleware(new Request("https://hoomanfinder.com/dog/missing"));
     assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get("cache-control"), "no-store");
+    const html = await missing.text();
+    assert.match(html, /noindex, nofollow/);
+    assert.match(html, /This listing isn’t currently available to show/);
+    assert.doesNotMatch(html, /data-dog-profile-snapshot/);
   });
 
   const unavailable = {

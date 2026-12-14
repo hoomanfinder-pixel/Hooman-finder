@@ -267,13 +267,7 @@ export function injectDogDocument(html, dog, metadata) {
 }
 
 async function fetchDog(id) {
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const supabaseKey =
-    process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error("Supabase environment variables are not configured.");
-  }
+  const { url: supabaseUrl, key: supabaseKey } = supabaseCredentials();
 
   const query = new URLSearchParams({
     id: `eq.${id}`,
@@ -281,6 +275,7 @@ async function fetchDog(id) {
     select: DOG_SELECT,
   });
   const response = await fetch(`${supabaseUrl}/rest/v1/dogs?${query}`, {
+    cache: "no-store",
     headers: {
       apikey: supabaseKey,
       Authorization: `Bearer ${supabaseKey}`,
@@ -297,7 +292,7 @@ async function fetchDog(id) {
 
 function supabaseCredentials() {
   const url = process.env.VITE_SUPABASE_URL;
-  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Supabase environment variables are not configured.");
   return { url, key };
 }
@@ -383,6 +378,14 @@ function responseHeaders(shellResponse, cache = false) {
   return headers;
 }
 
+function dogProfileHeaders(shellResponse) {
+  const headers = responseHeaders(shellResponse);
+  headers.set("cache-control", "no-store");
+  headers.set("vercel-cdn-cache-control", "no-store");
+  headers.delete("cdn-cache-control");
+  return headers;
+}
+
 function notFoundDocument(html, label = "Page") {
   const metadata = {
     title: `${label} Not Found | Hooman Finder`,
@@ -392,7 +395,9 @@ function notFoundDocument(html, label = "Page") {
     imageAlt: DEFAULT_SOCIAL_IMAGE_ALT,
     noindex: true,
   };
-  const snapshot = '<main data-not-found="true"><h1>Page not found</h1><p>This page does not exist or is no longer available.</p><p><a href="/dogs">Browse current adoptable dogs</a></p></main>';
+  const snapshot = label === "Dog"
+    ? '<main data-not-found="true"><h1>This listing isn’t currently available to show.</h1><p><a href="/dogs">Browse current adoptable dogs</a></p></main>'
+    : '<main data-not-found="true"><h1>Page not found</h1><p>This page does not exist or is no longer available.</p><p><a href="/dogs">Browse current adoptable dogs</a></p></main>';
   return injectRootSnapshot(injectDogMetadata(html, metadata), snapshot, 'data-server-rendered-not-found="true"');
 }
 
@@ -524,13 +529,13 @@ export default async function middleware(request) {
       const html = await shellResponse.text();
       return new Response(request.method === "HEAD" ? null : notFoundDocument(html, "Dog"), {
         status: 404,
-        headers: responseHeaders(shellResponse),
+        headers: dogProfileHeaders(shellResponse),
       });
     }
 
     const html = await shellResponse.text();
     const metadata = buildDogMetadata(dog, id);
-    const headers = responseHeaders(shellResponse, true);
+    const headers = dogProfileHeaders(shellResponse);
 
     return new Response(request.method === "HEAD" ? null : injectDogDocument(html, dog, metadata), {
       status: shellResponse.status,

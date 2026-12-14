@@ -310,6 +310,22 @@ test.describe("limited and unavailable profiles", () => {
     await expect(page.getByRole("link", { name: "Browse available dogs" })).toBeVisible();
   });
 
+  test("shows a noindexed unavailable profile when public row access is withdrawn", async ({ page }) => {
+    let rowVisible = true;
+    await page.route("**/rest/v1/dogs?*", async (route) => {
+      const id = new URL(route.request().url()).searchParams.get("id");
+      if (id !== `eq.${dogFixtures[0].id}`) return route.fallback();
+      await route.fulfill({ json: rowVisible ? [dogFixtures[0]] : [] });
+    });
+    await page.goto(`/dog/${dogFixtures[0].id}`);
+    await expect(page.getByRole("heading", { name: dogFixtures[0].name, exact: true })).toBeVisible();
+    rowVisible = false;
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "This listing isn’t currently available to show." })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    await expect(page.getByRole("link", { name: /official listing/i })).toHaveCount(0);
+  });
+
   test("offers recovery after a temporary profile fetch error", async ({ page }) => {
     let failRequest = true;
     await page.unrouteAll({ behavior: "wait" });
