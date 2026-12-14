@@ -414,14 +414,14 @@ export default function DogDetail() {
           )
         `)
         .eq("id", id)
-        .single();
+        .maybeSingle();
 
       if (!isMounted) return;
 
       if (error) {
         setLoadError(error.message || "Failed to load dog.");
         setDog(null);
-      } else {
+      } else if (data) {
         let dogData = data;
 
         if (!displayShelterLogo(dogData)) {
@@ -458,6 +458,8 @@ export default function DogDetail() {
         }
 
         if (isMounted) setDog(dogData);
+      } else {
+        setDog(null);
       }
 
       setLoading(false);
@@ -551,8 +553,8 @@ export default function DogDetail() {
     : null;
   const seoTitle = sharedSeo
     ? sharedSeo.title
-    : !loading && (loadError || !dog)
-      ? "Dog Not Found | Hooman Finder"
+    : !loading && !dog
+      ? "Dog Profile Unavailable | Hooman Finder"
       : "Adoptable Dog | Hooman Finder";
   const seoDescription = sharedSeo?.description ||
     "View adoptable dog details, photos, and adoption fit information on Hooman Finder.";
@@ -630,7 +632,7 @@ export default function DogDetail() {
     );
   }
 
-  if (loadError || !dog) {
+  if (loadError) {
     return (
       <div className="hf-blue-page min-h-screen bg-[#F5F1E9] font-['Inter',sans-serif] text-[#183D35]">
         {seo}
@@ -675,7 +677,7 @@ export default function DogDetail() {
               This listing isn’t currently available to show.
             </h1>
             <p className="mt-3 max-w-xl text-base leading-7 text-[#6F6A66]">
-              It is no longer in Hooman Finder’s public catalog. That does not confirm whether the dog was adopted; the shelter or rescue is the source for current status.
+              This profile is outside Hooman Finder’s current public catalog. The listing status alone does not confirm whether the dog was adopted.
             </p>
             <Link
               to="/dogs"
