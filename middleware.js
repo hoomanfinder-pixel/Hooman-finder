@@ -423,6 +423,7 @@ export default async function middleware(request) {
 
   const url = new URL(request.url);
   const pathname = url.pathname;
+  if (pathname === "/api/rescuegroups-sync-backstop") return undefined;
 
   if (pathname.length > 1 && pathname.endsWith("/")) {
     url.pathname = pathname.replace(/\/+$/, "");

@@ -1,3 +1,4 @@
+import { skippedAutomaticDuplicate } from "./sync-schedule-window.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -32,21 +33,26 @@ function publicError(error) {
 }
 
 async function fetchSyncWorkflowRuns(token, repository) {
-  const response = await fetch(
-    `https://api.github.com/repos/${repository}/actions/workflows/sync-rescuegroups-dogs.yml/runs?per_page=10`,
-    {
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Bearer ${token}`,
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "hooman-finder-production-monitor",
-      },
-      signal: AbortSignal.timeout(12_000),
-    }
-  );
-  if (!response.ok) throw new Error(`GitHub workflow API returned HTTP ${response.status}`);
-  const body = await response.json();
-  return Array.isArray(body.workflow_runs) ? body.workflow_runs : [];
+  const api = `https://api.github.com/repos/${repository}/actions`;
+  const headers = {
+    accept: "application/vnd.github+json",
+    authorization: `Bearer ${token}`,
+    "x-github-api-version": "2022-11-28",
+    "user-agent": "hooman-finder-production-monitor",
+  };
+  async function read(path) {
+    const response = await fetch(api + path, { headers, signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(`GitHub workflow API returned HTTP ${response.status}`);
+    return response.json();
+  }
+  const body = await read("/workflows/sync-rescuegroups-dogs.yml/runs?per_page=10");
+  const runs = Array.isArray(body.workflow_runs) ? body.workflow_runs : [];
+  const effective = await Promise.all(runs.map(async (run) => {
+    if (run.conclusion !== "success") return run;
+    const { jobs } = await read(`/runs/${run.id}/jobs`);
+    return skippedAutomaticDuplicate(jobs || []) ? null : run;
+  }));
+  return effective.filter(Boolean);
 }
 
 async function loadPlatformStats() {
