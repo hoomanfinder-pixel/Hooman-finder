@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "crons": [{ "path": "/api/rescuegroups-sync-backstop", "schedule": "17 13 * * *" }],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/rescuegroups-sync-backstop$).*)",
       "destination": "/spa.html"
     }
   ],

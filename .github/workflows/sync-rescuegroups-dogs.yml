@@ -7,6 +7,10 @@ on:
 
   workflow_dispatch:
     inputs:
+      automated_schedule:
+        description: "Apply the daily deduplication gate to this signed scheduler dispatch"
+        type: boolean
+        default: false
       reconciliation_only:
         description: "Refresh RescueGroups inventory and public artifacts without DACC bio enrichment"
         type: boolean
@@ -20,7 +24,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  schedule-gate:
+    if: github.event_name == 'schedule' || inputs.automated_schedule
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      refresh: ${{ steps.window.outputs.refresh }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check latest successful inventory refresh
+        id: window
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/sync-schedule-window.mjs
+
   sync-dogs:
+    needs: schedule-gate
+    if: ${{ !cancelled() && (needs.schedule-gate.result == 'skipped' || (needs.schedule-gate.result == 'success' && needs.schedule-gate.outputs.refresh == 'true')) }}
     runs-on: macos-15-intel
     timeout-minutes: 90
 
