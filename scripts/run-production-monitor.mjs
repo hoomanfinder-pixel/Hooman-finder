@@ -93,7 +93,7 @@ async function main() {
   const checks = [];
   const externalLinks = [];
   const limitations = [
-    "A successful sync workflow proves that the managed job completed, not that every shelter independently changed its data that day.",
+    "Workflow freshness tracks completed reconciliation. The source-health artifact reports how many enabled shelters refreshed.",
     "Public RescueGroups dogs are already filtered out when their authoritative last_checked_at is more than 72 hours old; the monitor does not treat a long shelter stay as stale availability.",
     "Third-party adoption sites may block automation. Their HTTP results are informational and never trigger automatic URL changes or listing edits.",
     "Inventory count is reported without a failure threshold until enough trustworthy historical observations exist.",
@@ -107,16 +107,18 @@ async function main() {
   if (credentialCheck.status === "pass") {
     try {
       const runs = await fetchSyncWorkflowRuns(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY);
-      checks.push(evaluateSyncRuns(runs));
+      const workflowCheck = evaluateSyncRuns(runs);
       const latestRun = Array.isArray(runs)
         ? runs.filter((run) => run?.created_at).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
         : null;
-      checks.push(...evaluateSourceFreshnessArtifact(await loadSyncStatusArtifact(), latestRun, {
+      const sourceHealth = evaluateSourceFreshnessArtifact(await loadSyncStatusArtifact(), latestRun, {
         repository: process.env.GITHUB_REPOSITORY,
-      }));
+      });
+      if (sourceHealth.summary) workflowCheck.detail += ` ${sourceHealth.summary}`;
+      checks.push(workflowCheck, ...sourceHealth.checks);
     } catch (error) {
       checks.push(evaluateSyncApiFailure(error));
-      checks.push(...evaluateSourceFreshnessArtifact(null, null, { repository: process.env.GITHUB_REPOSITORY }));
+      checks.push(...evaluateSourceFreshnessArtifact(null, null).checks);
     }
   } else {
     checks.push(credentialCheck);
