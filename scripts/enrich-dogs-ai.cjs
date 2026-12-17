@@ -3850,6 +3850,13 @@ async function startAiRun(maxDogs) {
   }
 }
 
+function enrichmentArtifactRunIds(databaseRunId, githubRunId = process.env.GITHUB_RUN_ID) {
+  return {
+    run_id: githubRunId || null,
+    database_run_id: databaseRunId,
+  };
+}
+
 async function finishAiRun(stats, { status = determineRunStatus(stats), error = null, failures = [], backlogRemainingCount = null } = {}) {
   if (!activeAiRunId || !supabase) return;
   const runId = activeAiRunId;
@@ -3878,7 +3885,7 @@ async function finishAiRun(stats, { status = determineRunStatus(stats), error = 
     await fs.writeFile("monitoring-output/ai-enrichment-status.json", `${JSON.stringify({
     schema_version: 1,
     generated_at: new Date().toISOString(),
-    run_id: runId,
+    ...enrichmentArtifactRunIds(runId),
     model: MODEL,
     status: payload.status,
     attempted: payload.attempted_count,
@@ -4110,6 +4117,7 @@ module.exports = {
   validateDogId,
   validateRunMode,
   buildRunFinalizationPayload,
+  enrichmentArtifactRunIds,
   conciseErrorReason,
   determineRunStatus,
   formatRunErrorSummary,

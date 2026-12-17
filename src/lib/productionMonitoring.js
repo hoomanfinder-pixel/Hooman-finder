@@ -199,7 +199,7 @@ export function evaluateSyncRuns(runs, {
   return check(
     "RescueGroups sync freshness",
     "pass",
-    `A complete sync completed ${Math.max(0, Math.round(ageMs / 3_600_000))} hours ago.`
+    `A reconciliation workflow completed successfully ${Math.max(0, Math.round(ageMs / 3_600_000))} hours ago.`
   );
 }
 
@@ -209,7 +209,10 @@ export function evaluateSourceFreshnessArtifact(artifact, latestRun, {
   maxSourceAgeMs = SOURCE_SYNC_MAX_AGE_MS,
   maxArtifactAgeMs = SYNC_STATUS_ARTIFACT_MAX_AGE_MS,
 } = {}) {
-  const unverified = (detail) => [check("RescueGroups per-source freshness", "unverified", detail, { informational: true })];
+  const unverified = (detail) => ({
+    summary: null,
+    checks: [check("RescueGroups per-source freshness", "unverified", detail, { informational: true })],
+  });
   if (!artifact || !latestRun) return unverified("Source-health evidence or the latest completed sync run is unavailable.");
   if (artifact.schema_version !== 1 || !Array.isArray(artifact.sources) || !artifact.sources.length) {
     return unverified("Source-health artifact has an unsupported or empty format.");
@@ -226,7 +229,10 @@ export function evaluateSourceFreshnessArtifact(artifact, latestRun, {
 
   const enabled = artifact.sources.filter((source) => source?.enabled === true);
   if (!enabled.length) return unverified("Source-health artifact contains no enabled RescueGroups sources.");
-  return enabled.map((source) => {
+  const successful = enabled.filter((source) => source.status === "success").length;
+  const outcome = successful === enabled.length ? "Complete source refresh" : "Partial source refresh";
+  const summary = `${outcome}: ${successful}/${enabled.length} enabled sources succeeded.`;
+  const checks = enabled.map((source) => {
     const name = String(source.source || "Unnamed source").slice(0, 120);
     const lastSuccess = Date.parse(String(source.last_successful_sync_at || ""));
     const ageMs = Number(now) - lastSuccess;
@@ -242,6 +248,7 @@ export function evaluateSourceFreshnessArtifact(artifact, latestRun, {
     }
     return check(`RescueGroups source: ${name}`, "pass", `Last successful sync was ${ageHours} hours ago.`);
   });
+  return { summary, checks };
 }
 
 export function evaluatePublicDogFreshness(dog, {

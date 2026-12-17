@@ -58,7 +58,7 @@ test("daily CLI assembles bounded sanitized inputs only when cross-run provenanc
     };
     const artifacts = {
       sync: { schema_version: 1, generated_at: generatedAt, run_id: runIds.sync, sources: [{ source: "Fixture Rescue", enabled: true, status: "success", last_successful_sync_at: generatedAt, inserted_count: 2, updated_count: 4, failed_count: 0 }] },
-      enrichment: { schema_version: 1, generated_at: generatedAt, run_id: runIds.enrichment, status: "success", attempted: 4, updated: 4, failed: 0, backlog_remaining: 0, estimated_run_cost_usd: 0.001 },
+      enrichment: { schema_version: 1, generated_at: generatedAt, run_id: runIds.enrichment, database_run_id: "27a51cad-22e3-4bc1-843f-21ab9bacd160", status: "success", attempted: 4, updated: 4, failed: 0, backlog_remaining: 0, estimated_run_cost_usd: 0.001 },
       logos: { schema_version: 1, generated_at: generatedAt, run_id: runIds.logos, status: "success", counts: { discovered: 1, no_candidate: 0, fetch_failed: 0, broken: 0, rejected: 0, failed: 0 } },
       coverage,
       state: { schema_version: 1, generated_at: generatedAt, last_run_id: runIds.state, active_issues: [], resolved_issues: [] },

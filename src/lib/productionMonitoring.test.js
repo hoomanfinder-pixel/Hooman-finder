@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { skippedAutomaticDuplicate } from "../../scripts/sync-schedule-window.mjs";
 import fs from "node:fs";
 
 import {
@@ -139,6 +140,21 @@ test("latest failed sync remains a failure even when an older complete sync is r
   assert.match(result.detail, /latest completed sync run concluded failure/i);
 });
 
+test("a verified duplicate skip does not advance the reconciliation freshness timestamp", () => {
+  const now = Date.parse("2026-12-17T19:00:00Z");
+  const runs = [
+    { id: 2, status: "completed", conclusion: "success", created_at: "2026-12-17T18:59:00Z",
+      jobs: [{ name: "schedule-gate", conclusion: "success" }, { name: "sync-dogs", conclusion: "skipped" }] },
+    { id: 1, status: "completed", conclusion: "success", created_at: "2026-12-17T13:00:00Z",
+      jobs: [{ name: "sync-dogs", conclusion: "success" }] },
+  ];
+  const effectiveRuns = runs.filter(({ jobs }) => !skippedAutomaticDuplicate(jobs));
+  assert.deepEqual(effectiveRuns.map(({ id }) => id), [1]);
+  const result = evaluateSyncRuns(effectiveRuns, { now });
+  assert.equal(result.status, "pass");
+  assert.equal(result.detail, "A reconciliation workflow completed successfully 6 hours ago.");
+});
+
 test("in-progress latest sync is never reported as a completed success", () => {
   const result = evaluateSyncRuns([{ status: "in_progress", conclusion: null, created_at: "2026-11-25T15:50:00.000Z" }]);
   assert.equal(result.status, "unverified");
@@ -161,21 +177,33 @@ test("source-health artifact distinguishes complete, partial, and stale sources 
       { source: "Disabled Shelter", enabled: false, status: "disabled", last_successful_sync_at: null },
     ],
   };
-  const checks = evaluateSourceFreshnessArtifact(artifact, latestRun, {
-    now: Date.parse("2026-11-25T16:00:00.000Z"),
-    repository: "owner/repo",
-  });
+  const options = { now: Date.parse("2026-11-25T16:00:00.000Z"), repository: "owner/repo" };
+  const { summary, checks } = evaluateSourceFreshnessArtifact(artifact, latestRun, options);
+  assert.equal(summary, "Partial source refresh: 1/3 enabled sources succeeded.");
   assert.deepEqual(checks.map(({ status }) => status), ["pass", "partial", "fail"]);
   assert.equal(hasActionableFailure(checks), true);
 
-  const wrongProvenance = evaluateSourceFreshnessArtifact({ ...artifact, head_sha: "different" }, latestRun, { repository: "owner/repo" });
-  assert.equal(wrongProvenance[0].status, "unverified");
-  const missingArtifact = evaluateSourceFreshnessArtifact(null, latestRun, { repository: "owner/repo" });
-  assert.equal(missingArtifact[0].status, "unverified");
-  const expired = evaluateSourceFreshnessArtifact({ ...artifact, generated_at: "2026-11-10T00:00:00.000Z" }, latestRun, {
-    now: Date.parse("2026-11-25T16:00:00.000Z"), repository: "owner/repo",
-  });
-  assert.equal(expired[0].status, "unverified");
+  const freshSource = artifact.sources[0];
+  const freshSources = Array.from({ length: 46 }, (_, index) => ({
+    ...freshSource, source: `Shelter ${index + 1}`,
+  }));
+  const mixed = evaluateSourceFreshnessArtifact({
+    ...artifact, sources: [...freshSources, ...artifact.sources.slice(1)],
+  }, latestRun, options);
+  assert.equal(mixed.summary, "Partial source refresh: 46/48 enabled sources succeeded.");
+
+  const full = evaluateSourceFreshnessArtifact({
+    ...artifact, sources: [...freshSources, artifact.sources.at(-1)],
+  }, latestRun, options);
+  assert.equal(full.summary, "Complete source refresh: 46/46 enabled sources succeeded.");
+  assert.equal(hasActionableFailure(full.checks), false);
+
+  for (const candidate of [null, { ...artifact, head_sha: "different" },
+    { ...artifact, generated_at: "2026-11-10T00:00:00.000Z" }]) {
+    const rejected = evaluateSourceFreshnessArtifact(candidate, latestRun, options);
+    assert.equal(rejected.summary, null);
+    assert.equal(rejected.checks[0].status, "unverified");
+  }
 });
 
 test("partial source evidence is visible as actionable without being mislabeled complete", () => {

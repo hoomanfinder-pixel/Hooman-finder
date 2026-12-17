@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { verifyOperationsArtifactProvenance } from "./operationsArtifactProvenance.mjs";
+
+const { enrichmentArtifactRunIds } = createRequire(import.meta.url)("./enrich-dogs-ai.cjs");
 
 const created = "2026-12-06T13:00:00.000Z";
 const uploaded = "2026-12-06T13:01:00.000Z";
@@ -37,4 +40,23 @@ test("only known scheduled or default-branch dispatch artifacts are accepted", (
   assert.equal(verifyOperationsArtifactProvenance(payload, { ...metadata, event: "pull_request" }, options).reason, "untrusted_event");
   assert.equal(verifyOperationsArtifactProvenance(payload, { ...metadata, head_sha: "bad" }, options).reason, "head_revision_missing");
   assert.equal(verifyOperationsArtifactProvenance(payload, { ...metadata, default_branch: "trunk" }, options).reason, "untrusted_branch");
+});
+
+test("enrichment identifies the Actions run and preserves the database run separately", () => {
+  const databaseRunId = "27a51cad-22e3-4bc1-843f-21ab9bacd160";
+  const enrichmentMetadata = {
+    ...metadata, workflow_file: "enrich-dogs-ai.yml", artifact_name: "ai-enrichment-status-789-1",
+  };
+  const enrichmentOptions = { ...options, input: "enrichment" };
+  const result = { ...payload, ...enrichmentArtifactRunIds(databaseRunId, "789") };
+  assert.equal(result.run_id, "789");
+  assert.equal(result.database_run_id, databaseRunId);
+  assert.deepEqual(verifyOperationsArtifactProvenance(result, enrichmentMetadata, enrichmentOptions),
+    { valid: true, reason: null });
+
+  for (const runId of [databaseRunId, "999", ""]) {
+    const mismatched = { ...result, ...enrichmentArtifactRunIds(databaseRunId, runId) };
+    assert.equal(verifyOperationsArtifactProvenance(mismatched, enrichmentMetadata, enrichmentOptions).reason,
+      "embedded_run_mismatch");
+  }
 });
