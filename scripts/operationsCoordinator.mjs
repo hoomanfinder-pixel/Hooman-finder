@@ -379,6 +379,7 @@ export function renderOperationsSummary(report) {
       `- Underserved lifestyle scenarios: ${(report.systems.matching_coverage.underserved_scenarios || []).map(markdownText).join("; ") || "none reported"}.`,
     ] : []),
     "",
+    ...(weekly && report.inventory_briefing ? ["## Inventory rehearsal", "", ...report.inventory_briefing.map(line => "- " + markdownText(line)), ""] : []),
     "## Work completed",
     "",
     `- Inventory: ${report.work_completed.dogs_inserted ?? "unavailable"} inserted and ${report.work_completed.dogs_updated ?? "unavailable"} updated in the recorded source runs.`,
@@ -398,4 +399,56 @@ export function renderOperationsSummary(report) {
     "Source evidence is not a substitute for provider confirmation. Incomplete or unverified inventory is never interpreted as zero, and no euthanasia deadline is inferred.",
   ];
   return lines.join("\n");
+}
+
+// Same-run input only. Never copy free text, URLs or private policy objects.
+export function inventoryBriefing(input, run, attempt) {
+  const number = n => Number.isSafeInteger(n) && n >= 0 && n <= 1000000 ? n : null;
+  const rg = input?.rescuegroups;
+  const sources = input?.independent;
+  if (!rg || !sources || input.run !== String(run) || input.attempt !== String(attempt)) return ["Inventory rehearsal unavailable."];
+  const status = ["permission_required","coverage","identity_snapshot","snapshot_changed","request_scope","request_limit",
+    "runtime_limit","incomplete_snapshot","http_failure","retry_after_exceeds_wait_limit","no_selection","identity_conflict",
+    "unverified_roster","rehearsed","rescuegroups_authorization_missing_expired_or_unverified","rescuegroups_authorization_scope_mismatch"]
+    .includes(rg.status) ? rg.status : "unverified";
+  const count = n => number(n) ?? "unknown";
+  const feed = name => sources.feeds?.[name]?.status === "accessible" ? count(sources.feeds[name].dogs) : "unverified";
+  const lines = [
+    "Independent research found " + feed("king") + " King County and " + feed("montgomery") + " Montgomery County dog records. Neither feed is cleared for publication.",
+    "data provided by permission of King County",
+    "Government catalog " + (sources.catalog_status === "searched" ? "searched" : "unverified") +
+      ". Integration documentation changes flagged for review " + count(sources.changed) + ".",
+    "RescueGroups rehearsal " + status.replaceAll("_"," ") + ". No activation or writes.",
+  ];
+  if (Array.isArray(sources.catalog)) {
+    for (const lead of sources.catalog.slice(0,5)) {
+      if (typeof lead === "string" && /^[a-z0-9.-]{1,80}\.gov\/[a-z0-9]{4}-[a-z0-9]{4}$/.test(lead)) lines.push("Dataset lead " + lead);
+    }
+  }
+  for (const name of ["asm","shelterluv","nokill","adoptapet"]) {
+    const value = sources.integrations?.[name];
+    const sample = sources.samples?.[name];
+    if (sample?.status === "authorized_sample") lines.push(name + " — authorized sample of " + count(sample.dogs) + " dogs, publication withheld.");
+    else if (["unverified","deferred"].includes(sample?.status)) lines.push(name + " — sample " + sample.status + ".");
+    else if (["documentation","unverified","deferred","discoverable"].includes(value)) lines.push(name + " — " + value + " only");
+  }
+  if (number(rg.discovered) !== null) lines.push(count(rg.discovered) + " organizations, " + count(rg.rejected) +
+    " excluded, " + count(rg.scope) + " outside approved scope, " + count(rg.deferred) + " deferred, " + count(rg.selected) + " selected.");
+  if (status === "rehearsed") {
+    lines.push("Estimated unique additions " + count(rg.net_new) + " from " + count(rg.fetched) +
+      " roster entries. Newly covered scenarios — suitable " + count(rg.gains?.suitable) +
+      " (underserved " + count(rg.gains?.underserved) + "), strong " + count(rg.gains?.strong) + ".");
+    for (const key of ["duplicate","publication","rights","destination","image","unverified","deferred"]) {
+      if (number(rg.withheld?.[key])) lines.push("Withheld for " + key + " — " + rg.withheld[key]);
+    }
+    if (Array.isArray(rg.cohorts)) for (const org of rg.cohorts.slice(0,2)) {
+      if (/^[a-f0-9]{12}$/.test(org?.reference) && /^[A-Z]{2}$/.test(org.state)) {
+        lines.push("Review reference " + org.reference + " (" + org.state + "), " + count(org.eligible) + " eligible.");
+      }
+    }
+  }
+  if (input.prior === "unverified") lines.push("Candidate history unavailable. Rehearsal withheld.");
+  lines.push("Web probes " + count(input.probes) + ". Discovery model spend $0. Worker elapsed " +
+    (number(input.elapsed_ms) === null ? "unknown" : Math.ceil(input.elapsed_ms / 1000) + "s") + ".");
+  return lines;
 }

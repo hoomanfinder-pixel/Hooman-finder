@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
+import { inventoryBriefing, buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
 import { verifyOperationsArtifactProvenance } from "./operationsArtifactProvenance.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((argument) => {
@@ -75,6 +75,9 @@ const report = mode === "weekly"
     previousState: artifacts.state,
   });
 
+if (mode === "weekly" && args.inventory) {
+  report.inventory_briefing = inventoryBriefing(readJson(args.inventory), runId, process.env.GITHUB_RUN_ATTEMPT || "1");
+}
 const summary = renderOperationsSummary(report);
 const output = path.resolve(args.output || "operations-output");
 fs.mkdirSync(output, { recursive: true });
