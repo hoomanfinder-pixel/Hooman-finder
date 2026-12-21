@@ -100,6 +100,7 @@ async function main() {
   ];
   const platformStats = await loadPlatformStats();
 
+  let syncRun;
   const credentialCheck = evaluateMonitoringCredentials({
     githubToken: process.env.GITHUB_TOKEN,
     repository: process.env.GITHUB_REPOSITORY,
@@ -111,6 +112,7 @@ async function main() {
       const latestRun = Array.isArray(runs)
         ? runs.filter((run) => run?.created_at).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
         : null;
+      syncRun = latestRun;
       const sourceHealth = evaluateSourceFreshnessArtifact(await loadSyncStatusArtifact(), latestRun, {
         repository: process.env.GITHUB_REPOSITORY,
       });
@@ -294,13 +296,21 @@ async function main() {
   }
   await browser?.close();
 
-  const markdown = buildMonitoringMarkdown({ checkedAt, checks, externalLinks, platformStats, limitations });
-  const report = { checkedAt, baseUrl: BASE_URL, checks, externalLinks, platformStats, limitations };
+  const defer = process.env.GITHUB_ACTIONS === "true" && process.argv.includes("--defer-source-alerts");
+  let markdown = buildMonitoringMarkdown({ checkedAt, checks, externalLinks, platformStats, limitations });
+  const immediate = checks.filter(c => !defer || !c.name.startsWith("RescueGroups source: "));
+  if (defer && !hasActionableFailure(immediate) && hasActionableFailure(checks)) {
+    markdown = markdown.replace("**Action required:**", "**Raw checks (see coordinator for incident decision):**");
+  }
+  const report = { run_id: process.env.GITHUB_RUN_ID, run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+    sync_run: String(syncRun?.id), sync_attempt: syncRun?.run_attempt, checkedAt, baseUrl: BASE_URL, checks, externalLinks, platformStats, limitations };
   await fs.writeFile(REPORT_PATH, markdown, "utf8");
   await fs.writeFile(JSON_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
   process.stdout.write(markdown);
 
-  if (hasActionableFailure(checks)) process.exitCode = 1;
+  // Standalone invocations remain strict. Only the paired Actions coordinator
+  // may decide whether an individual source needs a repeat notification.
+  if (hasActionableFailure(immediate)) process.exitCode = 1;
 }
 
 main().catch(async (error) => {
