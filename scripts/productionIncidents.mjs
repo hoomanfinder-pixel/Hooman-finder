@@ -122,7 +122,8 @@ export function classifyIncidents(input) {
   }
   const unsafe = sources.some(s => s.failed && !s.safe) || sources.every(s => s.failed);
   if (unsafe) reasons.push("uncontained_source_failure");
-  const accepted = new Set(acknowledgements.split(/[\s,]+/).filter(validKey));
+  const ids = acknowledgements.split(",").map(id => id.trim());
+  const accepted = new Set(ids.every(validKey) ? ids : []);
   const open = [], recoveries = [];
   for (const item of sources) {
     const before = prior.open.find(x => x.identity === item.identity);
@@ -171,4 +172,15 @@ export function applyIncidentPolicy(report, input) {
         "Review the quarantined roster and acknowledge this occurrence only after verification.";
     }
   }
+}
+
+
+// Never forward names, URLs, diagnostic text, or variable values to the Issues job.
+export function weeklyTotals(daily, now) {
+  check(daily?.mode === "daily" && daily.run_id === daily.state?.last_run_id &&
+    daily.generated_at === daily.state?.generated_at && daily.incidents && daily.state.notification_history &&
+    fresh(daily.generated_at, now, SOURCE_SYNC_MAX_AGE_MS), "weekly_evidence_unverified");
+  const { weekly } = priorEpisodes(daily.state, now);
+  return ["contained", "recovered"].map(event => new Set(weekly
+    .filter(x => x.event === event && fresh(x.at, now, week)).map(x => x.name)).size).join(",");
 }

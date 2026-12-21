@@ -1,5 +1,5 @@
 import { readPublic } from "./publicContainment.mjs";
-import { applyIncidentPolicy } from "./productionIncidents.mjs";
+import { applyIncidentPolicy, weeklyTotals } from "./productionIncidents.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
@@ -112,4 +112,9 @@ if (gate) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, "recoveries=" + report.incidents.recoveries.length + "\n");
   }
   if (report.incidents.alert !== false) process.exitCode = 1;
+}
+
+if (mode === "weekly" && args.digest === "weekly" && process.env.GITHUB_OUTPUT) {
+  const totals = weeklyTotals(artifacts.daily, Date.now());
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, "totals=" + totals + "\n");
 }

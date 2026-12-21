@@ -26,10 +26,14 @@ seven days of verified repeats and recoveries in the weekly briefing.
    unverified empty roster with zero public rows for that source is eligible.
    The monitor independently verifies the registry, all anonymous dog IDs,
    the 72-hour protection and both production sitemaps on every run.
-2. Copy only the desired acknowledgement IDs from the **Production status**
-   section into the Actions repository variable `MONITOR_ACKNOWLEDGEMENTS`,
-   separated by commas. Retain any other IDs still intended. Leave it unset
-   to alert on every occurrence. An ID is an incident identifier, never a key.
+2. In the latest [Production Monitoring run](https://github.com/hoomanfinder-pixel/Hooman-finder/actions/workflows/production-monitoring.yml)
+   on main, copy the acknowledgement ID next to each reviewed source under
+   **Production status**. Open [Actions repository variables](https://github.com/hoomanfinder-pixel/Hooman-finder/settings/variables/actions).
+   Create or edit `MONITOR_ACKNOWLEDGEMENTS` and save the IDs in **Value**.
+   Use 24 lowercase hexadecimal characters per ID, separated by commas.
+   For example, `0123456789abcdef01234567,abcdef0123456789abcdef01` shows the
+   format only. Use IDs from the report, without quotes, brackets or names.
+   Keep any other IDs still intended. An empty or malformed list silences nothing.
 3. On the next scheduled run verify the raw failures remain visible, the
    acknowledged source is in the digest, and unrelated failures still alert.
    Remove an ID to resume repeated alerts. Recovery, changes in source identity,
@@ -40,8 +44,13 @@ seven days of verified repeats and recoveries in the weekly briefing.
 A fresh success for the same source must postdate the observed incident.
 Disabling a source or losing its evidence cannot count as recovery. A separate
 main-only job with no checkout and only Issues write access mentions the owner
-in a public GitHub issue with a count and a link to the run. It reuses the
-open thread. If delivery fails the job fails visibly. Retry the failed job
+in a public GitHub issue with a fixed recovery notice and a run link.
+The Monday coverage schedule (16:17 UTC) sends a second thread a link to the
+weekly briefing and the distinct counts of sources with acknowledged repeats
+and recoveries. The dispatcher accepts only validated numbers and fixed notice
+types. It never reads artifacts, shelter names or acknowledgement IDs.
+Missing or stale digest evidence fails delivery visibly. Both notices reuse
+open threads. If delivery fails the job fails visibly. Retry the failed job
 after verifying permissions. A repeated delivery for the same run checks the
 thread for its link before posting. Production credentials are never passed to
 this job. The monitor uses only the public Supabase URL and anonymous key for

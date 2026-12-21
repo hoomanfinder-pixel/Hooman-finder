@@ -284,32 +284,9 @@ jobs:
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
       github.repository == 'hoomanfinder-pixel/Hooman-finder' &&
       needs.monitor.outputs.recoveries != '' && needs.monitor.outputs.recoveries != '0'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
     permissions:
       issues: write
-    steps:
-      - name: Notify the owner in the source recovery thread
-        uses: actions/github-script@v7
-        env:
-          COUNT: ${{ needs.monitor.outputs.recoveries }}
-        with:
-          script: |
-            const count = process.env.COUNT;
-            if (!/^[1-9][0-9]*$/.test(count)) throw Error("Invalid recovery count");
-            const title = 'Production monitoring — verified source recoveries';
-            const repo = context.repo;
-            const url = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
-            const body = `@${repo.owner} — ${count} source recovery event(s) verified. [Review the daily report](${url}).`;
-            const {data} = await github.rest.issues.listForRepo({...repo, state:'open', creator:'github-actions[bot]', per_page:100});
-            const thread = data.find(issue => !issue.pull_request && issue.title === title);
-            if (!thread) {
-              await github.rest.issues.create({...repo, title, body});
-            } else {
-              const params = {...repo, issue_number: thread.number};
-              if (thread.body?.includes(url)) return;
-              const comments = await github.rest.issues.listComments({...params, per_page:100, page: Math.max(1, Math.ceil(thread.comments / 100))});
-              if (!comments.data.some(c => c.user.login === 'github-actions[bot]' && c.body.includes(url))) {
-                await github.rest.issues.createComment({...params, body});
-              }
-            }
+    uses: ./.github/workflows/notify-operations.yml
+    with:
+      kind: recovery
+      totals: ${{ needs.monitor.outputs.recoveries }}

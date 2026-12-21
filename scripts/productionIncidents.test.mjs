@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { load } from "js-yaml";
-import { applyIncidentPolicy, classifyIncidents } from "./productionIncidents.mjs";
+import { applyIncidentPolicy, classifyIncidents, weeklyTotals } from "./productionIncidents.mjs";
 import { buildOperationsReport, buildWeeklyFounderBriefing, renderOperationsSummary } from "./operationsCoordinator.mjs";
 import { inspectPublic, exactRows, readPublic } from "./publicContainment.mjs";
 
@@ -164,6 +164,8 @@ test("public verifier rejects privileged keys before network access", async () =
 });
 
 const workflow = load(fs.readFileSync(".github/workflows/production-monitoring.yml","utf8"));
+const delivery = load(fs.readFileSync(".github/workflows/notify-operations.yml","utf8")).jobs.notify;
+const coverage = load(fs.readFileSync(".github/workflows/nationwide-coverage-audit.yml","utf8"));
 test("Actions always runs the gate, retains failure diagnostics and limits write access to a checkout-free recovery job", () => {
   const {monitor,recovery} = workflow.jobs;
   const gate = monitor.steps.find(s=>s.id==="operations-coordinator");
@@ -176,26 +178,42 @@ test("Actions always runs the gate, retains failure diagnostics and limits write
   assert.deepEqual(workflow.permissions,{contents:"read",actions:"read"});
   assert.deepEqual(recovery.permissions,{issues:"write"});
   assert.match(recovery.if,/needs.monitor.outputs.recoveries != '0'/);
-  assert.equal(recovery.steps.length,1);
-  assert.ok(recovery.steps[0].uses.startsWith("actions/github-script@"));
+  assert.equal(recovery.uses,"./.github/workflows/notify-operations.yml");
+  assert.equal(coverage.jobs.deliver.uses,recovery.uses);
+  assert.match(coverage.jobs.deliver.if,/event_name == 'schedule'/);
+  assert.equal(coverage.jobs.deliver.with.kind,"weekly");
+  assert.equal(coverage.jobs.deliver.with.totals,"${{ needs.audit.outputs.totals }}");
+  assert.equal(coverage.jobs.audit.outputs.totals,"${{ steps.weekly-operations.outputs.totals }}");
+  assert.match(coverage.jobs.audit.steps.find(s=>s.id==="weekly-operations").run,/--digest=weekly/);
+  assert.equal(delivery.steps.length,1);
+  assert.match(delivery.steps[0].uses,/^actions\/github-script@[0-9a-f]{40}$/);
 });
 test("recovery notification creates one thread, skips retries and posts once on a new run (mock GitHub)",async () => {
   const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-  const notify = new AsyncFunction("context","github","process",workflow.jobs.recovery.steps[0].with.script);
+  const notify = new AsyncFunction("context","github","process",delivery.steps[0].with.script);
   const threads=[], comments=[];
   const github={rest:{issues:{
     listForRepo:async()=>({data:threads}),
-    create:async issue=>threads.push({...issue,number:1,comments:0}),
+    create:async issue=>threads.push({...issue,user:{login:"github-actions[bot]"},number:1,comments:0}),
     listComments:async()=>({data:comments}),
     createComment:async item=>comments.push({...item,user:{login:"github-actions[bot]"}}),
   }}};
+  const repo = {owner:"hoomanfinder-pixel",repo:"Hooman-finder"};
   for(const runId of [101,101,102,102]) {
-    await notify({runId,repo:{owner:"test",repo:"fixture"},serverUrl:"https://github.com"},github,{env:{COUNT:"1"}});
+    await notify({runId,repo},github,{env:{KIND:"recovery",TOTALS:"1",SECRET:"private"}});
   }
   assert.equal(threads.length,1);
   assert.equal(comments.length,1);
   assert.match(comments[0].body,/runs\/102/);
-  await assert.rejects(notify({},github,{env:{COUNT:"0"}}));
+  assert.equal(threads[0].body,"@hoomanfinder-pixel — [Recovery confirmed](https://github.com/hoomanfinder-pixel/Hooman-finder/actions/runs/101).");
+  for (const bad of ["0","2,1","1\n@someone","shelter","1000",""]) {
+    await assert.rejects(notify({repo,runId:103},github,{env:{KIND:"recovery",TOTALS:bad}}));
+  }
+  await assert.rejects(notify({repo,runId:103},github,{env:{KIND:"weekly",TOTALS:"1,private"}}));
+  await notify({repo,runId:103},github,{env:{KIND:"weekly",TOTALS:"2,1"}});
+  assert.equal(threads.length,2);
+  assert.match(threads[1].body,/Weekly digest.*repeats 2.*recovered 1/);
+  assert.equal(comments.length,1);
 });
 test("real coordinator CLI fails on new failures or invalid provenance, passes acknowledged repeats and emits recoveries", t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"hf-gate-"));
@@ -261,5 +279,24 @@ test("a recovery needs a newer authoritative successful sync for that same sourc
 test("untrusted public identities and quarantined animal IDs fail verification", () => {
   for(const row of [{...dog,rescuegroups_id:"22962707"},{...dog,ingestion_source_id:"1"}]) {
     assert.throws(()=>inspectPublic({registry:fixture().snapshot.sources,now,dogs:[row],maps:[xml,xml]}));
+  }
+});
+
+test("digest totals are distinct and current with no shelter data or fallback to a false zero", () => {
+  const a=next(fixture());
+  const report=buildOperationsReport(a);
+  applyIncidentPolicy(report,a);
+  const weekly=report.state.notification_history.weekly;
+  weekly.push({...weekly[0]}, {name:"Private fixture",event:"recovered",at:iso(a.now)});
+  assert.equal(weeklyTotals(report,a.now),"1,1");
+  assert.throws(()=>weeklyTotals(report,a.now+37*hour));
+  assert.throws(()=>weeklyTotals(null,a.now));
+  weekly.push({name:"malformed"});
+  assert.throws(()=>weeklyTotals(report,a.now));
+});
+test("malformed or wildcard IDs never acknowledge a repeated source",()=>{
+  const a=next(fixture());
+  for (const bad of ["*",a.acknowledgements+",*",a.acknowledgements+" extra",a.acknowledgements.slice(0,23)]) {
+    assert.ok(classifyIncidents({...a,acknowledgements:bad}).alert);
   }
 });
