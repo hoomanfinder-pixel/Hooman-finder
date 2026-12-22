@@ -79,17 +79,19 @@ def restore():
     event = "push" if branch == BRANCH else "schedule"
     current = api("runs/" + str(int(os.environ["GITHUB_RUN_ID"])))
     require(current["event"] == event and current["head_branch"] == branch)
-    runs = api(f"runs?branch={branch}&event={event}&per_page=100")["workflow_runs"]
+    workflow = int(current["workflow_id"])
+    runs = api(f"workflows/{workflow}/runs?branch={branch}&event={event}&per_page=100")["workflow_runs"]
     previous = sorted((r for r in runs if r["workflow_id"] == current["workflow_id"]
-                       and r["run_number"] < current["run_number"]),
+                       and r["run_number"] < current["run_number"] and r["conclusion"] != "skipped"),
                       key=lambda r: r["run_number"], reverse=True)
     # A new branch or first scheduled run starts a separate chain.
     if not previous:
-        require(len(runs) < 100)
+        require(len(runs) < 100 and any(r["id"] == current["id"] for r in runs))
         return
     for run in previous[:5]:
         trusted(run, WORKER, current["workflow_id"], branch, {event})
-        require(run["run_attempt"] == 1)
+        # Re-running an old job must not hide the original artifact.
+        require(run["run_attempt"] >= 1)
         items = artifacts(run)
         for phase in ("result", "checkpoint"):
             key = f"worker-{phase}-{run['id']}-1"
@@ -99,7 +101,7 @@ def restore():
                 (ROOT / "state.json").write_text(json.dumps(state))
                 print("Restored", phase, "from", int(run["id"]))
                 return
-        require(run["conclusion"] in ("failure", "cancelled", "skipped"))
+        require(run["conclusion"] in ("failure", "cancelled"))
     raise ValueError("no recoverable checkpoint")
 
 

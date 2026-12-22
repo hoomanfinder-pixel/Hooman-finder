@@ -37,7 +37,19 @@ export function check(state) {
       requireValid((item.status === "ready") === (item.attempts === 0));
     }
   }
-  requireValid(Object.values(state.tasks).filter(t => t.status === "running").length <= 1);
+  const last = state.history.at(-1);
+  requireValid(last ? last.run === state.run : state.run === "0");
+  const running = taskIds.filter(id => state.tasks[id].status === "running");
+  if (last?.result === "running" && last.evidence !== "unavailable") {
+    requireValid(running.length === 1 && running[0] === last.id && state.tasks[last.id].evidence === last.evidence);
+  } else {
+    requireValid(!running.length);
+  }
+  const dependent = state.tasks["HF-007"];
+  if (dependent.status !== "ready") {
+    const parent = state.tasks["HF-005"];
+    requireValid(parent.status === "completed" && dependent.evidence === parent.evidence);
+  }
 }
 
 // Export-only handoff. No prompts, arbitrary paths, provider content or response executor.
@@ -87,7 +99,12 @@ export function prepare(state, data, run, now) {
       return;
     }
     if (data) {
-      if (item.evidence !== key) Object.assign(item,fresh("ready"),{evidence:key});
+      if (item.evidence !== key) {
+        Object.assign(item,fresh("ready"),{evidence:key});
+        for (const child of queue.filter(t => t.depends.includes(task.id))) {
+          state.tasks[child.id] = fresh("ready");
+        }
+      }
       item.status = "running";
       item.attempts++;
     }
@@ -116,18 +133,24 @@ export function finish(state, data, run, now) {
     }
     if (key !== "unavailable") item.status = entry.result;
   }
-  const duplicate = state.history.slice(0,-1).some(h => h.id === id && h.evidence === key && h.result === "failed");
+  const repeated = key === "unavailable" ? state.missingAttempts > 1 : state.tasks[id]?.attempts > 1;
   const failed = ["failed","circuit-open"].includes(entry.result);
   const summary = [
     "# Founder operations report",
     new Date(now).toISOString() + " · Run " + run + " · Policy v1",
     "## " + (id ?? "Queue") + " — " + entry.result,
-    delivery || (failed ? (duplicate ? "Repeated incident. " : "") +
+    delivery || (failed ? (repeated ? "Repeated incident. " : "") +
       "No new verified deliverable. Inspect audit provenance, compatibility and retry history." :
       "No eligible work remains on this snapshot. Await a new verified audit."),
     "Checks include policy, state and evidence validation. " +
       (data ? "Aggregate checks passed." : "Evidence unavailable or invalid."),
     "Model calls and model spend remain zero. Paid budget $0.",
+    "## Current snapshot",
+    ...[...grants.keys()].map(task => {
+      const item = state.tasks[task];
+      return "- " + task + " — " + item.status + ", attempts " + item.attempts + ", evidence " + item.evidence;
+    }),
+    "Unverified evidence attempts since the last verified snapshot — " + state.missingAttempts + ".",
     "## Blockers and approvals",
     ...backlog.filter(t => t.approval).sort((a,b) => a.priority-b.priority).map(t => "- " + t.id + " — " + t.approval),
   ].join("\n\n") + "\n";

@@ -34,6 +34,7 @@ jobs:
       - name: Verify safety and recovery tests
         run: |
           timeout 30 node --test scripts/operationsWorker.test.mjs
+          timeout 15 python3 -B scripts/worker/test_collect.py
           echo 'Worker safety and recovery tests passed.' >> "$GITHUB_STEP_SUMMARY"
       - name: Restore progress and collect verified aggregate evidence
         env:
