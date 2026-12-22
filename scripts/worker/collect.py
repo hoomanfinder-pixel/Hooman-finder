@@ -1,0 +1,124 @@
+"""Read only named JSON members of GitHub artifacts. Never extract archive paths."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+POLICY = json.loads(Path("operations/policy.json").read_text())
+REPO = POLICY["repository"]
+ROOT = Path(".worker")
+BRANCH = "ops/isolated-worker-v1"
+COVERAGE = "nationwide-coverage-audit.yml"
+WORKER = "operations-worker.yml"
+
+
+def require(ok):
+    if not ok:
+        raise ValueError("untrusted input")
+
+
+def api(path, binary=False):
+    data = subprocess.run(
+        ["gh", "api", "--hostname", "github.com", f"repos/{REPO}/actions/{path}"],
+        check=True, timeout=12, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    ).stdout
+    return data if binary else json.loads(data)
+
+
+def trusted(run, workflow, workflow_id, branch, events):
+    require(run["path"] == ".github/workflows/" + workflow)
+    require(run["repository"]["id"] == run["head_repository"]["id"] == POLICY["repositoryId"])
+    require(run["workflow_id"] == workflow_id and run["head_branch"] == branch)
+    require(run["event"] in events and run["status"] == "completed")
+
+
+def artifacts(run):
+    result = api(f"runs/{int(run['id'])}/artifacts")
+    require(result["total_count"] == len(result["artifacts"]) <= 10)
+    return {item["name"]: item for item in result["artifacts"]}
+
+
+def member(item, run, name):
+    origin = item["workflow_run"]
+    require(origin["id"] == run["id"] and origin["head_sha"] == run["head_sha"])
+    require(origin["repository_id"] == origin["head_repository_id"] == POLICY["repositoryId"])
+    require(origin["head_branch"] == run["head_branch"])
+    require(not item["expired"] and 0 < item["size_in_bytes"] <= 1048576)
+    data = api(f"artifacts/{int(item['id'])}/zip", binary=True)
+    require(len(data) <= 1048576 and item["digest"] == "sha256:" + hashlib.sha256(data).hexdigest())
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        require(archive.namelist().count(name) == 1 and archive.getinfo(name).file_size <= 1048576)
+        return json.loads(archive.read(name))
+
+
+def coverage():
+    # Never fall back to an older successful audit after an unverified one.
+    run = api(f"workflows/{COVERAGE}/runs?branch=main&per_page=1")["workflow_runs"][0]
+    trusted(run, COVERAGE, POLICY["workflowId"], "main", {"schedule", "workflow_dispatch"})
+    require(run["conclusion"] == "success")
+    items = [v for k, v in artifacts(run).items() if k.startswith("nationwide-coverage-v")
+             and k.endswith(f"-{run['id']}-{run['run_attempt']}")]
+    require(len(items) == 1)
+    item = items[0]
+    meta = dict(workflow_file=COVERAGE, workflow_id=run["workflow_id"], repository=REPO,
+                repository_id=run["repository"]["id"], head_repository_id=run["head_repository"]["id"],
+                default_branch="main", head_branch=run["head_branch"], head_sha=run["head_sha"],
+                event=run["event"], run_id=str(run["id"]), run_attempt=run["run_attempt"],
+                run_created_at=run["created_at"], artifact_name=item["name"],
+                artifact_created_at=item["created_at"], size_in_bytes=item["size_in_bytes"])
+    return dict(metadata=meta, report=member(item, run, "report.json"))
+
+
+def restore():
+    branch = os.environ["GITHUB_REF_NAME"]
+    require(branch in (BRANCH, "main") and os.environ["GITHUB_RUN_ATTEMPT"] == "1")
+    event = "push" if branch == BRANCH else "schedule"
+    current = api("runs/" + str(int(os.environ["GITHUB_RUN_ID"])))
+    require(current["event"] == event and current["head_branch"] == branch)
+    runs = api(f"runs?branch={branch}&event={event}&per_page=100")["workflow_runs"]
+    previous = sorted((r for r in runs if r["workflow_id"] == current["workflow_id"]
+                       and r["run_number"] < current["run_number"]),
+                      key=lambda r: r["run_number"], reverse=True)
+    # A new branch or first scheduled run starts a separate chain.
+    if not previous:
+        require(len(runs) < 100)
+        return
+    for run in previous[:5]:
+        trusted(run, WORKER, current["workflow_id"], branch, {event})
+        require(run["run_attempt"] == 1)
+        items = artifacts(run)
+        for phase in ("result", "checkpoint"):
+            key = f"worker-{phase}-{run['id']}-1"
+            if key in items:
+                state = member(items[key], run, "state.json")
+                require(state["run"] == str(run["id"]))
+                (ROOT / "state.json").write_text(json.dumps(state))
+                print("Restored", phase, "from", int(run["id"]))
+                return
+        require(run["conclusion"] in ("failure", "cancelled", "skipped"))
+    raise ValueError("no recoverable checkpoint")
+
+
+def main():
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    evidence = ROOT / "input.json"
+    evidence.unlink(missing_ok=True)
+    if os.getenv("GITHUB_ACTIONS"):
+        restore()
+    try:
+        evidence.write_text(json.dumps(coverage()))
+    except Exception:
+        print("Coverage unavailable. Record an unverified attempt.")
+        if not os.getenv("GITHUB_ACTIONS"):
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit("State provenance unavailable. Stopping before selection.")

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "repository": "hoomanfinder-pixel/Hooman-finder",
+  "repositoryId": 1120202596,
+  "workflowId": 433243129,
+  "allowed": { "HF-005": "coverage", "HF-007": "scenario-audit" },
+  "maxAttemptsPerSnapshot": 2,
+  "maxHistory": 90,
+  "maxAgeHours": 192,
+  "modelBudgetCents": 0,
+  "modelEnabled": false,
+  "deadlineSeconds": 30
+}

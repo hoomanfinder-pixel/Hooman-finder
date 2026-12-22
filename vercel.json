@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "inventory/phase1-review": false, "reliability/verified-containment": false, "ops/isolated-worker-v1": false } },
   "cleanUrls": true,
   "crons": [{ "path": "/api/rescuegroups-sync-backstop", "schedule": "17 13 * * *" }],
   "rewrites": [
