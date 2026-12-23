@@ -31,7 +31,7 @@ class ArtifactTests(unittest.TestCase):
 
     def restore(self, branch=c.BRANCH, event="push"):
         current = {**self.run, "id":18, "run_number":2, "event":event}
-        responses = [current, {"workflow_runs":[current, self.run]},
+        responses = [current, {"total_count":2, "workflow_runs":[current, self.run]},
                      {"total_count":1, "artifacts":[self.item]}, self.data]
         with patch.dict(os.environ, GITHUB_REF_NAME=branch, GITHUB_RUN_ID="18", GITHUB_RUN_ATTEMPT="1"), \
              patch.object(c, "ROOT", self.root), patch.object(c, "api", side_effect=responses):
@@ -74,6 +74,73 @@ class ArtifactTests(unittest.TestCase):
         result = {"total_count":2, "artifacts":[self.item, self.item]}
         with patch.object(c, "api", return_value=result), self.assertRaises(ValueError):
             c.artifacts(self.run)
+
+
+    def simulate_gap(self, failures, *, checkpoint=True, reserve="skipped", skipped=0, missing=0):
+        # Exact reproducer: current 23, artifactless failures 22..18, checkpoint 17.
+        first = 18 if checkpoint else 17
+        current = dict(self.run, id=first+failures+skipped, run_number=first+failures+skipped-16)
+        runs = [current]
+        for rid in range(current["id"]-1, first-1, -1):
+            runs.append(dict(self.run, id=rid, run_number=rid-16,
+                             conclusion="skipped" if rid >= first+failures else "failure"))
+        if checkpoint:
+            runs.append(self.run)
+
+        def response(path, binary=False):
+            if path == f"runs/{current['id']}":
+                return current
+            if path.startswith("workflows/"):
+                page = int(path.split("&page=")[1]) if "&page=" in path else 1
+                return {"total_count":len(runs)+missing, "workflow_runs":runs[(page-1)*100:page*100]}
+            if path == "artifacts/3/zip" and binary:
+                return self.data
+            rid = int(path.split("/")[1])
+            if path.endswith("/artifacts"):
+                items = [self.item] if rid == 17 and checkpoint else []
+                return {"total_count":len(items), "artifacts":items}
+            if path.endswith("/attempts/1/jobs"):
+                steps = [{"name":"Reserve one task", "conclusion":reserve}]
+                return {"total_count":1, "jobs":[{"name":"review", "run_id":rid,
+                        "head_sha":self.run["head_sha"], "status":"completed",
+                        "conclusion":"failure", "steps":steps}]}
+            self.fail("Unexpected API request")
+
+        with patch.dict(os.environ, GITHUB_REF_NAME=c.BRANCH, GITHUB_RUN_ID=str(current["id"]),
+                        GITHUB_RUN_ATTEMPT="1"), patch.object(c, "ROOT", self.root), \
+             patch.object(c, "api", side_effect=response):
+            c.restore()
+        return (self.root / "state.json").exists()
+
+    def test_failed_first_collector_can_initialize_after_proved_skip(self):
+        self.assertFalse(self.simulate_gap(1, checkpoint=False))
+
+    def test_recover_beyond_previous_five_run_cutoff(self):
+        for size in (4,5,6):
+            with self.subTest(size=size):
+                self.assertTrue(self.simulate_gap(size))
+                self.assertEqual((self.root / "state.json").read_text(), '{"run": "17"}')
+
+    def test_missing_reserved_artifact_is_never_skipped(self):
+        for status in ("success", "failure", None):
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                self.simulate_gap(1, reserve=status)
+
+    def test_incomplete_history_cannot_initialize(self):
+        with self.assertRaises(ValueError):
+            self.simulate_gap(0, checkpoint=False, missing=1)
+
+    def test_page_past_skipped_runs_to_recover_previous_checkpoint(self):
+        self.assertTrue(self.simulate_gap(1, skipped=101))
+
+    def test_over_budget_history_never_resets_the_ledger(self):
+        for failures, skipped in [(20, 0), (0, 301)]:
+            with self.subTest(failures=failures, skipped=skipped), self.assertRaises(ValueError):
+                self.simulate_gap(failures, skipped=skipped)
+            self.assertFalse((self.root / "state.json").exists())
+
+    def test_true_first_run(self):
+        self.assertFalse(self.simulate_gap(0, checkpoint=False))
 
 
 if __name__ == "__main__":

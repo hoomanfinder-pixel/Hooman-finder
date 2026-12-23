@@ -90,25 +90,59 @@ def publication():
     return json.loads(raw)
 
 
+def never_reserved(run):
+    # A missing archive alone cannot distinguish an outage from a deleted reservation.
+    evidence = api(f"runs/{int(run['id'])}/attempts/1/jobs")
+    require(evidence["total_count"] == len(evidence["jobs"]) == 1)
+    job = evidence["jobs"][0]
+    require(job["name"] == "review" and job["run_id"] == run["id"] and
+            job["head_sha"] == run["head_sha"] and job["status"] == "completed" and
+            job["conclusion"] in ("failure", "cancelled"))
+    steps = [s for s in job["steps"] if s["name"] == "Reserve one task"]
+    require(len(steps) == 1 and steps[0]["conclusion"] == "skipped")
+
+
+def predecessors(current, branch):
+    # Read in descending order. Reject pagination shifts instead of silently changing chains.
+    workflow = int(current["workflow_id"])
+    total = None
+    seen = set()
+    last_number = None
+    for page in range(1, 4):
+        listing = api(f"workflows/{workflow}/runs?branch={branch}&per_page=100&page={page}")
+        if total is None:
+            total = listing["total_count"]
+        rows = listing["workflow_runs"]
+        require(total == listing["total_count"] and len(rows) == min(100, total - len(seen)))
+        for run in rows:
+            require(run["workflow_id"] == workflow and run["head_branch"] == branch and
+                    run["id"] not in seen and (last_number is None or run["run_number"] < last_number))
+            seen.add(run["id"])
+            last_number = run["run_number"]
+            if run["run_number"] >= current["run_number"]:
+                continue
+            require(current["id"] in seen)
+            yield run
+        if len(seen) == total:
+            require(current["id"] in seen)
+            return
+    raise ValueError("history review required")
+
+
 def restore():
     branch = os.environ["GITHUB_REF_NAME"]
     require(branch in (BRANCH, "main") and os.environ["GITHUB_RUN_ATTEMPT"] == "1")
     events = {"push"} if branch == BRANCH else {"schedule", "workflow_run"}
     current = api("runs/" + str(int(os.environ["GITHUB_RUN_ID"])))
     require(current["event"] in events and current["head_branch"] == branch)
-    workflow = int(current["workflow_id"])
-    runs = api(f"workflows/{workflow}/runs?branch={branch}&per_page=100")["workflow_runs"]
-    previous = sorted((r for r in runs if r["workflow_id"] == current["workflow_id"]
-                       and r["run_number"] < current["run_number"] and r["conclusion"] != "skipped"),
-                      key=lambda r: r["run_number"], reverse=True)
-    # A new branch or first scheduled run starts a separate chain.
-    if not previous:
-        require(len(runs) < 100 and any(r["id"] == current["id"] for r in runs))
-        return
-    for run in previous[:5]:
+    reviewed = 0
+    for run in predecessors(current, branch):
         trusted(run, WORKER, current["workflow_id"], branch, events)
-        # Re-running an old job must not hide the original artifact.
         require(run["run_attempt"] >= 1)
+        if run["conclusion"] == "skipped" and run["run_attempt"] == 1:
+            continue
+        reviewed += 1
+        require(reviewed <= 20)
         items = artifacts(run)
         for phase in ("result", "checkpoint"):
             key = f"worker-{phase}-{run['id']}-1"
@@ -120,7 +154,8 @@ def restore():
                 print("Restored", phase, "from", int(run["id"]))
                 return
         require(run["conclusion"] in ("failure", "cancelled"))
-    raise ValueError("no recoverable checkpoint")
+        never_reserved(run)
+    # Only a complete chain without any prior reservation can bootstrap.
 
 
 def main():
