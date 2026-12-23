@@ -1,0 +1,59 @@
+name: Deliver operations notice
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        required: true
+        type: string
+      totals:
+        required: true
+        type: string
+
+permissions:
+  issues: write
+
+jobs:
+  notify:
+    if: github.repository == 'hoomanfinder-pixel/Hooman-finder' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    concurrency:
+      group: operations-notice-${{ inputs.kind }}
+      cancel-in-progress: false
+    steps:
+      # No checkout, secrets, downloads, or interpolation of inputs into code.
+      - name: Notify the repository owner
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          KIND: ${{ inputs.kind }}
+          TOTALS: ${{ inputs.totals }}
+        with:
+          script: |
+            const { KIND, TOTALS } = process.env;
+            const repo = context.repo;
+            const weekly = KIND === "weekly";
+            if (repo.owner !== "hoomanfinder-pixel" || repo.repo !== "Hooman-finder" ||
+                !Number.isSafeInteger(context.runId) || context.runId < 1 ||
+                !(weekly ? /^(0|[1-9][0-9]{0,2}),(0|[1-9][0-9]{0,2})$/.test(TOTALS)
+                         : KIND === "recovery" && /^[1-9][0-9]{0,2}$/.test(TOTALS))) {
+              throw Error("Invalid notification input");
+            }
+            const title = weekly ? "Hooman Finder weekly briefing" : "Hooman Finder recovery updates";
+            const url = "https://github.com/hoomanfinder-pixel/Hooman-finder/actions/runs/" + context.runId;
+            const [contained,recovered] = TOTALS.split(",").map(Number);
+            const body = weekly
+              ? `@hoomanfinder-pixel — [Weekly digest](${url}) · Sources with acknowledged repeats ${contained} · Sources recovered ${recovered}.`
+              : `@hoomanfinder-pixel — [Recovery confirmed](${url}).`;
+            const {data} = await github.rest.issues.listForRepo({...repo, state:'open', creator:'github-actions[bot]', per_page:100});
+            const thread = data.find(issue => issue.user?.login === 'github-actions[bot]' && !issue.pull_request && issue.title === title);
+            if (!thread) {
+              await github.rest.issues.create({...repo, title, body});
+            } else {
+              const params = {...repo, issue_number: thread.number};
+              if (thread.body === body) return;
+              const comments = await github.rest.issues.listComments({...params, per_page:100, page: Math.max(1, Math.ceil(thread.comments / 100))});
+              if (!comments.data.some(c => c.user.login === 'github-actions[bot]' && c.body === body)) {
+                await github.rest.issues.createComment({...params, body});
+              }
+            }

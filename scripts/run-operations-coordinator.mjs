@@ -1,3 +1,5 @@
+import { readPublic } from "./publicContainment.mjs";
+import { applyIncidentPolicy, weeklyTotals } from "./productionIncidents.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
@@ -63,9 +65,9 @@ const artifacts = verifyRequiredArtifacts({
   state: readJson(args.state),
   daily: readJson(args.daily),
 }, provenance, args["provenance-required"]);
-const report = mode === "weekly"
-  ? buildWeeklyFounderBriefing({ dailyReport: artifacts.daily, coverage: artifacts.coverage, now, runId })
-  : buildOperationsReport({
+const gate = mode === "daily" && args.incidents === "production";
+async function dailyReport() {
+  const report = buildOperationsReport({
     now, runId, mode,
     sync: artifacts.sync,
     enrichment: artifacts.enrichment,
@@ -74,6 +76,26 @@ const report = mode === "weekly"
     coverage: artifacts.coverage,
     previousState: artifacts.state,
   });
+  if (!gate) return report;
+  const snapshot = await readPublic(process.env).catch(() => null);
+  const meta = provenance?.sources;
+  const trusted = args["provenance-required"]?.split(",") || [];
+  const verified = (key, id) => trusted.includes(key) && typeof id === "string" &&
+    id === meta?.[key]?.run_id && meta[key].default_branch === "main" &&
+    report.inputs[key === "sync" ? "inventory" : "coordinator_state"] === "current";
+  const sync = verified("sync", artifacts.sync?.run_id) &&
+    artifacts.sync.repository === process.env.GITHUB_REPOSITORY &&
+    artifacts.sync.head_sha === meta.sync.head_sha && artifacts.sync.run_attempt === meta.sync.run_attempt ? artifacts.sync : null;
+  applyIncidentPolicy(report, { snapshot, sync, previousState: verified("state", artifacts.state?.last_run_id) ? artifacts.state : null,
+    monitoring: report.inputs.monitoring === "current" ? artifacts.monitoring : null,
+    now: Date.now(), runId, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+    acknowledgements: process.env.MONITOR_ACKNOWLEDGEMENTS });
+  return report;
+}
+
+const report = mode === "weekly"
+  ? buildWeeklyFounderBriefing({ dailyReport: artifacts.daily, coverage: artifacts.coverage, now, runId })
+  : await dailyReport();
 
 const summary = renderOperationsSummary(report);
 const output = path.resolve(args.output || "operations-output");
@@ -84,3 +106,15 @@ fs.writeFileSync(path.join(output, "report.md"), `${summary}\n`, { mode: 0o600 }
 fs.chmodSync(path.join(output, "report.md"), 0o600);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
 process.stdout.write(`${summary}\n`);
+
+if (gate) {
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, "recoveries=" + report.incidents.recoveries.length + "\n");
+  }
+  if (report.incidents.alert !== false) process.exitCode = 1;
+}
+
+if (mode === "weekly" && args.digest === "weekly" && process.env.GITHUB_OUTPUT) {
+  const totals = weeklyTotals(artifacts.daily, Date.now());
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, "totals=" + totals + "\n");
+}
