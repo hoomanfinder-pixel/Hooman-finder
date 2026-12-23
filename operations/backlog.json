@@ -16,7 +16,7 @@
   {
     "id":"HF-003", "priority":3, "type":"engineering", "depends":[], "status":"blocked",
     "title":"Verify unattended cloud engineering",
-    "evidence":"Actions supports deterministic checks. No confirmed managed coding environment.",
+    "evidence":"Actions supports deterministic checks. A one-shot synthetic Codex Cloud proposal succeeded. Recurring cloud coding is unverified.",
     "approval":"Lauren must approve a credential-free coding sandbox with included usage and review-only output.",
     "done":"Produce and test an isolated patch without local compute or production access."
   },
@@ -56,7 +56,7 @@
   {
     "id":"HF-009", "priority":9, "type":"engineering", "depends":["HF-003"], "status":"blocked",
     "title":"Test UX and accessibility improvements",
-    "evidence":"Account for the touch target measurement fix in #44.",
+    "evidence":"Synthetic toggle proposal reviewed in e2e/worker-accessibility.spec.js. Product changes remain gated.",
     "approval":"Isolated coding environment required. Production changes require Lauren.",
     "done":"Provide a fixture-backed accessibility patch with keyboard and mobile browser tests."
   },
@@ -80,5 +80,11 @@
     "evidence":"No approved research executor attached.",
     "approval":"Research executor pending. Lauren must approve experiments and costs.",
     "done":"Compare operating costs and adoption-safe options with cited evidence."
+  },
+  {
+    "id":"HF-013", "priority":8, "type":"inventory-trend", "depends":["HF-005"], "status":"ready",
+    "title":"Compare published inventory with the last verified weekly audit",
+    "evidence":"Only the public counts and timestamp in main's generated platform stats.",
+    "approval":null, "done":"Report count changes on new evidence and refresh once per UTC day with a fresh publication."
   }
 ]

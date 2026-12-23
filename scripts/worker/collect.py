@@ -1,4 +1,5 @@
 """Read only named JSON members of GitHub artifacts. Never extract archive paths."""
+import base64
 import hashlib
 import io
 import json
@@ -39,7 +40,9 @@ def trusted(run, workflow, workflow_id, branch, events):
 def artifacts(run):
     result = api(f"runs/{int(run['id'])}/artifacts")
     require(result["total_count"] == len(result["artifacts"]) <= 10)
-    return {item["name"]: item for item in result["artifacts"]}
+    items = {item["name"]: item for item in result["artifacts"]}
+    require(len(items) == result["total_count"])
+    return items
 
 
 def member(item, run, name):
@@ -73,14 +76,28 @@ def coverage():
     return dict(metadata=meta, report=member(item, run, "report.json"))
 
 
+def publication():
+    # A fixed, public main-branch path. Never evaluate a branch, URL or command from evidence.
+    path = "src/generated/platform-stats.json"
+    result = subprocess.run(["gh", "api", "--hostname", "github.com",
+                             f"repos/{REPO}/contents/{path}?ref=main"],
+                            check=True, timeout=12, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    require(len(result.stdout) <= 16384)
+    item = json.loads(result.stdout)
+    require(item["path"] == path and item["type"] == "file" and item["encoding"] == "base64")
+    raw = base64.b64decode(item["content"].replace("\n", ""), validate=True)
+    require(len(raw) == item["size"] <= 1024)
+    return json.loads(raw)
+
+
 def restore():
     branch = os.environ["GITHUB_REF_NAME"]
     require(branch in (BRANCH, "main") and os.environ["GITHUB_RUN_ATTEMPT"] == "1")
-    event = "push" if branch == BRANCH else "schedule"
+    events = {"push"} if branch == BRANCH else {"schedule", "workflow_run"}
     current = api("runs/" + str(int(os.environ["GITHUB_RUN_ID"])))
-    require(current["event"] == event and current["head_branch"] == branch)
+    require(current["event"] in events and current["head_branch"] == branch)
     workflow = int(current["workflow_id"])
-    runs = api(f"workflows/{workflow}/runs?branch={branch}&event={event}&per_page=100")["workflow_runs"]
+    runs = api(f"workflows/{workflow}/runs?branch={branch}&per_page=100")["workflow_runs"]
     previous = sorted((r for r in runs if r["workflow_id"] == current["workflow_id"]
                        and r["run_number"] < current["run_number"] and r["conclusion"] != "skipped"),
                       key=lambda r: r["run_number"], reverse=True)
@@ -89,13 +106,14 @@ def restore():
         require(len(runs) < 100 and any(r["id"] == current["id"] for r in runs))
         return
     for run in previous[:5]:
-        trusted(run, WORKER, current["workflow_id"], branch, {event})
+        trusted(run, WORKER, current["workflow_id"], branch, events)
         # Re-running an old job must not hide the original artifact.
         require(run["run_attempt"] >= 1)
         items = artifacts(run)
         for phase in ("result", "checkpoint"):
             key = f"worker-{phase}-{run['id']}-1"
             if key in items:
+                require(phase == "result" or run["conclusion"] != "success")
                 state = member(items[key], run, "state.json")
                 require(state["run"] == str(run["id"]))
                 (ROOT / "state.json").write_text(json.dumps(state))
@@ -112,9 +130,14 @@ def main():
     if os.getenv("GITHUB_ACTIONS"):
         restore()
     try:
-        evidence.write_text(json.dumps(coverage()))
+        data = coverage()
+        try:
+            data["publication"] = publication()
+        except Exception:
+            print("Publication unavailable. Weekly audit remains independent.")
+        evidence.write_text(json.dumps(data))
     except Exception:
-        print("Coverage unavailable. Record an unverified attempt.")
+        print("Coverage or publication unavailable. Record an unverified attempt.")
         if not os.getenv("GITHUB_ACTIONS"):
             sys.exit(1)
 

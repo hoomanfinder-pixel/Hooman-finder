@@ -29,11 +29,11 @@ class ArtifactTests(unittest.TestCase):
                          workflow_run=dict(id=17, head_sha="a"*40, head_branch=c.BRANCH,
                                            repository_id=identity["id"], head_repository_id=identity["id"]))
 
-    def restore(self):
-        current = {**self.run, "id":18, "run_number":2}
+    def restore(self, branch=c.BRANCH, event="push"):
+        current = {**self.run, "id":18, "run_number":2, "event":event}
         responses = [current, {"workflow_runs":[current, self.run]},
                      {"total_count":1, "artifacts":[self.item]}, self.data]
-        with patch.dict(os.environ, GITHUB_REF_NAME=c.BRANCH, GITHUB_RUN_ID="18", GITHUB_RUN_ATTEMPT="1"), \
+        with patch.dict(os.environ, GITHUB_REF_NAME=branch, GITHUB_RUN_ID="18", GITHUB_RUN_ATTEMPT="1"), \
              patch.object(c, "ROOT", self.root), patch.object(c, "api", side_effect=responses):
             c.restore()
 
@@ -58,6 +58,22 @@ class ArtifactTests(unittest.TestCase):
         self.run["conclusion"] = "success"
         with self.assertRaises(ValueError):
             self.restore()
+
+    def test_main_schedule_and_evidence_runs_share_one_checkpoint_chain(self):
+        self.run.update(head_branch="main", event="schedule")
+        self.item["workflow_run"]["head_branch"] = "main"
+        self.restore("main", "workflow_run")
+        self.assertTrue((self.root / "state.json").is_file())
+
+    def test_missing_result_on_success_never_replays_checkpoint(self):
+        self.run["conclusion"] = "success"
+        with self.assertRaises(ValueError):
+            self.restore()
+
+    def test_duplicate_artifact_name_fails_closed(self):
+        result = {"total_count":2, "artifacts":[self.item, self.item]}
+        with patch.object(c, "api", return_value=result), self.assertRaises(ValueError):
+            c.artifacts(self.run)
 
 
 if __name__ == "__main__":

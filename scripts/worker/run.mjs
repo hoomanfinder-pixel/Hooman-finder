@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { initial, prepare, finish, readEvidence, check } from "./engine.mjs";
+import { initial, restore, prepare, finish, readEvidence, check } from "./engine.mjs";
 
 function read(name) {
   const stat = fs.lstatSync(name);
@@ -19,7 +19,7 @@ function main() {
   const run = process.env.GITHUB_RUN_ID || String(Date.now());
   const mode = process.argv[2] ?? "local";
   if (mode !== "local" && (!process.env.GITHUB_ACTIONS || !["prepare","finish"].includes(mode))) throw new Error();
-  const state = fs.existsSync("state.json") ? read("state.json") : initial();
+  const state = fs.existsSync("state.json") ? restore(read("state.json")) : initial();
   let data = null;
   try { data = readEvidence(read("input.json"), Date.now()); } catch { /* missing evidence */ }
   function persist() {

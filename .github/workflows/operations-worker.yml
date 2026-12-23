@@ -3,6 +3,10 @@ name: Isolated operations worker
 on:
   push:
     branches: [ops/isolated-worker-v1]
+  workflow_run:
+    workflows: ["Nationwide Matching Coverage Audit", "Sync RescueGroups Dogs"]
+    branches: [main]
+    types: [completed]
   schedule:
     - cron: "37 23 * * *"
 
@@ -20,7 +24,12 @@ jobs:
       github.repository_id == '1120202596' && github.event.repository.private == false &&
       github.run_attempt == '1' && !vars.HF_WORKER_STOP &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/ops/isolated-worker-v1') ||
-       (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.HF_WORKER_DAILY == 'approved-v1'))
+       (github.ref == 'refs/heads/main' && vars.HF_WORKER_DAILY == 'approved-v1' &&
+        (github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.id == 1120202596 &&
+          github.event.workflow_run.head_branch == 'main' &&
+          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')))))
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:

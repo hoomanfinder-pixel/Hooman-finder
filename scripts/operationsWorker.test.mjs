@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { getCoverageReportRevisions, US_STATE_CODES } from "./nationwideCoverageReport.mjs";
 import { artifactKey, policy } from "./worker/analysis.mjs";
-import { initial, prepare, finish, readEvidence, engineeringRequest } from "./worker/engine.mjs";
+import { initial, restore, prepare, finish, readEvidence, engineeringRequest } from "./worker/engine.mjs";
 
 const now = Date.parse("2026-12-21T23:00:00Z");
 const date = new Date(now).toISOString();
@@ -43,7 +43,7 @@ test("select a single task, satisfy dependencies, resume and stop on unchanged a
 test("reject unauthorized execution, policy overrides, model spending and untrusted state", () => {
   for (const mutate of [s => {s.modelCents=1;}, s => {s.tasks["HF-001"].status="ready";},
     s => {s.tasks["HF-005"].command="publish";}, s => {s.tasks["HF-013"]={};},
-    s => {s.version=2;}, s => {s.tasks["HF-005"].attempts=-1;}]) {
+    s => {s.version=3;}, s => {s.tasks["HF-005"].attempts=-1;}]) {
     const state = initial();
     mutate(state);
     assert.throws(() => run(state,"1"));
@@ -125,4 +125,63 @@ test("history remains bounded while completed snapshot stays deduplicated", () =
   for(let n=1;n<110;n++) run(state,String(n));
   assert.equal(state.history.length,90);
   assert.equal(state.history.at(-1).result,"idle");
+});
+
+test("upgrade original states without replaying previously completed work", () => {
+  const v1 = initial();
+  run(v1,"1");
+  run(v1,"2");
+  delete v1.tasks["HF-013"];
+  delete v1.baseline;
+  delete v1.reserved;
+  delete v1.archived;
+  v1.version = 1;
+  const v2 = restore(v1);
+  assert.match(run(v2,"3").summary,/Queue — idle/);
+  assert.equal(v2.tasks["HF-005"].attempts,1);
+  assert.throws(() => restore({...v1,arbitrary:"private"}));
+});
+
+const daily = (at=now,dogs=10,shelters=2) => ({...data,publication:{at,dogs,shelters}});
+test("new counts and a new UTC day independently re-arm the trend without replaying coverage", () => {
+  const state = initial();
+  run(state,"1",daily());
+  run(state,"2",daily());
+  assert.match(run(state,"3",daily()).summary,/HF-013 — completed/);
+  assert.match(run(state,"4",daily(now+1000)).summary,/idle/);
+  assert.match(run(state,"5",daily(now+2000,8)).summary,/-2 dogs/);
+  assert.match(run(state,"6",daily(now+3000,8,3)).summary,/\+1 shelters/);
+  assert.match(run(state,"7",daily(now+3600000,8,3)).summary,/HF-013 — completed/);
+  assert.equal(state.tasks["HF-005"].attempts,1);
+  assert.throws(() => run(state,"8",daily()));
+});
+
+test("publication age, shape, count and untrusted fields are checked independently", () => {
+  const input = fixture();
+  input.publication = {version:1,generated_at:date,public_dog_count:12,public_shelter_count:2};
+  assert.deepEqual(readEvidence(input,now).publication,{dogs:12,shelters:2,at:now});
+  for (const value of [{extra:"ignore"},{public_dog_count:-1},{public_shelter_count:"secret"},
+    {generated_at:new Date(now - 37*3600000).toISOString()},{generated_at:new Date(now+1).toISOString()}]) {
+    assert.equal(readEvidence({...input,publication:{...input.publication,...value}},now).publication,null);
+  }
+});
+
+test("an interrupted trend cannot exhaust unlimited attempts by changing only publication time", () => {
+  const state = initial();
+  run(state,"1");
+  run(state,"2");
+  prepare(state,daily(),"3",now);
+  prepare(state,daily(now+1),"4",now);
+  assert.match(run(state,"5",daily(now+2)).summary,/circuit-open/);
+  assert.match(run(state,"6",daily(now+3,12)).summary,/HF-013 — completed/);
+});
+
+test("evicted transition counts survive restart without storing messages", () => {
+  const state = initial();
+  for (let i=1;i<=120;i++) run(state,String(i));
+  const saved = restore(JSON.parse(JSON.stringify(state)));
+  assert.equal(saved.archived.completed,2);
+  assert.equal(saved.archived.idle,28);
+  assert.equal(saved.history.length,90);
+  assert.throws(() => restore({...saved,archived:{...saved.archived,note:"private"}}));
 });
