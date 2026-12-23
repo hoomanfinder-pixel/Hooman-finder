@@ -37,7 +37,7 @@ function addIssue(issues, issue) {
   issues.set(issue.id, issue);
 }
 
-function sourceIssueId(source) {
+export function sourceIssueId(source) {
   return `inventory-source:${slug(source.source)}`;
 }
 
@@ -359,6 +359,26 @@ function markdownText(value) {
     .replace(/[\\`*_{}\[\]()<>#+.!|~-]/g, "\\$&");
 }
 
+function incidentSummary(report) {
+  if (!report.incidents) return [];
+  const { classification, reasons, recoveries, public_check: proof } = report.incidents;
+  if (report.mode === "weekly") {
+    if (report.daily_report_status !== "current") return ["Source digest unavailable. Daily evidence expired.", ""];
+    const events = report.state.notification_history.weekly.filter(x =>
+      Date.parse(report.generated_at) - Date.parse(x.at) <= 7 * DAY_MS);
+    return ["## Source digest for the past seven days", "",
+      ...new Set(events.map(x => "- " + markdownText(x.name) + " — " + markdownText(x.event))),
+      ...(events.length ? [] : ["No verified repeats or recoveries recorded."]), ""];
+  }
+  return ["## Production status — " + markdownText(classification), "",
+    "Immediate alert — " + (report.incidents.alert ? reasons.map(markdownText).join(", ") : "none"),
+    proof ? "Anonymous listings checked " + proof.rows + ", stale " + proof.stale +
+      ", sitemap differences " + proof.sitemap.reduce((n,s) => n + s.extra + s.missing, 0) + "." : "Public containment unverified.",
+    ...recoveries.map(name => "- Recovered — " + markdownText(name)),
+    ...(classification === "contained" ? report.state.notification_history.open.map(x =>
+      "- " + markdownText(x.name) + (x.acknowledged ? " — acknowledged, weekly digest" : " — acknowledgement ID " + x.ack)) : []), ""];
+}
+
 export function renderOperationsSummary(report) {
   const weekly = report.mode === "weekly";
   const lines = [
@@ -366,6 +386,7 @@ export function renderOperationsSummary(report) {
     "",
     `Generated ${report.generated_at}. This coordinator is deterministic and read-only; it does not retry providers, publish inventory, spend on AI, or change source states.`,
     "",
+    ...incidentSummary(report),
     "## Input status",
     "",
     `- Inventory sync: ${markdownText(inputLabel(report.systems.inventory))} — outcome ${markdownText(report.systems.inventory.run_outcome)}; ${report.systems.inventory.enabled_sources === null && report.systems.inventory.status !== "current" ? "source counts unavailable" : `${report.systems.inventory.successful_sources}/${report.systems.inventory.enabled_sources} enabled sources succeeded; ${report.systems.inventory.failed_sources} need review; ${report.systems.inventory.disabled_sources} intentionally disabled`}.`,

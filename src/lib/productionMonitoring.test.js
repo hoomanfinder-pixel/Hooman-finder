@@ -247,7 +247,7 @@ test("monitoring request policy blocks GA4 and every production write method", (
   assert.equal(classifyMonitoringRequest("https://project.supabase.co/rest/v1/dogs", "GET"), "allow");
 });
 
-test("production monitoring workflow is daily, manual, read-only, and secret-free", () => {
+test("production checks stay read-only and use only the public client configuration", () => {
   const workflow = fs.readFileSync(".github/workflows/production-monitoring.yml", "utf8");
   assert.equal((workflow.match(/\bcron:/g) || []).length, 1);
   assert.match(workflow, /workflow_dispatch:/);
@@ -255,5 +255,7 @@ test("production monitoring workflow is daily, manual, read-only, and secret-fre
   assert.match(workflow, /runs-on: ubuntu-latest/);
   assert.match(workflow, /npm ci/);
   assert.match(workflow, /playwright install --with-deps chromium/);
-  assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|VERCEL_TOKEN|secrets\./);
+  assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|VERCEL_TOKEN/);
+  assert.deepEqual(workflow.match(/secrets\.\w+/g), ["secrets.VITE_SUPABASE_URL", "secrets.VITE_SUPABASE_ANON_KEY"]);
+  assert.doesNotMatch(workflow.split("  recovery:")[0], /: write/);
 });

@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   audit:
+    outputs:
+      totals: ${{ steps.weekly-operations.outputs.totals }}
     name: Read-only nationwide coverage report
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -140,7 +142,7 @@ jobs:
             for (const run of data.workflow_runs || []) {
               if (run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
               if (String(run.path || '').split('@')[0] !== '.github/workflows/production-monitoring.yml') continue;
-              if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+              if (run.head_repository?.id !== repositoryId) break;
               if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
               const result = await github.rest.actions.listWorkflowRunArtifacts({
                 owner: context.repo.owner,
@@ -149,10 +151,10 @@ jobs:
                 per_page: 100,
               });
               const suffix = `${run.id}-${run.run_attempt}`;
-              const artifact = (result.data.artifacts || []).find((item) => !item.expired && item.name.startsWith('operations-coordinator-') && item.name.endsWith(suffix) && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
-              if (!artifact) continue;
+              const artifact = (result.data.artifacts || []).find((item) => !item.expired && item.name === 'operations-coordinator-' + suffix && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
+              if (!artifact) break;
               const artifactRun = artifact.workflow_run;
-              if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+              if (!artifactRun || ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) break;
               found = {
                 run_id: String(run.id), artifact_name: artifact.name,
                 provenance: {
@@ -275,6 +277,7 @@ jobs:
           --provenance=operations-input/provenance.json
           --provenance-required=daily
           --output=weekly-operations-output
+          --digest=weekly
 
       - name: Upload weekly founder briefing
         if: always()
@@ -296,3 +299,15 @@ jobs:
       - name: Fail visibly when inventory is unverified
         if: always() && (steps.audit.outcome == 'failure' || steps.audit.outputs.verification_status != 'verified')
         run: exit 1
+
+  deliver:
+    needs: audit
+    if: >-
+      always() && !cancelled() && github.event_name == 'schedule' &&
+      github.repository == 'hoomanfinder-pixel/Hooman-finder' && github.ref == 'refs/heads/main'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/notify-operations.yml
+    with:
+      kind: weekly
+      totals: ${{ needs.audit.outputs.totals }}
