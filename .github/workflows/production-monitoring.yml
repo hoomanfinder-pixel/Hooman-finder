@@ -18,12 +18,16 @@ jobs:
   monitor:
     name: Production adoption journey and freshness
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 17
+    outputs:
+      recoveries: ${{ steps.operations-coordinator.outputs.recoveries }}
     env:
       MONITOR_BASE_URL: https://hoomanfinder.com
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v5
@@ -58,14 +62,14 @@ jobs:
             for (const run of data.workflow_runs || []) {
               if (run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
               if (String(run.path || '').split('@')[0] !== '.github/workflows/sync-rescuegroups-dogs.yml') continue;
-              if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+              if (run.head_repository?.id !== repositoryId) continue;
               if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
               const result = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: run.id, per_page: 100 });
               const artifactName = `rescuegroups-sync-status-${run.id}-${run.run_attempt}`;
               const artifact = (result.data.artifacts || []).find((item) => item.name === artifactName && !item.expired && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
               if (!artifact) continue;
               const artifactRun = artifact.workflow_run;
-              if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+              if (!artifactRun || ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
               found = {
                 workflow_file: 'sync-rescuegroups-dogs.yml', workflow_id: String(run.workflow_id),
                 repository: `${context.repo.owner}/${context.repo.repo}`, repository_id: repositoryId, head_repository_id: run.head_repository?.id || repositoryId,
@@ -120,7 +124,7 @@ jobs:
               for (const run of data.workflow_runs || []) {
                 if (String(run.id) === String(skipRunId) || run.status !== 'completed' || run.head_branch !== defaultBranch || run.repository?.id !== repositoryId) continue;
                 if (String(run.path || '').split('@')[0] !== `.github/workflows/${workflowFile}`) continue;
-                if (run.head_repository?.id && run.head_repository.id !== repositoryId) continue;
+                if (run.head_repository?.id !== repositoryId) continue;
                 if (!['schedule', 'workflow_dispatch'].includes(run.event)) continue;
                 const result = await github.rest.actions.listWorkflowRunArtifacts({
                   owner: context.repo.owner,
@@ -129,10 +133,16 @@ jobs:
                   per_page: 100,
                 });
                 const suffix = `${run.id}-${run.run_attempt}`;
-                const artifact = (result.data.artifacts || []).find((item) => !item.expired && item.name.startsWith(prefix) && item.name.endsWith(suffix) && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
-                if (!artifact) continue;
+                const artifact = (result.data.artifacts || []).find((item) => !item.expired && (skipRunId ? item.name === prefix + suffix : item.name.startsWith(prefix) && item.name.endsWith(suffix)) && Number.isSafeInteger(item.size_in_bytes) && item.size_in_bytes <= 5242880);
+                if (!artifact) {
+                  if (skipRunId) break; // Never acknowledge against an older state after a missing run.
+                  continue;
+                }
                 const artifactRun = artifact.workflow_run;
-                if (artifactRun && ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id && artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) continue;
+                if (!artifactRun || ((artifactRun.id ?? artifactRun.run_id) !== run.id || artifactRun.repository_id !== repositoryId || artifactRun.head_repository_id !== repositoryId || artifactRun.head_branch !== defaultBranch || artifactRun.head_sha !== run.head_sha)) {
+                  if (skipRunId) break;
+                  continue;
+                }
                 return {
                   run_id: String(run.id), artifact_name: artifact.name,
                   provenance: {
@@ -214,7 +224,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SYNC_STATUS_ARTIFACT: monitoring-input/rescuegroups-sync-status.json
-        run: npm run monitor:production
+        run: npm run monitor:production -- --defer-source-alerts
 
       - name: Add monitoring report to run summary
         if: always()
@@ -237,11 +247,15 @@ jobs:
 
       - name: Run deterministic daily operations coordinator
         id: operations-coordinator
-        if: always()
-        continue-on-error: true
+        if: always() && !cancelled()
+        timeout-minutes: 2
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          MONITOR_ACKNOWLEDGEMENTS: ${{ vars.MONITOR_ACKNOWLEDGEMENTS }}
         run: >-
           node scripts/run-operations-coordinator.mjs
-          --mode=daily
+          --mode=daily --incidents=production
           --sync=monitoring-input/rescuegroups-sync-status.json
           --enrichment=operations-input/enrichment/ai-enrichment-status.json
           --logos=operations-input/logos/shelter-logo-status.json
@@ -254,7 +268,6 @@ jobs:
 
       - name: Upload daily operations report and bounded queue state
         if: always()
-        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: operations-coordinator-${{ github.run_id }}-${{ github.run_attempt }}
@@ -262,10 +275,18 @@ jobs:
             operations-output/report.json
             operations-output/report.md
             operations-output/state.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 90
 
-      - name: Note coordinator failure without changing monitor outcome
-        if: always() && steps.operations-coordinator.outcome != 'success'
-        continue-on-error: true
-        run: echo 'Operations coordinator failed; its failure is recorded here without changing the existing monitoring result.' >> "$GITHUB_STEP_SUMMARY"
+  recovery:
+    needs: monitor
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      github.repository == 'hoomanfinder-pixel/Hooman-finder' &&
+      needs.monitor.outputs.recoveries != '' && needs.monitor.outputs.recoveries != '0'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/notify-operations.yml
+    with:
+      kind: recovery
+      totals: ${{ needs.monitor.outputs.recoveries }}
