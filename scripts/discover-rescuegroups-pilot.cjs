@@ -267,6 +267,7 @@ function createFeedClient({ fetchImpl = fetch, apiKey, config = parseOptions(), 
       let pages = 1;
       let advertisedCount = null;
       let fetchedCount = 0;
+      const seen = new Set();
       for (let page = 1; page <= pages; page += 1) {
         const json = await fetchPage(page);
         if (page === 1) {
@@ -275,6 +276,19 @@ function createFeedClient({ fetchImpl = fetch, apiKey, config = parseOptions(), 
           if (pages > config.maxRequests) throw new DiscoveryError("request_limit", "pagination", { requests, retryCount: retries });
         } else if (Number(json.meta.pages) !== pages || Number(json.meta.count) !== advertisedCount) {
           throw new DiscoveryError("incomplete_snapshot", "pagination", { requests, retryCount: retries });
+        }
+        if (config.strictPagination) {
+          const expected = Math.min(PAGE_SIZE, advertisedCount - fetchedCount);
+          if (json.errors || json.meta.pageReturned !== page || json.meta.limit !== PAGE_SIZE ||
+              json.meta.countReturned !== json.data.length || json.data.length !== expected ||
+              pages !== Math.max(1, Math.ceil(advertisedCount / PAGE_SIZE))) {
+            throw new DiscoveryError("incomplete_snapshot", "pagination");
+          }
+          for (const animal of json.data) {
+            const id = clean(animal?.id);
+            if (!id || seen.has(id)) throw new DiscoveryError("incomplete_snapshot", "pagination");
+            seen.add(id);
+          }
         }
         fetchedCount += json.data.length;
         fs.writeFileSync(path.join(snapshotDir, `${String(page).padStart(4, "0")}.json`), JSON.stringify(json), { mode: 0o600 });

@@ -240,10 +240,11 @@ function buildReport(selection, fetched, shelters, existingDogs, now = new Date(
   };
 }
 
-async function runDryRun({ selection, env = process.env, now = Date.now(), createDbClient = createClient, fetchRoster = fetchDogsForRescue, outputPath = OUTPUT } = {}) {
+async function runDryRun({ selection, env = process.env, now = Date.now(), createDbClient = createClient, fetchRoster = fetchDogsForRescue, outputPath = OUTPUT, inspectOnly = false } = {}) {
   const selectionInfo = validateSelection(selection, { now });
   const authorization = verifyRescueGroupsAuthorization(env, selectionInfo.organizationIds, now, "dry-run");
-  for (const key of ["RESCUEGROUPS_API_KEY", "VITE_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
+  const databaseKey = inspectOnly ? "INVENTORY_READ_KEY" : "SUPABASE_SERVICE_ROLE_KEY";
+  for (const key of ["RESCUEGROUPS_API_KEY", "VITE_SUPABASE_URL", databaseKey]) {
     if (!env[key]) fail(`missing_configuration_${key.toLowerCase()}`);
   }
   const privatePath = assertPrivateOutput(outputPath);
@@ -256,7 +257,7 @@ async function runDryRun({ selection, env = process.env, now = Date.now(), creat
   const boundedFetch = createBoundedFetch(originalFetch, { maxRequests, maxRuntimeMs, startedAt });
   global.fetch = boundedFetch;
   try {
-    const client = createDbClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    const client = createDbClient(env.VITE_SUPABASE_URL, env[databaseKey], {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: boundedFetch },
     });
@@ -304,6 +305,9 @@ async function runDryRun({ selection, env = process.env, now = Date.now(), creat
     if (report.summary.potential_duplicates > 0 || report.summary.shelter_ambiguities_or_conflicts > 0) fail("dry_run_collision_or_shelter_safety_gate_failed");
     if (report.summary.exact_expected_public_increase > MAX_CANDIDATE_DOGS) fail("dry_run_candidate_limit_exceeded");
     report.diagnostics = { request_count: boundedFetch.getRequestCount(), elapsed_ms: Date.now() - startedAt, maximum_requests: maxRequests, maximum_runtime_ms: maxRuntimeMs };
+    // The scheduled worker keeps rows in memory only. Never return a
+    // source-management qualification artifact from this path.
+    if (inspectOnly) return { fetched, existingDogs, diagnostics: report.diagnostics };
     fs.mkdirSync(path.dirname(privatePath), { recursive: true });
     fs.writeFileSync(privatePath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
     fs.chmodSync(privatePath, 0o600);

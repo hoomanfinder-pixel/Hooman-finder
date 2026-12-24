@@ -184,8 +184,15 @@ test("mobile-first homepage stays readable, accessible, and overflow-free across
     const headlineBox = await page.locator("#home-hero-title").boundingBox();
     const descriptionBox = await page.locator(".hf-editorial-description").boundingBox();
     expect(descriptionBox.y, `hero copy must clear the headline at ${viewport.width}px`).toBeGreaterThanOrEqual(headlineBox.y + headlineBox.height + 2);
-    const browseBox = await browseLink.boundingBox();
-    expect(browseBox.height, `browse link needs a 44px touch target at ${viewport.width}px`).toBeGreaterThanOrEqual(44);
+    // Chromium can report a 44px layout as 43.999969px in viewport coordinates.
+    // Keep the CSS minimum strict and also catch transforms that shrink the hit area.
+    const browseHeight = await browseLink.evaluate(link => ({
+      css: Number.parseFloat(getComputedStyle(link).height),
+      rendered: link.getBoundingClientRect().height,
+    }));
+    const touchTarget = `browse link needs a 44px touch target at ${viewport.width}px`;
+    expect(browseHeight.css, touchTarget).toBeGreaterThanOrEqual(44);
+    expect(browseHeight.rendered + 0.0001, touchTarget).toBeGreaterThanOrEqual(44);
     const ctaContrast = await primaryCta.evaluate((element) => {
       const luminance = (hex) => {
         const rgb = hex.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16) / 255);
