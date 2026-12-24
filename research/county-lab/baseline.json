@@ -1,0 +1,29 @@
+{
+  "slot": 0,
+  "observed": "2026-12-24T17:56:29.854388Z",
+  "legend": "data provided by permission of King County",
+  "sources": {
+    "MD": {
+      "images": 40,
+      "distinct_ids": 40,
+      "total": 40,
+      "present": 40,
+      "links": 40,
+      "status": "ok",
+      "oldest": "2026-12-24T17:00:36.647Z",
+      "newest": "2026-12-24T17:00:36.647Z"
+    },
+    "WA": {
+      "distinct_ids": 17,
+      "total": 17,
+      "present": 17,
+      "foster_general": 7,
+      "links": 17,
+      "general": 7,
+      "profiles": 10,
+      "status": "ok",
+      "oldest": "2026-12-24T17:48:11.292Z",
+      "newest": "2026-12-24T17:48:11.292Z"
+    }
+  }
+}
