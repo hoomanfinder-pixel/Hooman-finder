@@ -1,0 +1,90 @@
+[
+  {
+    "id":"HF-001", "priority":1, "type":"rollout", "depends":[], "status":"blocked",
+    "title":"Roll out verified containment and notifications",
+    "evidence":"#45 at 1cb4d30 passed hosted checks and remains open.",
+    "approval":"Lauren must approve merge and production rollout of #45.",
+    "done":"Verify containment, first alert, acknowledgement, recurrence, recovery and digest on main."
+  },
+  {
+    "id":"HF-002", "priority":4, "type":"integration", "depends":["HF-001"], "status":"blocked",
+    "title":"Integrate Inventory Agent",
+    "evidence":"#44 at cd7f84e passed hosted checks. Keep its two gates off.",
+    "approval":"Lauren must approve merge and separately approve the government survey.",
+    "done":"Retain all preview exclusions, pass combined tests and verify the disabled path."
+  },
+  {
+    "id":"HF-003", "priority":3, "type":"engineering", "depends":[], "status":"blocked",
+    "title":"Verify unattended cloud engineering",
+    "evidence":"Actions supports deterministic checks. A one-shot synthetic Codex Cloud proposal succeeded. Recurring cloud coding is unverified.",
+    "approval":"Lauren must approve a credential-free coding sandbox with included usage and review-only output.",
+    "done":"Produce and test an isolated patch without local compute or production access."
+  },
+  {
+    "id":"HF-004", "priority":2, "type":"provider-review", "depends":[], "status":"blocked",
+    "title":"Investigate the two contained source failures",
+    "evidence":"Review the Dec 21 Coordinator and authenticated complete-roster evidence privately.",
+    "approval":"Private provider review needs an authorized environment. Any retry or source change requires Lauren.",
+    "done":"Establish the cause for each source and verify visibility and reconciliation before proposing recovery."
+  },
+  {
+    "id":"HF-005", "priority":5, "type":"coverage", "depends":[], "status":"ready",
+    "title":"Refresh nationwide placement gaps",
+    "evidence":"Dec 17 baseline was 15 represented and 35 empty states.",
+    "approval":null, "done":"Reconcile all 50 states, quantify gaps and recommend permission checks for each fresh weekly snapshot."
+  },
+  {
+    "id":"HF-006", "priority":6, "type":"discovery", "depends":["HF-005","HF-002"], "status":"blocked",
+    "title":"Qualify alternative inventory sources",
+    "evidence":"Reuse #44 government aggregate scope and provider fixtures.",
+    "approval":"Lauren must authorize live discovery and any separate onboarding.",
+    "done":"Document permissions, duplicate exclusions, placement and incremental coverage without publication."
+  },
+  {
+    "id":"HF-007", "priority":7, "type":"scenario-audit", "depends":["HF-005"], "status":"ready",
+    "title":"Target improvements for underserved matching scenarios",
+    "evidence":"Use existing realistic profiles and production tiers only.",
+    "approval":null, "done":"Produce a ranked regression test plan per snapshot. Product changes require separate review."
+  },
+  {
+    "id":"HF-008", "priority":8, "type":"rights", "depends":[], "status":"blocked",
+    "title":"Resolve AI data-use permissions",
+    "evidence":"Enrichment remains disabled.",
+    "approval":"Lauren must approve any outreach, processing or reactivation.",
+    "done":"Record written processing scope, retention and revocation terms for each provider."
+  },
+  {
+    "id":"HF-009", "priority":9, "type":"engineering", "depends":["HF-003"], "status":"blocked",
+    "title":"Test UX and accessibility improvements",
+    "evidence":"Synthetic toggle proposal reviewed in e2e/worker-accessibility.spec.js. Product changes remain gated.",
+    "approval":"Isolated coding environment required. Production changes require Lauren.",
+    "done":"Provide a fixture-backed accessibility patch with keyboard and mobile browser tests."
+  },
+  {
+    "id":"HF-010", "priority":10, "type":"partnerships", "depends":["HF-006"], "status":"blocked",
+    "title":"Prepare shelter partnership opportunities",
+    "evidence":"Use permission-reviewed gaps only.",
+    "approval":"Lauren must approve outreach.",
+    "done":"Draft a qualified shortlist and unsent outreach copy."
+  },
+  {
+    "id":"HF-011", "priority":11, "type":"marketing", "depends":["HF-008"], "status":"blocked",
+    "title":"Prepare a marketing pipeline",
+    "evidence":"Keep Creative Studio separate.",
+    "approval":"Lauren must approve rights, automation and publication.",
+    "done":"Validate draft-only generation using cleared assets and expiry checks."
+  },
+  {
+    "id":"HF-012", "priority":12, "type":"research", "depends":[], "status":"blocked",
+    "title":"Research sustainable monetization",
+    "evidence":"No approved research executor attached.",
+    "approval":"Research executor pending. Lauren must approve experiments and costs.",
+    "done":"Compare operating costs and adoption-safe options with cited evidence."
+  },
+  {
+    "id":"HF-013", "priority":8, "type":"inventory-trend", "depends":["HF-005"], "status":"ready",
+    "title":"Compare published inventory with the last verified weekly audit",
+    "evidence":"Only the public counts and timestamp in main's generated platform stats.",
+    "approval":null, "done":"Report count changes on new evidence and refresh once per UTC day with a fresh publication."
+  }
+]

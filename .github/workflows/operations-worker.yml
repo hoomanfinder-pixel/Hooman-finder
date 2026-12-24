@@ -1,0 +1,82 @@
+name: Isolated operations worker
+
+on:
+  push:
+    branches: [ops/isolated-worker-v1]
+  workflow_run:
+    workflows: ["Nationwide Matching Coverage Audit", "Sync RescueGroups Dogs"]
+    branches: [main]
+    types: [completed]
+  schedule:
+    - cron: "37 23 * * *"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: isolated-operations-worker
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.repository_id == '1120202596' && github.event.repository.private == false &&
+      github.run_attempt == '1' && !vars.HF_WORKER_STOP &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/ops/isolated-worker-v1') ||
+       (github.ref == 'refs/heads/main' && vars.HF_WORKER_DAILY == 'approved-v1' &&
+        (github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.id == 1120202596 &&
+          github.event.workflow_run.head_branch == 'main' &&
+          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify safety and recovery tests
+        run: |
+          timeout 30 node --test scripts/operationsWorker.test.mjs
+          timeout 15 python3 -B scripts/worker/test_collect.py
+          echo 'Worker safety and recovery tests passed.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Restore progress and collect verified aggregate evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: timeout 90 python3 scripts/worker/collect.py
+      - name: Reserve one task
+        run: timeout 10 node scripts/worker/run.mjs prepare
+      - name: Persist reservation before execution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .worker/state.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Execute bounded report
+        id: execute
+        run: timeout 30 node scripts/worker/run.mjs finish
+      - name: Record daily report
+        if: always() && steps.execute.outcome != 'skipped'
+        run: |
+          if test -f .worker/report.md; then
+            cat .worker/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Interrupted. Check the reservation before the next attempt.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Preserve state including failed attempts
+        if: always() && steps.execute.outcome != 'skipped' && hashFiles('.worker/report.md') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .worker/state.json
+            .worker/report.md
+          if-no-files-found: error
+          retention-days: 90

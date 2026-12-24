@@ -35,3 +35,6 @@ rescuegroups-clean-dogs.json
 generate-dogs-sql.js
 insert-dogs.sql
 .claude/
+
+# Local read-only operations worker
+.worker/
