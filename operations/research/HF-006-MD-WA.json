@@ -1,0 +1,79 @@
+{
+  "task": "HF-006-MD-WA",
+  "legend": "data provided by permission of King County",
+  "evidence": {
+    "sources": [
+      {
+        "state": "MD",
+        "dataset": "e54u-qx42",
+        "metadata": "https://data.montgomerycountymd.gov/api/views/e54u-qx42.json",
+        "url": "https://data.montgomerycountymd.gov/resource/e54u-qx42.json?%24select=animalid%2Canimaltype%2Curl%2C%3Aupdated_at+as+refreshed&%24where=animaltype%3D%27DOG%27&%24order=animalid&%24limit=251",
+        "countUrl": "https://data.montgomerycountymd.gov/resource/e54u-qx42.json?%24select=count%28*%29+as+total&%24where=animaltype%3D%27DOG%27",
+        "terms": "https://data.montgomerycountymd.gov/terms-of-use",
+        "observed": "2026-12-24T17:45:31.146Z",
+        "updated": "2026-12-24T17:00:31.000Z",
+        "oldestRow": "2026-12-24T17:00:36.647Z",
+        "newestRow": "2026-12-24T17:00:36.647Z",
+        "licenseLabel": "PUBLIC_DOMAIN",
+        "table": 15128847,
+        "sha256": {
+          "before": "ed198bf4d0766fa11d5cc30795b80e93337583198ef73c415e11815e2ab4c52f",
+          "count": "757706282d495138cf1f3bf64a5bc1d517c473e16941247d9797bb6a0df80c4c",
+          "rows": "aa120ce749d82fd236d11b575cb82b6fa0a3483620467f60facf3cb243017326",
+          "after": "ed198bf4d0766fa11d5cc30795b80e93337583198ef73c415e11815e2ab4c52f"
+        },
+        "dogs": 40,
+        "profilePattern": 0,
+        "imageOnly": 40,
+        "generalPage": 0,
+        "other": 0,
+        "fosterGeneral": 0,
+        "independentlyVerifiedDestinations": 0,
+        "publishable": 0
+      },
+      {
+        "state": "WA",
+        "dataset": "yaai-7frk",
+        "metadata": "https://data.kingcounty.gov/api/views/yaai-7frk.json",
+        "url": "https://data.kingcounty.gov/resource/yaai-7frk.json?%24select=animal_id%2Canimal_type%2Crecord_type%2Clink%2Ccurrent_location%2C%3Aupdated_at+as+refreshed&%24where=animal_type%3D%27Dog%27+AND+record_type%3D%27ADOPTABLE%27&%24order=animal_id&%24limit=251",
+        "countUrl": "https://data.kingcounty.gov/resource/yaai-7frk.json?%24select=count%28*%29+as+total&%24where=animal_type%3D%27Dog%27+AND+record_type%3D%27ADOPTABLE%27",
+        "terms": "https://data.kingcounty.gov/terms",
+        "observed": "2026-12-24T17:45:34.350Z",
+        "updated": "2026-12-24T17:33:12.000Z",
+        "oldestRow": "2026-12-24T17:33:12.752Z",
+        "newestRow": "2026-12-24T17:33:12.752Z",
+        "licenseLabel": "PUBLIC_DOMAIN",
+        "table": 15257245,
+        "sha256": {
+          "before": "b5dc0bd01690752cb3023fa11f4bed0426d1b19cc14aea07cfaeea302a78b8b4",
+          "count": "2760f394544ed56f3e0c0b2422f98b45163440a483333a2db60fefc470adb241",
+          "rows": "07ca040d870151239f2e478ed8462b6d05edf9c45303338e6aa5e3e11f124f7d",
+          "after": "b5dc0bd01690752cb3023fa11f4bed0426d1b19cc14aea07cfaeea302a78b8b4"
+        },
+        "dogs": 17,
+        "profilePattern": 10,
+        "imageOnly": 0,
+        "generalPage": 7,
+        "other": 0,
+        "fosterGeneral": 7,
+        "independentlyVerifiedDestinations": 0,
+        "publishable": 0
+      }
+    ],
+    "requests": 8
+  },
+  "started": "2026-12-24T17:45:34.365082+00:00",
+  "provider": "codex-exec-cloud-plus",
+  "paidBudgetCents": 0,
+  "approval": "research only",
+  "advisory": {
+    "priority": "WA",
+    "reason": "WA has 10 of 17 dogs (58.8%) with individual HTTPS ID patterns and 7 (41.2%) with generic pages, all in the foster subset. MD has more dogs, but all 40 have only HTTP image links. WA offers the first opportunity to test individual destination classification. Availability and rights remain unverified.",
+    "marylandTest": "Give a synthetic dog an HTTP image link containing its exact ID and a recent feed refresh. Assert that the link remains image-only, the profile field stays empty and adoption status stays unknown.",
+    "washingtonTest": "Create two synthetic foster records with the same current location. Give one an exact individual HTTPS ID pattern and the other a generic agency page. Assert that only the first is a profile candidate, neither destination is verified and placement is not inferred from location.",
+    "withdrawalTest": "Interrupt a synthetic refresh after staging 8 of 17 records. Assert that the prior complete snapshot remains active and no missing dog is marked withdrawn. Retry with a complete feed omitting one dog. Remove it from the active feed view without inferring adoption."
+  },
+  "completed": "2026-12-24T17:46:13.527728+00:00",
+  "publishable": 0,
+  "submissions": 1
+}
