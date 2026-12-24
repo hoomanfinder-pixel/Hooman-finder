@@ -367,5 +367,6 @@ module.exports = {
   isSameSite,
   normalizeShelterWebsite,
   pinnedRequest,
+  readBoundedBody,
   validateEmbeddableImage,
 };

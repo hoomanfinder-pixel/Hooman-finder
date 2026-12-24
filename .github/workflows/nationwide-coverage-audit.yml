@@ -20,10 +20,12 @@ jobs:
       totals: ${{ steps.weekly-operations.outputs.totals }}
     name: Read-only nationwide coverage report
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v5
@@ -184,6 +186,84 @@ jobs:
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
 
+      - name: Find last same-repository inventory rehearsal
+        id: inventory-history
+        if: always() && github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' && vars.INVENTORY_REHEARSAL_ENABLED == 'true' && vars.INVENTORY_PUBLIC_SCOPE == 'government-aggregates-v1'
+        timeout-minutes: 1
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            const current = (await github.rest.actions.getWorkflowRun({ ...repo, run_id: context.runId })).data;
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...repo, workflow_id: 'nationwide-coverage-audit.yml',
+              branch: 'main', status: 'completed', per_page: 12
+            });
+            for (const run of data.workflow_runs) {
+              if (run.id === context.runId || run.workflow_id !== current.workflow_id || run.head_branch !== 'main' ||
+                  run.path !== '.github/workflows/nationwide-coverage-audit.yml' ||
+                  run.repository?.id !== context.payload.repository.id ||
+                  run.head_repository?.id !== context.payload.repository.id ||
+                  !['schedule', 'workflow_dispatch'].includes(run.event)) continue;
+              const name = 'inventory-history-' + run.id + '-' + run.run_attempt;
+              const { data: list } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...repo, run_id: run.id, per_page: 50
+              });
+              const artifact = list.artifacts.find(a => a.name === name && !a.expired &&
+                  Date.parse(a.created_at) >= Date.parse(run.created_at) && Date.parse(a.created_at) <= Date.now() &&
+                  a.workflow_run?.repository_id === context.payload.repository.id &&
+                  a.workflow_run.head_repository_id === context.payload.repository.id &&
+                  a.workflow_run.head_branch === 'main' && a.workflow_run.head_sha === run.head_sha &&
+                  a.size_in_bytes > 0 && a.size_in_bytes <= 500000 &&
+                  a.workflow_run.id === run.id);
+              if (!artifact) continue;
+              core.setOutput('sha', run.head_sha);
+              core.setOutput('created', run.created_at);
+              core.setOutput('uploaded', artifact.created_at);
+              core.setOutput('run', String(run.id));
+              core.setOutput('attempt', String(run.run_attempt));
+              core.setOutput('name', name);
+              break;
+            }
+
+      - name: Restore bounded candidate history
+        if: always() && steps.inventory-history.outputs.run != ''
+        timeout-minutes: 1
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.inventory-history.outputs.name }}
+          path: inventory-prior
+          run-id: ${{ steps.inventory-history.outputs.run }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Survey approved public government aggregates only
+        id: inventory
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' && vars.INVENTORY_REHEARSAL_ENABLED == 'true' && vars.INVENTORY_PUBLIC_SCOPE == 'government-aggregates-v1'
+        timeout-minutes: 2
+        continue-on-error: true
+        env:
+          INVENTORY_PRIOR_RUN: ${{ steps.inventory-history.outcome != 'success' && 'unverified' || steps.inventory-history.outputs.run }}
+          INVENTORY_PRIOR_ATTEMPT: ${{ steps.inventory-history.outputs.attempt }}
+          INVENTORY_PRIOR_SHA: ${{ steps.inventory-history.outputs.sha }}
+          INVENTORY_PRIOR_CREATED: ${{ steps.inventory-history.outputs.created }}
+          INVENTORY_PRIOR_UPLOADED: ${{ steps.inventory-history.outputs.uploaded }}
+          INVENTORY_PUBLIC_SCOPE: ${{ vars.INVENTORY_PUBLIC_SCOPE }}
+        run: node scripts/run-inventory-agent.mjs
+
+      - name: Save public dataset cooldowns
+        if: always() && steps.inventory.outcome != 'skipped' && hashFiles('inventory-output/history.json') != ''
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventory-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: inventory-output/history.json
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Create weekly founder operations briefing
         id: weekly-operations
         if: always()
@@ -191,6 +271,7 @@ jobs:
         run: >-
           node scripts/run-operations-coordinator.mjs
           --mode=weekly
+          --inventory=${{ steps.inventory.outcome != 'skipped' && 'inventory-output/report.json' || '' }}
           --daily=operations-input/daily/report.json
           --coverage=coverage-output/report.json
           --provenance=operations-input/provenance.json
