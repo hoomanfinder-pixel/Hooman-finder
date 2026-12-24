@@ -10,6 +10,7 @@ jobs:
   summarize:
     if: >-
       github.repository == 'hoomanfinder-pixel/hf-county-lab' &&
+      github.event.repository.private == true &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' && !vars.HF_WORKER_STOP
     runs-on: ubuntu-latest
     timeout-minutes: 6

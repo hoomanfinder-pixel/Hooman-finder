@@ -88,6 +88,22 @@ class Study(unittest.TestCase):
         with self.assertRaises(ValueError):
             gather.validate({**obs,"extra":"untrusted"})
 
+    def test_partial_window_preserves_baseline_and_only_closed_slots_are_missing(self):
+        first = s.observe(NOW,fixture)
+        probe = s.observe(NOW + s.dt.timedelta(minutes=20),fixture)
+        probe["sources"]["WA"]["total"] = 4
+        snapshot = gather.summarize([probe,first],NOW+s.dt.timedelta(minutes=30))
+        self.assertEqual(snapshot["observedSlots"],1)
+        self.assertEqual(snapshot["WA"]["latestValid"]["total"],3)
+        self.assertEqual(snapshot["missingSlots"],[])
+        self.assertEqual(snapshot["pendingSlots"],list(range(1,84)))
+        later = gather.summarize([first,probe],NOW+s.dt.timedelta(hours=4))
+        self.assertEqual(later["missingSlots"],[1])
+        self.assertEqual(later["pendingSlots"][0],2)
+        final = gather.summarize([first,probe],s.END)
+        self.assertEqual(final["missingSlots"],list(range(1,84)))
+        self.assertEqual(final["pendingSlots"],[])
+
     def test_baseline_and_current_summary(self):
         baseline=gather.validate(json.loads((Path(__file__).parent/"baseline.json").read_text()))
         self.assertEqual(baseline["slot"],0)

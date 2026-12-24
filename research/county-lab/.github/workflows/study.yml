@@ -13,6 +13,7 @@ jobs:
   sample:
     if: >-
       github.repository == 'hoomanfinder-pixel/hf-county-lab' &&
+      github.event.repository.private == true &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' && !vars.HF_WORKER_STOP
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -24,12 +25,14 @@ jobs:
         run: python3 -B test_lab.py
       - name: Check bounded observation window
         id: window
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'push' && github.run_number == '1')
         run: |
           python3 -B - <<'PY' >> "$GITHUB_OUTPUT"
           import study as s
           now = s.dt.datetime.now(s.UTC)
-          if s.START <= now < s.END and s.slot(now) != 0:
+          import os
+          initial = os.environ["GITHUB_EVENT_NAME"] == "push"
+          if s.START <= now < s.END and (initial or s.slot(now) != 0):
               print("active=true")
           PY
       - name: Collect government aggregates only

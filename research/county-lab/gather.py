@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import zipfile
 
-from study import END, FAILURES, FIELDS, LEGEND, SOURCES, UTC, dt, measure, report, require, slot, stamp
+from study import START, SLOTS, END, FAILURES, FIELDS, LEGEND, SOURCES, UTC, dt, measure, report, require, slot, stamp
 
 LAB = "hoomanfinder-pixel/hf-county-lab"
 
@@ -44,6 +44,19 @@ def unpack(data, obj, run):
         return item
 
 
+def summarize(samples, now):
+    # The initial hosted probe can share the baseline slot. Never count that slot twice.
+    output = report(samples)
+    seen = {o["slot"] for o in samples}
+    closed = max(0, min(SLOTS, int((now - START).total_seconds() // 7200)))
+    output["observations"] = samples
+    output["asOf"] = now.isoformat()
+    output["missingSlots"] = sorted(set(range(closed)) - seen)
+    output["pendingSlots"] = sorted(set(range(closed, SLOTS)) - seen)
+    output["windowElapsed"] = now >= END
+    return output
+
+
 def gather():
     require(os.environ["GITHUB_REPOSITORY"]==LAB and not os.getenv("HF_WORKER_STOP"))
     repo = int(os.environ["GITHUB_REPOSITORY_ID"])
@@ -53,7 +66,8 @@ def gather():
     for run in listing["workflow_runs"]:
         require(run["repository"]["id"]==run["head_repository"]["id"]==repo and
                 run["path"]==".github/workflows/study.yml" and run["head_branch"]=="main")
-        if run["status"]!="completed" or run["conclusion"]!="success" or run["event"]!="schedule":
+        initial = run["event"] == "push" and run["run_number"] == 1
+        if run["status"]!="completed" or run["conclusion"]!="success" or not (initial or run["event"]=="schedule"):
             continue
         if stamp(run["created_at"])>=END:
             continue
@@ -68,12 +82,7 @@ def gather():
                 obj["workflow_run"]["head_sha"]==run["head_sha"] and not obj["expired"] and
                 0<obj["size_in_bytes"]<=16384)
         samples.append(unpack(api("artifacts/"+str(int(obj["id"]))+"/zip",True),obj,run))
-    output = report(samples)
-    output["observations"]=samples
-    output["asOf"]=dt.datetime.now(UTC).isoformat()
-    output["missingSlots"]=sorted(set(range(84))-{o["slot"] for o in samples})
-    output["windowElapsed"]=dt.datetime.now(UTC)>=END
-    return output
+    return summarize(samples, dt.datetime.now(UTC))
 
 
 if __name__=="__main__":
