@@ -1,0 +1,44 @@
+name: County aggregate sampling
+on:
+  schedule:
+    - cron: '17 0,2,4,6,8,10,12,14,16,18,20,22 24-31 12 *'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: county-sampling
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: >-
+      github.repository == 'hoomanfinder-pixel/hf-county-lab' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' && !vars.HF_WORKER_STOP
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Offline qualification and model safety tests
+        run: python3 -B test_lab.py
+      - name: Check bounded observation window
+        id: window
+        if: github.event_name == 'schedule'
+        run: |
+          python3 -B - <<'PY' >> "$GITHUB_OUTPUT"
+          import study as s
+          now = s.dt.datetime.now(s.UTC)
+          if s.START <= now < s.END and s.slot(now) != 0:
+              print("active=true")
+          PY
+      - name: Collect government aggregates only
+        if: steps.window.outputs.active == 'true'
+        run: timeout 40 python3 -B study.py --sample
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.window.outputs.active == 'true'
+        with:
+          name: aggregate-${{ github.run_id }}
+          path: sample.json
+          if-no-files-found: error
+          retention-days: 21
