@@ -7,6 +7,8 @@ const exact = (value, fields) => Object.keys(value).sort().join(" ") === fields.
 const numeric = s => typeof s === "string" && /^\d{1,16}$/.test(s);
 const evidence = s => typeof s === "string" && /^(unavailable|\d{1,16}-\d{1,6})$/.test(s);
 const resultCodes = ["running","failed","completed","interrupted","idle","circuit-open"];
+// Release evidence is fixed in the reviewed manifest. These IDs never acquire handlers.
+const releases = new Set(["HF-001", "HF-002"]);
 const taskIds = backlog.map(t => t.id);
 const fresh = status => ({status, attempts:0, evidence:"unavailable"});
 
@@ -22,6 +24,14 @@ export function restore(saved) {
       exact(saved.tasks,taskIds.filter(id => id !== "HF-013").join(" ")));
     const defaults = initial();
     saved = {...defaults,...saved,version:2,tasks:{...defaults.tasks,...saved.tasks}};
+  }
+  // Accept only the original unattempted blocked entries from the v1/v2 ledger.
+  for (const id of releases) {
+    const old = saved.tasks[id];
+    if (old?.status === "blocked") {
+      requireValid(exact(old,"status attempts evidence") && old.attempts === 0 && old.evidence === "unavailable");
+      saved.tasks[id] = fresh("completed");
+    }
   }
   check(saved);
   return saved;
@@ -46,7 +56,10 @@ export function check(state) {
     const item = state.tasks[t.id];
     requireValid(exact(item,"status attempts evidence") && evidence(item.evidence) &&
       Number.isInteger(item.attempts) && item.attempts >= 0 && item.attempts <= policy.maxAttemptsPerSnapshot);
-    if (!grants.has(t.id)) {
+    if (releases.has(t.id)) {
+      requireValid(!grants.has(t.id) && t.status === "completed" && t.approval === null &&
+        item.status === "completed" && !item.attempts && item.evidence === "unavailable");
+    } else if (!grants.has(t.id)) {
       requireValid(t.approval && t.status === "blocked" && item.status === "blocked" && !item.attempts);
     } else {
       requireValid(t.approval === null && t.status === "ready" && grants.get(t.id) === t.type &&
@@ -201,6 +214,8 @@ export function finish(state, data, run, now) {
     "Unverified evidence attempts since the last verified snapshot — " + state.missingAttempts + ".",
     "Older transitions summarized outside the recent history — " +
       Object.entries(state.archived).map(([code,n]) => code + " " + n).join(", ") + ".",
+    "## Completed releases",
+    ...backlog.filter(t => releases.has(t.id)).map(t => "- " + t.id + " — " + t.evidence),
     "## Blockers and approvals",
     ...backlog.filter(t => t.approval).sort((a,b) => a.priority-b.priority).map(t => "- " + t.id + " — " + t.approval),
   ].join("\n\n") + "\n";

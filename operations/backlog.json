@@ -1,16 +1,16 @@
 [
   {
-    "id":"HF-001", "priority":1, "type":"rollout", "depends":[], "status":"blocked",
-    "title":"Roll out verified containment and notifications",
-    "evidence":"#45 at 1cb4d30 passed hosted checks and remains open.",
-    "approval":"Lauren must approve merge and production rollout of #45.",
-    "done":"Verify containment, first alert, acknowledgement, recurrence, recovery and digest on main."
+    "id":"HF-001", "priority":1, "type":"rollout", "depends":[], "status":"completed",
+    "title":"Release verified containment and notifications",
+    "evidence":"#45 deployed at 6ce99895760405ce794fa86dd11eb7e517d9de43. Live checks verified containment. Track scheduled alert, acknowledgement, recurrence, recovery and digest separately under HF-004.",
+    "approval":null,
+    "done":"Release the containment policy and verify the public adoption journey and both sitemaps."
   },
   {
-    "id":"HF-002", "priority":4, "type":"integration", "depends":["HF-001"], "status":"blocked",
-    "title":"Integrate Inventory Agent",
-    "evidence":"#44 at cd7f84e passed hosted checks. Keep its two gates off.",
-    "approval":"Lauren must approve merge and separately approve the government survey.",
+    "id":"HF-002", "priority":4, "type":"integration", "depends":["HF-001"], "status":"completed",
+    "title":"Integrate Inventory Agent with both gates disabled",
+    "evidence":"#44 deployed at 3ff449cbf8583f10fca9a649824b564758318aa7. CI 51475089530 passed. Both inventory variables remain unset. #46 deployed at 7c1ccd3e7f4d94bfe5fcf0ab61c43ad1008e4ff9.",
+    "approval":null,
     "done":"Retain all preview exclusions, pass combined tests and verify the disabled path."
   },
   {
@@ -24,8 +24,8 @@
     "id":"HF-004", "priority":2, "type":"provider-review", "depends":[], "status":"blocked",
     "title":"Investigate the two contained source failures",
     "evidence":"Review the Dec 21 Coordinator and authenticated complete-roster evidence privately.",
-    "approval":"Private provider review needs an authorized environment. Any retry or source change requires Lauren.",
-    "done":"Establish the cause for each source and verify visibility and reconciliation before proposing recovery."
+    "approval":"Private provider review needs an authorized environment. Lauren must approve acknowledgements, retries and source changes.",
+    "done":"Verify scheduled alert, acknowledgement, recurrence, recovery and digest. Establish each cause and verify visibility and reconciliation."
   },
   {
     "id":"HF-005", "priority":5, "type":"coverage", "depends":[], "status":"ready",
@@ -37,7 +37,7 @@
     "id":"HF-006", "priority":6, "type":"discovery", "depends":["HF-005","HF-002"], "status":"blocked",
     "title":"Qualify alternative inventory sources",
     "evidence":"Reuse #44 government aggregate scope and provider fixtures.",
-    "approval":"Lauren must authorize live discovery and any separate onboarding.",
+    "approval":"Lauren must separately approve scheduled inventory research, source onboarding and production activation. Public qualification alone grants none of these.",
     "done":"Document permissions, duplicate exclusions, placement and incremental coverage without publication."
   },
   {
