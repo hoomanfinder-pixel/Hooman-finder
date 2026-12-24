@@ -185,3 +185,25 @@ test("evicted transition counts survive restart without storing messages", () =>
   assert.equal(saved.history.length,90);
   assert.throws(() => restore({...saved,archived:{...saved.archived,note:"private"}}));
 });
+
+test("legacy release entries migrate without changing approvals or replaying coverage", () => {
+  const state = initial();
+  run(state,"1");
+  for (const id of ["HF-001","HF-002"]) state.tasks[id].status = "blocked";
+  const invalid = structuredClone(state);
+  invalid.tasks["HF-001"].attempts = 1;
+  assert.throws(() => restore(invalid));
+  const saved = restore(state);
+  for (const id of ["HF-001","HF-002"]) {
+    assert.equal(saved.tasks[id].status,"completed");
+    assert.equal(saved.tasks[id].attempts,0);
+    assert.throws(() => engineeringRequest(id));
+  }
+  for (const id of ["HF-003","HF-004","HF-006"]) assert.equal(saved.tasks[id].status,"blocked");
+  const {summary} = run(saved,"2");
+  assert.match(summary,/HF-007 — completed/);
+  assert.match(summary,/production activation/);
+  assert.match(summary,/credential-free coding sandbox/);
+  assert.doesNotMatch(summary,/approve merge/);
+  assert.equal(saved.tasks["HF-005"].attempts,1);
+});
