@@ -374,9 +374,13 @@ function incidentSummary(report) {
     "Immediate alert — " + (report.incidents.alert ? reasons.map(markdownText).join(", ") : "none"),
     proof ? "Anonymous listings checked " + proof.rows + ", stale " + proof.stale +
       ", sitemap differences " + proof.sitemap.reduce((n,s) => n + s.extra + s.missing, 0) + "." : "Public containment unverified.",
+    "Verified source recoveries: " + recoveries.length + ".",
     ...recoveries.map(name => "- Recovered — " + markdownText(name)),
-    ...(classification === "contained" ? report.state.notification_history.open.map(x =>
-      "- " + markdownText(x.name) + (x.acknowledged ? " — acknowledged, weekly digest" : " — acknowledgement ID " + x.ack)) : []), ""];
+    ...(classification === "contained" ? report.state.notification_history.open.map(x => {
+      const exposed = proof?.affected_sources?.find(source => source.name === x.name)?.public_listings;
+      return "- " + markdownText(x.name) + " — " + (exposed ?? "unknown") + " public listings" +
+        (x.acknowledged ? " — acknowledged, weekly digest" : " — acknowledgement ID " + x.ack);
+    }) : []), ""];
 }
 
 export function renderOperationsSummary(report) {
@@ -411,7 +415,7 @@ export function renderOperationsSummary(report) {
     "",
     ...(report.active_issues.length ? report.active_issues.map((issue) => `- **${markdownText(issue.priority.toUpperCase())} · ${markdownText(issue.category)} · ${markdownText(issue.title)}** — ${markdownText(issue.detail)} Next: ${markdownText(issue.recommended_action)} Existing job: ${markdownText(issue.existing_job)}.${issue.approval_required ? " Founder approval required." : ""}${issue.escalation_required ? " Repeated across 3+ runs; escalate." : ""}`) : ["- No current actionable issues were identified from the available verified inputs."]),
     "",
-    `Resolved this run: ${report.resolved_issues.length}.`,
+    `Resolved this run: ${report.resolved_issues.filter(issue => issue.resolved_by_run === report.run_id).length}.`,
     "",
     weekly ? "## Founder decisions" : "## Decisions requiring approval",
     "",

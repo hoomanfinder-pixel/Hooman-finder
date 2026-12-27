@@ -215,6 +215,23 @@ test("recovery notification creates one thread, skips retries and posts once on 
   assert.match(threads[1].body,/Weekly digest.*repeats 2.*recovered 1/);
   assert.equal(comments.length,1);
 });
+test("two quarantined feeds stay red without reporting historical resolutions as recoveries", () => {
+  const input = next(fixture([0, 1]), [0, 1]);
+  input.acknowledgements = "";
+  input.previousState.resolved_issues = [{
+    id: "logos:coverage-unavailable", title: "Old logo issue",
+    resolved_at: iso(now - hour), resolved_by_run: "11",
+  }];
+  const report = buildOperationsReport(input);
+  applyIncidentPolicy(report, input);
+  const summary = renderOperationsSummary(report);
+  assert.equal(report.incidents.alert, true);
+  assert.deepEqual(report.incidents.reasons, ["awaiting_acknowledgement", "awaiting_acknowledgement"]);
+  assert.equal(report.state.resolved_issues.length, 1);
+  assert.match(summary, /Resolved this run: 0\./);
+  assert.match(summary, /Verified source recoveries: 0\./);
+  for (const name of names.slice(0, 2)) assert.ok(summary.includes(name + " — 0 public listings"));
+});
 test("real coordinator CLI fails on new failures or invalid provenance, passes acknowledged repeats and emits recoveries", t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"hf-gate-"));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -244,25 +261,33 @@ test("real coordinator CLI fails on new failures or invalid provenance, passes a
     const result=spawnSync(process.execPath,["--import",file("mock.mjs"),"scripts/run-operations-coordinator.mjs",
       "--incidents=production","--provenance-required=sync,state","--output="+dir,
       ...["sync","monitoring","state","provenance"].map(k=>"--"+k+"="+file(k))],{encoding:"utf8",
-      env:{GITHUB_RUN_ID:input.runId,GITHUB_RUN_ATTEMPT:"1",GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:"1",
+      env:{GITHUB_ACTIONS:"true",GITHUB_RUN_ID:input.runId,GITHUB_RUN_ATTEMPT:"1",GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:"1",
         MONITOR_ACKNOWLEDGEMENTS:input.acknowledgements||"",GITHUB_OUTPUT:file("outputs"),
         VITE_SUPABASE_URL:"https://test.supabase.co",VITE_SUPABASE_ANON_KEY:"sb_publishable_fixture"}});
     const report=JSON.parse(fs.readFileSync(file("report.json")));
     assert.equal(report.run_id,input.runId,result.stderr);
-    return {exit:result.status,report};
+    return {exit:result.status,report,summary:result.stdout,errors:result.stderr};
   }
   const first=fixture();
   const result=execute(first);
   assert.equal(result.exit,1);
   assert.equal(result.report.incidents.classification,"contained");
+  assert.match(result.errors,/::error title=RescueGroups freshness::The adoption journey passed/);
+  assert.doesNotMatch(result.errors,/Red Rescue|[a-f0-9]{24}/);
   const repeat=next(first);
   assert.equal(execute(repeat).exit,0);
   assert.equal(execute(repeat,true).exit,1);
   const recovery=next(repeat,[]);
-  assert.equal(execute(recovery).exit,0);
+  const recovered = execute(recovery);
+  assert.equal(recovered.exit,0);
+  assert.doesNotMatch(recovered.errors,/::error/);
+  assert.match(recovered.summary,/Verified source recoveries: 1\./);
+  assert.match(recovered.summary,/Resolved this run: 1\./);
   assert.match(fs.readFileSync(file("outputs"),"utf8"),/recoveries=1/);
   recovery.monitoring.checks[3].status="fail";
-  assert.equal(execute(recovery).exit,1);
+  const broken = execute(recovery);
+  assert.equal(broken.exit,1);
+  assert.doesNotMatch(broken.errors,/journey passed/);
 });
 test("a simultaneous new failure still alerts while a different source recovers", () => {
   const mixed=next(fixture(),[1]);

@@ -114,7 +114,13 @@ if (gate) {
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, "recoveries=" + report.incidents.recoveries.length + "\n");
   }
-  if (report.incidents.alert !== false) process.exitCode = 1;
+  if (report.incidents.alert !== false) {
+    if (process.env.GITHUB_ACTIONS === "true" && report.incidents.classification === "contained") {
+      // Keep provider data and acknowledgement IDs out of annotations.
+      console.error("::error title=RescueGroups freshness::The adoption journey passed. Unverified empty rosters remain quarantined. Review the affected sources in the daily summary.");
+    }
+    process.exitCode = 1;
+  }
 }
 
 if (mode === "weekly" && args.digest === "weekly" && process.env.GITHUB_OUTPUT) {
