@@ -7,6 +7,7 @@ import HomeFeaturedDogsView, {
 import {
   getDogApplyLabel,
   getDogApplyLink,
+  getListingWebsite,
   getDogSourceLocation,
 } from "../lib/dogSource";
 import { filterPublicDogs } from "../lib/dogVisibility";
@@ -339,6 +340,7 @@ export default function HomeWarmIntelligence() {
               <div id="homepage-dog-carousel" ref={carouselRef} className="hf-home-carousel mt-9 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-5 sm:mt-11 sm:gap-5 sm:px-8 lg:px-12" role="region" aria-label="Featured adoptable dogs" tabIndex="0">
                 {previewDogs.map((dog) => {
                   const officialListingUrl = getDogApplyLink(dog);
+                  const website = getListingWebsite(dog);
                   return (
                     <article key={dog.id} data-home-card className="group w-[82vw] max-w-[328px] shrink-0 snap-start overflow-hidden rounded-[1.7rem] border border-[#294F46]/10 bg-[#F7F5EF] shadow-[0_18px_50px_rgba(41,79,70,0.12)] transition hover:-translate-y-1 hover:shadow-[0_24px_58px_rgba(41,79,70,0.18)] active:scale-[0.985] motion-reduce:transition-none sm:w-[320px]">
                       <Link to={`/dog/${dog.id}`} aria-label={`${dog.name}, an adoptable dog profile`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#2490C0]">
@@ -352,9 +354,12 @@ export default function HomeWarmIntelligence() {
                             <div className="min-w-0"><h3 className="truncate font-['Fraunces',serif] text-[1.8rem] font-medium leading-none text-[#294F46]">{truncateAtWord(dog.name, 28)}</h3><p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-[#60736C]">{dogDetails(dog) || "Details available on profile"}</p></div>
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#294F46]/18 text-[#2490C0] transition group-hover:border-[#2490C0] group-hover:bg-[#2490C0] group-hover:text-white"><ArrowIcon /></span>
                           </div>
-                          <p className="mt-4 border-t border-[#294F46]/10 pt-3 text-[10px] font-black uppercase leading-4 tracking-[0.08em] text-[#5D7069]">Listed by {dogListingOrganization(dog)}</p>
                         </div>
                       </Link>
+                      <p className="mx-5 border-t border-[#294F46]/10 pt-3 pb-4 text-[10px] font-black uppercase leading-4 tracking-[0.08em] text-[#5D7069]">
+                        {website ? <a href={website} target="_blank" rel="noreferrer" className="underline underline-offset-2">Listed by {dog.shelter_name || dogListingOrganization(dog)}</a>
+                          : <>Listed by {dogListingOrganization(dog)}</>}
+                      </p>
                       {officialListingUrl ? (
                         <a href={officialListingUrl} target="_blank" rel="noreferrer" onClick={() => trackAdoptionLinkClick()} className="flex min-h-11 items-center justify-between border-t border-[#294F46]/10 px-5 text-[11px] font-black uppercase tracking-[0.08em] text-[#165E75] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#2490C0]">
                           {getDogApplyLabel(dog)} <ArrowIcon className="h-3.5 w-3.5" />

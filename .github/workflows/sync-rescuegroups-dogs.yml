@@ -66,6 +66,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESCUEGROUPS_API_KEY: ${{ secrets.RESCUEGROUPS_API_KEY }}
+          RG_PILOT_PUBLIC_POLICY: ${{ secrets.RG_PILOT_PUBLIC_POLICY }}
         run: node sync-rescuegroups-dogs.cjs
 
       - name: Upload private source freshness evidence

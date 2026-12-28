@@ -448,3 +448,23 @@ test("browse opens a complete dog profile and saved state survives reload", asyn
   await expect(dogImage).toHaveAttribute("src", dogFixtures[0].photo_url);
   await expectDecodedImage(dogImage);
 });
+
+test.describe("provider listing attribution", () => {
+  const dog = { ...dogFixtures[0], shelter_website: "https://rescue.example.org/" };
+  test.use({ scenario: { dogs: [dog] } });
+  test("organization, profile and adoption destinations remain independent", async ({page}) => {
+    const source = page.locator('a[href="https://rescue.example.org/"]:visible').first();
+    for (const url of ["/","/dogs"]) {
+      await page.goto(url);
+      await expect(source).toContainText(shelterFixture.name);
+      await expect(page.locator("a a")).toHaveCount(0);
+      await source.click({ trial:true });
+    }
+    await page.getByRole("button",{name:"Save Maple",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Remove Maple from saved dogs"})).toBeVisible();
+    await page.getByRole("link",{name:"View Maple's profile"}).click();
+    await expect(page).toHaveURL(/\/dog\/e2e-dog-maple\?from=dogs$/);
+    await expect(source).toContainText(shelterFixture.name);
+    await expect(page.getByRole("link",{name:"View official listing"})).toHaveAttribute("href",dog.adoption_url);
+  });
+});

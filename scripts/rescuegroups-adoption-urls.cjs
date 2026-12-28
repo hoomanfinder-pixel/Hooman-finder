@@ -92,7 +92,12 @@ function resolveRescueGroupsAdoptionUrl({ orgId, candidates = [] }) {
 }
 
 function resolveRescueGroupsOrganizationUrl({ orgId, candidates = [] }) {
-  return firstSafeAuthoritativeUrl(...candidates) || getVerifiedOrgHomePage(orgId);
+  const existing = firstSafeAuthoritativeUrl(...candidates) || getVerifiedOrgHomePage(orgId);
+  if (existing) return existing;
+  // Verified HTTPS attribution only. Never substitute a home page for a dog.
+  if (String(orgId) === "6690" && candidates.includes("http://www.adopthope.org")) return "https://adopthope.org/";
+  if (String(orgId) === "9056" && candidates.includes("http://pawsuppetrescue18.rescuegroups.org")) return "https://pawsuppetrescue18.rescuegroups.org/";
+  return null;
 }
 
 module.exports = {

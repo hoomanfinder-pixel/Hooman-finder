@@ -111,6 +111,28 @@ function approved(value, origins) {
   return url.href;
 }
 
+// Hosted RescueGroups pages put the animal number in the head rather than
+// the visible copy. Require both the canonical detail URL and animal photo.
+function hostedAnimalIdentity(html, destination, photo, id, orgId) {
+  const url = new URL(destination);
+  if (!/^[a-z0-9-]+\.rescuegroups\.org$/.test(url.hostname) || url.hostname === "www.rescuegroups.org" ||
+      url.pathname !== "/animals/detail" || url.search !== "?AnimalID=" + id || !/^\d+$/.test(orgId)) return false;
+  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1]
+    ?.replace(/<!--[\s\S]*?-->|<(script|style|title|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+  if (!head) return false;
+  const tags = head.match(/<meta\b[^>]*\bog:(?:url|image)\b[^>]*>/gi) || [];
+  if (tags.length !== 2) return false;
+  const field = key => tags.map(tag => tag.match(/^<meta property="og:(url|image)" content="(https:\/\/[^"<>\s]+)"\s*\/?>$/i))
+    .find(match => match?.[1] === key)?.[2];
+  const canonical = field("url"), image = field("image");
+  if (!canonical || !image || new URL(canonical).href !== destination) return false;
+  const cdn = new URL(image);
+  const path = cdn.pathname.match(/^\/(\d+)\/pictures\/animals\/\d+\/(\d+)\/\d+\.(?:jpg|png|webp)$/i);
+  return cdn.origin === "https://cdn.rescuegroups.org" && !cdn.username && !cdn.password &&
+    path?.[1] === String(orgId) && path[2] === id && new URL(photo).origin === cdn.origin &&
+    new URL(photo).pathname === cdn.pathname;
+}
+
 export async function verifyListing(dog, policy, get) {
   if (policy?.display !== true || policy.images !== true ||
       policy.probe !== true || policy.placement !== dog.placement_state ||
@@ -121,12 +143,15 @@ export async function verifyListing(dog, policy, get) {
     const photo = approved(dog.photo_url, policy.imageOrigins);
     const page = await get(destination, "text/html");
     if (!/^text\/html\b/i.test(page.response.headers.get("content-type"))) return "destination";
-    const text = page.body.toString().replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    const html = page.body.toString();
+    const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
       .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").toLowerCase();
     const id = String(dog.rescuegroups_id);
-    if (!/^\d+$/.test(id) || !destination.split(/\D+/).includes(id) || !text.split(/\D+/).includes(id) ||
+    const hosted = new URL(destination).hostname.endsWith(".rescuegroups.org");
+    if (!/^\d+$/.test(id) || !destination.split(/\D+/).includes(id) ||
+        !(hosted ? hostedAnimalIdentity(html, destination, photo, id, dog.rescuegroups_org_id) : text.split(/\D+/).includes(id)) ||
         !text.includes(dog.name.toLowerCase()) || !/\badopt(ion|able)?\b/.test(text) ||
-        /adopted|pending|on hold|unavailable|no longer|not available|not found|captcha|access denied/.test(text)) return "destination";
+        /adopted|pending|on hold|unavailable|no longer|not available|not found|coming soon|captcha|access denied/.test(text)) return "destination";
     const img = await get(photo, "image/jpeg,image/png,image/webp", 2000000);
     const mime = img.response.headers.get("content-type");
     if (!/^image\/(png|jpeg|webp)\b/i.test(mime)) return "image";

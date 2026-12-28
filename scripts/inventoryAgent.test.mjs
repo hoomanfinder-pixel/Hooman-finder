@@ -327,3 +327,37 @@ test("AI scheduling is independent of roster reconciliation, stale withholding a
   assert.equal(isPubliclyVisibleDog({ ...listing, adoptable: false }, { now }), false);
   assert.equal(isPubliclyVisibleDog(listing, { now: now + 3 * DAY + 1 }), false);
 });
+
+test("equally empty states favor quality and a second state before a second source", () => {
+  const organizations = [["1","AL",90],["2","WI",97],["3","WI",99],["4","NY",92]].map(
+    ([org_id,state,score]) => ({ org_id, name:"Rescue " + org_id, dog_count:50, score, qualified:true,
+      state_basis:"organization_directory", state, rejection_reasons:[] }));
+  const grants = Object.fromEntries(organizations.map(o => [o.org_id, { ...grant, placement:o.state }]));
+  const { selection } = pick({ organizations, generated_at:new Date(now).toISOString() },
+    coverage, grants, history(), x => x, now, [], []);
+  assert.deepEqual(selection.selected.map(o => o.org_id), ["3","4"]);
+});
+
+test("hosted pages require an exact detail URL and matching organization, animal and primary image", async () => {
+  const site = "https://fixture.rescuegroups.org";
+  const cdn = "https://cdn.rescuegroups.org";
+  const photo = cdn + "/456/pictures/animals/1/123/99.jpg";
+  const url = site + "/animals/detail?AnimalID=123";
+  const dog = { name:"Scout", rescuegroups_id:"123", rescuegroups_org_id:"456", adoption_url:url,
+    photo_url:photo + "?width=500", placement_state:"GA", shelter_website:grant.website };
+  const rights = { ...grant, adoptionOrigins:[site], imageOrigins:[cdn] };
+  const meta = '<meta property="og:url" content="' + url + '" /><meta property="og:image" content="' + photo + '" />';
+  const check = (head, text = "Adopt Scout", row = dog) => verifyListing(row, rights,
+    async target => target === row.photo_url ? page(png, "image/png") : page("<head>" + head + "</head>" + text));
+  assert.equal(await check(meta), "verified");
+  for (const bad of [meta + meta, "<!--" + meta + "-->", "<script>" + meta + "</script>",
+    meta.replace("123","1234"), meta.replace("456","457"), meta.replace("99.jpg","98.jpg"),
+    meta.replace("fixture.","other."), meta.replace("/123/","/321/")]) {
+    assert.equal(await check(bad, "Adopt Scout 123"), "destination");
+  }
+  for (const text of ["Adopt Scout - pending", "Adopt Scout - coming soon", "Adopt Jay", "Scout", "Scout already adopted"]) {
+    assert.equal(await check(meta, text), "destination");
+  }
+  assert.equal(await check(meta, "Adopt Scout", { ...dog, adoption_url:url + "&AnimalID=456" }), "destination");
+  assert.equal(await check(meta, "Adopt Scout", { ...dog, rescuegroups_org_id:"1" }), "destination");
+});

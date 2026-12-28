@@ -134,7 +134,7 @@ function selectOrganizations(discovery, coverage, options = {}) {
   const zeroStates = US_STATES.filter((state) => stateCounts.get(state) === 0);
   const thinStates = US_STATES.filter((state) => stateCounts.get(state) > 0 && stateCounts.get(state) < thinThreshold);
   const preferredStates = (config.preferredStates || DEFAULTS.preferredStates).map((state) => String(state).toUpperCase());
-  const preferredRank = new Map(preferredStates.map((state, index) => [state, index]));
+  const preferredRank = config.coveragePriority ?? new Map(preferredStates.map((state, index) => [state, index]));
   const duplicateFlags = candidateIdentityIssues(discovery.organizations);
   const candidates = discovery.organizations.map((org, index) => {
     const identity = duplicateFlags[index];
@@ -155,9 +155,11 @@ function selectOrganizations(discovery, coverage, options = {}) {
 
   const selected = [];
   let projectedDogs = 0;
-  for (const candidate of candidates) {
-    if (selected.length >= maxOrganizations) break;
-    if (projectedDogs + candidate.candidate_dogs > maxCandidateDogs) continue;
+  while (selected.length < maxOrganizations) {
+    const fits = org => !selected.includes(org) && projectedDogs + org.candidate_dogs <= maxCandidateDogs;
+    const candidate = (config.coveragePriority && candidates.find(org => fits(org) &&
+      !selected.some(source => source.state === org.state))) || candidates.find(fits);
+    if (!candidate) break;
     selected.push(candidate);
     projectedDogs += candidate.candidate_dogs;
   }

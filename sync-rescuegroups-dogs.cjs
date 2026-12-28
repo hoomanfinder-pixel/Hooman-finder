@@ -8,6 +8,7 @@ require("dotenv").config({ path: ".env.local" });
 
 const { createClient } = require("@supabase/supabase-js");
 const { RESCUES } = require("./rescuegroups-rescues.cjs");
+const { PILOT_MARKER, pilotGrant, screenPilot } = require("./scripts/rescuegroups-pilot-policy.cjs");
 const {
   fetchCompleteRescueGroupsRoster,
   planStaleDogs,
@@ -821,7 +822,7 @@ function buildRequestBody(rescue) {
           "url",
         ],
         orgs: ["name", "city", "state", "url", "website", "adoptionUrl"],
-        locations: LOCATION_FIELDS,
+        locations: observationOnly(rescue) || rescue.disabledReason === PILOT_MARKER ? ["state"] : LOCATION_FIELDS,
         statuses: ["name", "description"],
       },
       include: ["pictures", "orgs", "statuses", "locations"],
@@ -917,6 +918,10 @@ function applyPublicationFilterToExistingUpdate(updateRow, reason) {
   };
 }
 
+function observationOnly(rescue) {
+  return rescue.publicationEligible === false || rescue.ingestionSourceState?.publication_eligible === false;
+}
+
 async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroupsRoster) {
   console.log("");
   console.log(`Fetching dogs for: ${rescue.name}`);
@@ -952,7 +957,7 @@ async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroup
     `Mapped authoritative roster dogs for ${rescue.name}: ${allMappedDogs.length}`
   );
 
-  if (allMappedDogs.length > 0) {
+  if (allMappedDogs.length > 0 && !observationOnly(rescue) && rescue.disabledReason !== PILOT_MARKER) {
     console.log(
       "Dogs found:",
       allMappedDogs.map((dog) => dog.name).join(", ")
@@ -962,7 +967,7 @@ async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroup
   return { roster, dogs: allMappedDogs };
 }
 
-async function upsertDogs(dogs) {
+async function upsertDogs(dogs, pilotSourceId = null) {
   if (dogs.length === 0) {
     console.log("No dogs to insert/update.");
     return { inserted: 0, updated: 0, filtered: 0, failed: 0 };
@@ -975,6 +980,7 @@ async function upsertDogs(dogs) {
   // mergeHashedSnapshot below, not a partial view of it.
   const existingDogSelect = `
     id,
+    ${pilotSourceId ? "ingestion_source_id," : ""}
     rescuegroups_id,
     rescuegroups_org_id,
     external_id,
@@ -1009,6 +1015,9 @@ async function upsertDogs(dogs) {
     );
   }
 
+  if (pilotSourceId && [...existingDogs, ...existingByExternalId].some(row =>
+      row.ingestion_source_id !== pilotSourceId)) throw Error("pilot_identity_conflict");
+
   const existingByRescueGroupsId = new Map(
     (existingDogs || []).map((dog) => [String(dog.rescuegroups_id), dog])
   );
@@ -1038,7 +1047,7 @@ async function upsertDogs(dogs) {
         // values and preserved fields are omitted, so a dropped value never
         // causes a false "content changed" signal downstream.
         const updateRow = applyPublicationFilterToExistingUpdate(
-          buildExistingDogUpdate(cleanDog, existingDog),
+          pilotSourceId && publicationFilterReason ? {} : buildExistingDogUpdate(cleanDog, existingDog),
           publicationFilterReason
         );
         const finalHashedSnapshot = mergeHashedSnapshot(existingDog, updateRow);
@@ -1047,10 +1056,13 @@ async function upsertDogs(dogs) {
           hashFieldChanges[field][kind] += 1;
         }
 
-        const { error } = await supabase
+        const update = supabase
           .from("dogs")
           .update(updateRow)
           .eq("id", existingDog.id);
+        const { error } = await (pilotSourceId
+          ? update.eq("ingestion_source_id", pilotSourceId).select("id").single()
+          : update);
 
         if (error) {
           throw error;
@@ -1059,7 +1071,7 @@ async function upsertDogs(dogs) {
         updated += 1;
       } else if (publicationFilterReason) {
         filtered += 1;
-        console.log(`Not inserting ${dog.name}: ${publicationFilterReason}.`);
+        if (!pilotSourceId) console.log(`Not inserting ${dog.name}: ${publicationFilterReason}.`);
       } else {
         delete cleanDog._sourceLocationStatus;
         delete cleanDog._shelterWebsiteStatus;
@@ -1084,7 +1096,7 @@ async function upsertDogs(dogs) {
       }
     } catch (error) {
       failed += 1;
-      console.error(`Could not sync ${dog.name}: ${error.message}`);
+      console.error(pilotSourceId ? "Pilot dog write failed" : `Could not sync ${dog.name}: ${error.message}`);
     }
   }
 
@@ -1247,6 +1259,10 @@ async function syncConfiguredRescues({
   logger = console,
   onRunStart = null,
   onRunFinish = null,
+  pilotPolicy = process.env.RG_PILOT_PUBLIC_POLICY,
+  pilotGet,
+  readIdentities = async () => (await import("./scripts/inventoryAgent.mjs")).readAll(
+    supabase, "dogs", "id,ingestion_source_id,source,rescuegroups_org_id,rescuegroups_id,external_id,adoption_url,photo_url"),
 }) {
   let totalUpserted = 0;
   const failures = [];
@@ -1269,10 +1285,38 @@ async function syncConfiguredRescues({
 
       if (onRunStart) runId = await onRunStart(rescue);
 
+      const observing = observationOnly(rescue);
+      const pilot = !observing && rescue.disabledReason === PILOT_MARKER;
+      if (pilot) {
+        if (!rescue.ingestionSourceId || !rescue.supabaseShelterId) throw Error("missing_pilot_identity");
+        pilotGrant(pilotPolicy, rescue.rescueGroupsOrgId, rescue.state);
+        pilotGet ??= (await import("./scripts/inventoryProviders.mjs")).probeBudget().get;
+      }
       const result = await reconcileCompleteRoster({
         source: rescue,
         fetchRoster: async () => {
           const fetched = await fetchDogs(rescue);
+          if (observing || pilot) {
+            // A private run may record aggregate health only. No shelter resolution,
+            // updates to existing dogs, inserts, or reconciliation of absent IDs.
+            const { roster, dogs } = fetched;
+            if (!roster?.complete || roster.quarantineReason || !Number.isSafeInteger(roster.count) || roster.count < 1 ||
+                roster.count > 250 || roster.authoritativeIds?.size !== roster.count ||
+                !Array.isArray(dogs) || dogs.length !== roster.count ||
+                new Set(dogs.map(dog => String(dog.rescuegroups_id))).size !== roster.count ||
+                dogs.some(dog => !roster.authoritativeIds.has(String(dog.rescuegroups_id)) ||
+                  String(dog.rescuegroups_org_id) !== String(rescue.rescueGroupsOrgId))) {
+              throw new Error("Unverified pilot roster");
+            }
+            if (pilot) {
+              const mappedDogs = await screenPilot({ rescue, dogs, existing: await readIdentities(),
+                get: pilotGet, policy: pilotPolicy });
+              const verified = mappedDogs.filter(dog => !dog._publicationFilterReason).length;
+              logger.log(`Pilot listing verification: ${verified} verified, ${dogs.length - verified} withheld.`);
+              return { ...roster, mappedDogs, quarantineReason: verified ? null : "No verified pilot listings" };
+            }
+            return { ...roster, staleMarkingAllowed: false, mappedDogs: dogs };
+          }
           if (Array.isArray(fetched)) {
             const authoritativeIds = new Set(
               fetched.map((dog) => String(dog.rescuegroups_id)).filter(Boolean)
@@ -1292,10 +1336,12 @@ async function syncConfiguredRescues({
         },
         mapRoster: async (roster) => {
           const dogs = roster.mappedDogs || roster.animals || [];
-          await attachShelters(dogs);
+          if (!observing && !pilot) await attachShelters(dogs);
           return { rows: dogs };
         },
-        upsert: async (dogs) => upsert(dogs),
+        upsert: async (dogs) => observing
+          ? { inserted: 0, updated: 0, filtered: dogs.length, failed: 0 }
+          : pilot ? upsert(dogs, rescue.ingestionSourceId) : upsert(dogs),
         markUnavailable: async (currentRescue, seenIds) =>
           markUnavailable(currentRescue, seenIds),
       });
@@ -1315,7 +1361,7 @@ async function syncConfiguredRescues({
       if (result.roster.quarantineReason) {
         sourceOutcomes.push(sourceOutcome(rescue, "partial", {
           ...sourceDetails,
-          error_category: "unverified_empty_roster",
+          error_category: pilot ? "unverified_pilot_listings" : "unverified_empty_roster",
         }));
       } else {
         sourceOutcomes.push(sourceOutcome(rescue, "success", {

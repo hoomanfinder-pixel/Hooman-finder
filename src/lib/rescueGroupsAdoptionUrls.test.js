@@ -131,3 +131,31 @@ test("Project Hope alone receives its verified organization homepage fallback", 
     null
   );
 });
+
+test("legacy attribution upgrades require the exact organization and HTTP home page only", () => {
+  for (const [orgId, old, canonical] of [
+    ["6690", "http://www.adopthope.org", "https://adopthope.org/"],
+    ["9056", "http://pawsuppetrescue18.rescuegroups.org", "https://pawsuppetrescue18.rescuegroups.org/"],
+  ]) {
+    const resolve = (...candidates) => resolveRescueGroupsOrganizationUrl({ orgId, candidates });
+    assert.equal(resolve(old), canonical);
+    assert.equal(resolve(old + "/elsewhere"), null);
+    assert.equal(resolve(old + "@another.example"), null);
+    assert.equal(resolve(old, "https://current.example"), "https://current.example");
+    assert.equal(resolveRescueGroupsOrganizationUrl({ orgId:"other", candidates:[old] }), null);
+    assert.equal(resolveRescueGroupsAdoptionUrl({ orgId, candidates:[old] }), null);
+  }
+});
+
+test("organization attribution uses only a safe, separate RescueGroups website", async () => {
+  const { getListingWebsite, getDogApplyLink } = await import("./dogSource.js");
+  const row = { source: "rescuegroups", adoption_url: "https://adopt.example.org/123",
+    shelter_website: "https://shelter.example.org" };
+  assert.equal(getListingWebsite(row), "https://shelter.example.org/");
+  assert.equal(getDogApplyLink(row), row.adoption_url);
+  for (const shelter_website of [null, "javascript:void(0)", "http://shelter.example.org",
+    "https://user@other.example", "https://host.example:9090/"]) {
+    assert.equal(getListingWebsite({ ...row, shelter_website }), "");
+  }
+  assert.equal(getListingWebsite({ ...row, source: "other" }), "");
+});

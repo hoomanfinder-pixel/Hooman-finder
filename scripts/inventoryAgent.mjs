@@ -74,6 +74,11 @@ export function measureGains(current, candidates, coverage) {
 
 export function pick(discovery, coverage, policies, history, hash, now, shelters, registry) {
   const preferredStates = gapOrder(coverage, now);
+  // Break equal coverage gaps with source quality, not state spelling.
+  const gaps = new Map(coverage.nationwide_coverage.state_inventory.map(row =>
+    [row.state, row.scenarios_without_suitable_matches + "/" + row.public_dogs]));
+  const priority = new Map(preferredStates.map(state =>
+    [state, preferredStates.findIndex(other => gaps.get(other) === gaps.get(state))]));
   const issues = candidateIdentityIssues(discovery.organizations);
   const existingNames = new Set([...shelters.map(s => s.name), ...registry.map(s => s.display_name)].map(clean));
   const existingIds = new Set(shelters.map(s => String(s.rescuegroups_org_id)));
@@ -93,10 +98,11 @@ export function pick(discovery, coverage, policies, history, hash, now, shelters
     // Reserve the entire roster including rows likely to be filtered.
     return { ...org, qualified: !reason, estimated_publishable_dogs: org.dog_count };
   });
-  return { selection: selectOrganizations({ ...discovery, organizations }, coverage, { preferredStates, now }), counts };
+  return { selection: selectOrganizations({ ...discovery, organizations }, coverage,
+    { preferredStates, coveragePriority: priority, now }), counts };
 }
 
-async function readAll(client, table, fields) {
+export async function readAll(client, table, fields) {
   const result = [];
   let expected;
   for (let start = 0; start < 10000; start += 1000) {

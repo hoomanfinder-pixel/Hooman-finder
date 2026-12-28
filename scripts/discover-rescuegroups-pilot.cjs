@@ -9,7 +9,7 @@ const os = require("os");
 const path = require("path");
 const { createClient } = require("@supabase/supabase-js");
 const { mapAnimalToDogRow, getDogPublicationFilterReason } = require("../sync-rescuegroups-dogs.cjs");
-const { firstSafeAuthoritativeUrl } = require("./rescuegroups-adoption-urls.cjs");
+const { firstSafeAuthoritativeUrl, resolveRescueGroupsOrganizationUrl } = require("./rescuegroups-adoption-urls.cjs");
 const { verifyRescueGroupsAuthorization } = require("./dry-run-rescuegroups-pilot.cjs");
 
 const API_URL = "https://api.rescuegroups.org/v5/public/animals/search/available/dogs/";
@@ -378,6 +378,7 @@ async function analyze(feed, knownResult, options = {}) {
           state_basis: geography.candidateBasis,
           organization_city: geography.organizationCity || (geography.candidateBasis === "organization_directory" ? null : clean(location?.attributes?.city)),
           organization_url: firstSafeAuthoritativeUrl(attrs.adoptionUrl, attrs.url, attrs.website),
+          attribution_url: resolveRescueGroupsOrganizationUrl({ orgId, candidates: [attrs.url, attrs.website] }),
           known_source: known.get(orgId) || null,
           duplicate_animal_count: 0,
           counts: { total: 0, photo: 0, destination: 0, animalLink: 0, description: 0, organizationLocation: 0, explicitPlacementFields: 0, pendingCourtesy: 0, publishable: 0, identity: 0 },
@@ -445,7 +446,7 @@ async function analyze(feed, knownResult, options = {}) {
       known_enabled: group.known_source?.enabled ?? null,
       known_publication_eligible: group.known_source?.publication_eligible ?? null,
       source_reliability_status: group.known_source ? "existing_source_history_requires_review" : "unverified_new_source",
-      organization_url: group.organization_url,
+      organization_url: group.organization_url || group.attribution_url,
     };
     rows.push({ ...metrics, ...qualification(metrics) });
   }

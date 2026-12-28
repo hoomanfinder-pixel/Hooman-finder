@@ -15,6 +15,7 @@ import { trackAdoptionLinkClick } from "../lib/googleAnalytics";
 import {
   getDogApplyLink,
   getDogApplyLabel,
+  getListingWebsite,
   getDogSourceLocation,
   getDogSourceLogo,
   getDogSourceName,
@@ -696,6 +697,7 @@ export default function DogDetail() {
   const age = displayAge(dog);
   const breed = displayBreed(dog);
   const shelterName = displayShelterName(dog);
+  const listingWebsite = getListingWebsite(dog);
   const shelterId = dog?.shelters?.id || dog?.shelter_id || "";
   const shelterLogo = displayShelterLogo(dog);
   const location = displayLocation(dog);
@@ -1523,7 +1525,11 @@ export default function DogDetail() {
               )}
 
               <div className="min-w-0">
-                {shelterId ? (
+                {listingWebsite ? (
+                  <a href={listingWebsite} target="_blank" rel="noreferrer" className="break-words font-semibold text-[#183D35] underline underline-offset-4">
+                    {shelterName}
+                  </a>
+                ) : shelterId ? (
                   <Link
                     to={`/shelter/${shelterId}`}
                     className="break-words font-semibold text-[#183D35] underline-offset-4 hover:underline"
