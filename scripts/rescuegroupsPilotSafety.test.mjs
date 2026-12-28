@@ -38,7 +38,7 @@ function fixtures(now = Date.now()) {
     selection_generated_at: selection.generated_at,
     selection_fingerprint: fingerprint,
     summary: { potential_duplicates: 0, shelter_ambiguities_or_conflicts: 0, exact_expected_public_increase: 10 },
-    organizations: [{ org_id: "synthetic-1001", name: "Synthetic Georgia Rescue", fetched: 20, accepted: 10 }],
+    organizations: [{ org_id: "synthetic-1001", name: "Synthetic Georgia Rescue", state: "GA", fetched: 20, accepted: 10 }],
   };
   return { now, coverage, discovery, selection, qualification };
 }
@@ -231,4 +231,167 @@ test("importing downstream scripts does not issue network requests", () => {
     global.fetch = originalFetch;
   }
   assert.equal(calls, 0);
+});
+
+const { PILOT_MARKER } = require("./rescuegroups-pilot-policy.cjs");
+const { syncConfiguredRescues, mergeManagedRescues, applyPublicationFilterToExistingUpdate } = require("../sync-rescuegroups-dogs.cjs");
+function grantFixture(now, org) {
+  return JSON.stringify({
+    terms: "2026-11-24", reviewed: true,
+    authorization: { ...completeAuthorizationFixture(now, [org]), RG_RESCUEGROUPS_AUTHORIZED_ACTIONS: "publication" },
+    organizations: { [org]: { display: true, probe: true, images: true, placement: "GA", evidence: "fixture",
+      website: "https://fixture.example", adoptionOrigins:["https://adopt.example"], imageOrigins:["https://cdn.example"] } },
+  });
+}
+
+function pilotFixture() {
+  const { selection, qualification, now } = fixtures();
+  const id = selection.selected[0].org_id;
+  const row = { id:"source", external_org_id:id, display_name:selection.selected[0].name, source_type:"rescuegroups",
+    shelter_id:"shelter", enabled:false, publication_eligible:false, last_sync_attempt_at:null, last_successful_sync_at:null,
+    last_sync_status:"disabled", disabled_reason:"Controlled multistate pilot: registered pending separately approved activation" };
+  const run = { ingestion_source_id:row.id, started_at:new Date(now-5000).toISOString(), finished_at:new Date(now-1000).toISOString(),
+    status:"success", inserted_count:0, updated_count:0, failed_count:0, filtered_count:20, stale_marked_count:0, fetched_count:20 };
+  const env = { ...completeAuthorizationFixture(now), VITE_SUPABASE_URL:"https://invalid.example", SUPABASE_SERVICE_ROLE_KEY:"fixture",
+    RG_SOURCE_CHANGE_AUTHORIZATION_STATUS:"verified", RG_SOURCE_CHANGE_AUTHORIZATION_ID:"fixture",
+    RG_SOURCE_CHANGE_AUTHORIZATION_ISSUED_AT:new Date(now-10000).toISOString(),
+    RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT:new Date(now+10000).toISOString(),
+    RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS:"stage-cohort,enable-cohort", RG_SOURCE_CHANGE_AUTHORIZED_ORG_IDS:id,
+    RG_PILOT_PUBLIC_POLICY:grantFixture(now,id) };
+  let race = false;
+  const client = { from(table) {
+    assert.ok(["ingestion_sources","ingestion_runs"].includes(table));
+    const target = table === "ingestion_sources" ? row : run;
+    let update;
+    const match = {};
+    return {
+      select(){return this;}, eq(key,value){match[key]=value;return this;}, is(key,value){return this.eq(key,value);},
+      in(key,values){return {data:values.includes(target[key])?[{...target}]:[]};},
+      update(patch){update=patch;if(race) Object.assign(row,{ enabled:false, disabled_reason:"quarantined" });return this;},
+      single(){
+        if (!Object.entries(match).every(([k,v]) => target[k] === v)) return {error:true};
+        if (update) Object.assign(target,update);
+        return {data:{...target}};
+      },
+    };
+  }};
+  const advance = mode => manager.runManager({ selection, qualificationReport:qualification, now, env, createDbClient:()=>client,
+    args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) });
+  return { row, run, qualification, env, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
+    race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
+}
+
+test("disabled registration must first be staged and observed, then separately approved with publication rights", async () => {
+  const f = pilotFixture();
+  await assert.rejects(f.enable(), /unexpected_pilot_state/);
+  assert.equal((await f.stage()).publication_eligible,0);
+  assert.equal(f.row.enabled,true);
+  await assert.rejects(f.stage(), /unexpected_pilot_state/);
+  await assert.rejects(f.enable(), /unexpected_pilot_state/);
+  f.finish();
+  f.env.RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS="stage-cohort";
+  await assert.rejects(f.enable(), /scope_mismatch/);
+  f.env.RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS="enable-cohort";
+  const policy = f.env.RG_PILOT_PUBLIC_POLICY;
+  delete f.env.RG_PILOT_PUBLIC_POLICY;
+  await assert.rejects(f.enable(), /pilot_policy_required/);
+  f.env.RG_PILOT_PUBLIC_POLICY=policy;
+  assert.equal((await f.enable()).publication_eligible,1);
+  assert.equal(f.row.disabled_reason,PILOT_MARKER);
+  await assert.rejects(f.enable(), /unexpected_pilot_state/);
+});
+
+test("staging rejects ambiguous scope, stale evidence, changed totals, failed runs, writes and a concurrent quarantine", async () => {
+  assert.throws(()=>manager.parseArguments(["node","manage","stage-cohort","--cohort=A","--org-ids=1"]), /explicit_scope/);
+  for (const change of [
+    f=>{f.run.fetched_count=19;}, f=>{f.run.failed_count=1;}, f=>{f.run.status="partial";},
+    f=>{f.run.updated_count=1;}, f=>{f.run.stale_marked_count=1;}, f=>{f.run.filtered_count=19;},
+    f=>{f.row.last_successful_sync_at="2000-01-01";}, f=>{f.qualification.organizations[0].state="FL";},
+    f=>{f.qualification.organizations[0].accepted=null;}, f=>{f.qualification.summary.potential_duplicates=null;},
+    f=>f.race(),
+  ]) {
+    const f=pilotFixture();
+    await f.stage(); f.finish(); change(f);
+    await assert.rejects(f.enable(),/staging|qualification|eligible_roster|pilot_transition/);
+    assert.equal(f.row.publication_eligible,false);
+  }
+});
+
+function syncFixture(publish=false) {
+  const org="1001";
+  const row={ id:"src", external_org_id:org, display_name:"Fixture", enabled:true, source_type:"rescuegroups",
+    publication_eligible:publish, shelter_id:"shelter", disabled_reason:publish?PILOT_MARKER:"observing" };
+  const rescues=mergeManagedRescues([], [row], [{id:"shelter",state:"GA"}]);
+  const dogs=["101","102"].map(id=>({rescuegroups_id:id, external_id:id, rescuegroups_org_id:org, name:"Scout",
+    shelter_name:"Fixture", shelter_website:"https://fixture.example", description:"Active", _sourceLocationStatus:"resolved",
+    placement_state:"GA", source_location_state:"GA", photo_url:"https://cdn.example/"+id, adoption_url:"https://adopt.example/"+id }));
+  const roster={ complete:true, staleMarkingAllowed:true, count:2, authoritativeIds:new Set(["101","102"]) };
+  const calls=[];
+  const summary=[];
+  const png=Buffer.from("89504e470d0a1a0a0000000d494844520000008000000080","hex");
+  const options={rescues, logger:{log(){},error(){}}, onRunStart:async()=>"run", onRunFinish:async(_,id,r)=>summary.push(r),
+    fetchDogs:async()=>({roster,dogs}), attachShelters:()=>calls.push("attach"), markUnavailable:()=>calls.push("stale"),
+    upsert:async rows=>{calls.push(rows);return {inserted:rows.filter(d=>!d._publicationFilterReason).length,updated:0};},
+    readIdentities:async()=>[], pilotPolicy:grantFixture(Date.now(),org),
+    pilotGet:async url=>({body:url.includes("cdn.")?png:Buffer.from("Adopt Scout "+url.split("/").pop()),
+      response:{headers:new Headers({"content-type":url.includes("cdn.")?"image/png":"text/html"})}}) };
+  return { options, roster, dogs, calls, summary };
+}
+
+test("private sync records only aggregates and cannot touch a shelter, dog or missing ID", async () => {
+  const f=syncFixture();
+  const result=await syncConfiguredRescues(f.options);
+  assert.equal(result.totalUpserted,0);
+  assert.equal(result.sourceOutcomes[0].fetched_count,2);
+  assert.equal(f.summary[0].upsertResult.filtered,2);
+  assert.equal(f.summary[0].staleResult.skipped,true);
+  assert.doesNotMatch(JSON.stringify(result),/Scout|adopt.example/);
+  assert.deepEqual(f.calls,[]);
+  for (const mutate of [x=>{x.roster.complete=false;},x=>{x.roster.count=0;},x=>{x.dogs.pop();},
+    x=>{x.dogs[0].rescuegroups_org_id="other";},x=>{x.options.fetchDogs=async()=>x.dogs;}]) {
+    const bad=syncFixture(); mutate(bad);
+    await assert.rejects(syncConfiguredRescues(bad.options),/refresh failed/);
+    assert.deepEqual(bad.calls,[]);
+    assert.ok(bad.summary[0].error);
+  }
+});
+
+test("each approved sync verifies the current dog, placement and destination and withholds unverified rows", async () => {
+  for (const mutate of [
+    f=>{f.dogs[1].source_location_state="SC";},f=>{f.dogs[1].adoption_url="https://elsewhere.example/102";},
+    f=>{f.dogs[1]._publicationFilterReason="pending";}, f=>{f.options.readIdentities=async()=>[{photo_url:f.dogs[1].photo_url}];},
+    f=>{const get=f.options.pilotGet;f.options.pilotGet=url=>{if(url.endsWith("102"))throw Error("probe_budget");return get(url);};},
+  ]) {
+    const f=syncFixture(true);mutate(f);
+    const result=await syncConfiguredRescues(f.options);
+    assert.equal(result.totalUpserted,1);
+    assert.equal(f.calls[1],"stale");
+    assert.ok(f.calls[0][1]._publicationFilterReason);
+    assert.equal(applyPublicationFilterToExistingUpdate({adoptable:true},f.calls[0][1]._publicationFilterReason).adoptable,false);
+  }
+});
+
+test("missing or expired permissions and foreign source identities stop writes and reconciliation", async () => {
+  for (const mutate of [f=>{f.options.pilotPolicy="";},f=>{f.options.pilotPolicy=grantFixture(Date.now()-86400000,"1001");},
+    f=>{f.options.pilotPolicy=grantFixture(Date.now(),"1002");},
+    f=>{f.options.readIdentities=async()=>[{rescuegroups_id:"101",ingestion_source_id:"other"}];}]) {
+    const f=syncFixture(true);mutate(f);
+    await assert.rejects(syncConfiguredRescues(f.options),/refresh failed/);
+    assert.deepEqual(f.calls,[]);
+  }
+});
+
+test("pilot location data is state-only and an all-withheld refresh remains partial", async () => {
+  const { buildRequestBody } = require("../sync-rescuegroups-dogs.cjs");
+  const f=syncFixture(true);
+  assert.deepEqual(buildRequestBody(f.options.rescues[0]).data.fields.locations,["state"]);
+  for (const dog of f.dogs) Object.assign(dog, {source_location_id:"restricted",source_location_latitude:42,source_location_city:"restricted"});
+  f.options.pilotGet=async()=>{throw Error("probe_budget");};
+  const result=await syncConfiguredRescues(f.options);
+  assert.equal(result.totalUpserted,0);
+  assert.equal(result.sourceOutcomes[0].status,"partial");
+  assert.equal(result.sourceOutcomes[0].error_category,"unverified_pilot_listings");
+  assert.equal(f.calls[0][0].source_location_state,"GA");
+  assert.equal(f.calls[0][0].source_location_latitude,undefined);
+  assert.doesNotMatch(JSON.stringify(f.calls),/restricted/);
 });

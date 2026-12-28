@@ -41,3 +41,46 @@ request budget. A rehearsal selects at most two organizations and 250 candidates
 and compares supported evidence through the existing 128-profile matcher.
 Its conservative link checks can defer candidates. An estimate cannot authorize
 publication. Use distinct private staging and publication states before onboarding.
+
+## Moving one reviewed source through the pilot
+
+The optional coverage worker remains isolated. Source management is a separate
+operator action. Keep the selection, qualification, approvals and policy outside
+the public repository. A report or a successful probe never confers rights.
+
+1. Use a fresh selection containing only the intended organization. Verify
+   provider scope for dry-run and source-management, current website attribution,
+   placement, and explicit owner scope for each requested action. Re-run the
+   private dry-run. Stop on expired evidence, ambiguity, or a failed gate.
+2. Register disabled. Then use the manager's `stage-cohort` mode with one
+   `--org-ids` value and `--confirm-production-change=STAGE`. This requires
+   separate authorization for staging. The daily sync or a scoped sync can now
+   record aggregate ingestion health without attaching shelters, updating dogs
+   or marking missing dogs unavailable. Registration itself creates or resolves
+   the shelter and creates a source record.
+3. Refresh the dry-run after a complete observation while the selection remains
+   fresh. The manager checks the latest source attempt, exact run, fetched and
+   filtered totals, zero failures and zero dog writes. Matching totals do not
+   prove the identities stayed constant. The public sync checks every row again.
+4. Before separately approved promotion, provision the same restricted
+   `RG_PILOT_PUBLIC_POLICY` JSON for management and the sync step. Use the
+   rehearsal's reviewed terms and organization grant format, including explicit
+   display, image, placement and probe rights, evidence reference, HTTPS website
+   and approved origins. The authorization object requires an unexpired
+   RescueGroups record for the exact ID and the publication action. Never infer
+   this record from an API response or a test fixture. Check revocation and
+   renewal dates before proceeding. Keep the controller's source-change approval
+   separate. Use `enable-cohort` with one ID and explicit ENABLE confirmation.
+5. Preserve the operator marker in ingestion_sources.disabled_reason even
+   while enabled. It routes the pilot through per-listing checks and is not
+   a permission record. Never edit source flags or the marker by hand. All
+   pilots share 64 page/image requests and 90 seconds per invocation. Hold
+   additional cohorts if they would compete for these checks. Confirm approved
+   destinations, fresh coverage, public visibility and sitemap parity after sync.
+   Unverified rows are withheld, including previously admitted listings.
+6. Missing or expired rights stop the next pilot sync. They do not immediately
+   withdraw older rows. On revocation, before expiration without renewal, or on
+   incorrect exposure, immediately use `disable-cohort` with the exact ID and
+   `--emergency-quarantine=YES-I-MEAN-DISABLE`. Verify both flags are false,
+   check anonymous inventory and profiles, and refresh and verify public
+   artifacts. Do not delete rows or broaden approval to work around a failure.

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
+  getListingWebsite,
   getDogSourceLocation,
   getDogSourceName,
 } from "../lib/dogSource";
@@ -382,6 +383,18 @@ function PlaceholderPhoto({ name }) {
   );
 }
 
+// An external organization link cannot be nested inside a profile anchor.
+function ProfileCard({ website, name, children, ...props }) {
+  if (!website) return <Link {...props}>{children}</Link>;
+  return (
+    <div className={props.className + " relative"}>
+      <Link to={props.to} state={props.state} aria-label={`View ${name}'s profile`}
+        className="absolute inset-0 z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" />
+      {children}
+    </div>
+  );
+}
+
 export default function DogCard({
   dog,
   scorePct = null,
@@ -432,6 +445,10 @@ export default function DogCard({
   const descriptionPreview = useMemo(() => buildDescription(dog), [dog]);
   const fitChips = useMemo(() => buildFitChips(dog), [dog]);
   const fullName = dog?.name || "Unnamed";
+  const website = getListingWebsite(dog);
+  const attribution = website
+    ? <a href={website} target="_blank" rel="noreferrer" className="relative z-20 underline underline-offset-2">{shelterName(dog)}</a>
+    : shelterName(dog);
   const compactName = truncateAtWord(fullName, 16);
   const cardName = truncateAtWord(fullName, 18);
   const savedName = truncateAtWord(fullName, 18);
@@ -495,6 +512,7 @@ export default function DogCard({
       type="button"
       onClick={onToggleSaved}
       className={[
+        website ? "relative z-20" : "",
         "hf-save-button inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-black shadow-sm backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3C982]",
         cardVariant === "saved"
           ? "h-9 w-9 text-lg"
@@ -628,7 +646,7 @@ export default function DogCard({
     return (
       <>
         <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.15rem] border border-[#176A8D]/10 bg-[#FFFCF7] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:rounded-[1.5rem]">
-          <Link
+          <ProfileCard website={website} name={fullName}
             to={dogLink}
             state={linkState}
             aria-label={`View ${fullName}'s profile`}
@@ -672,10 +690,10 @@ export default function DogCard({
               <MapPinIcon className="mr-1 inline-block h-3 w-3 align-[-2px]" />{displayLocation(dog)}
             </p>
             <p className="mt-1 truncate border-t border-[#123D56]/8 pt-1.5 text-[9px] font-bold leading-4 text-[#6F6A66] sm:text-[10px]" title={shelterName(dog)}>
-              {shelterName(dog)}
+              {attribution}
             </p>
           </div>
-          </Link>
+          </ProfileCard>
           <div className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5">{heartButton}</div>
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {saveAnnouncement}
@@ -748,7 +766,7 @@ export default function DogCard({
             <p className="mt-1 text-xs leading-5 text-[#526B78]">
               <MapPinIcon className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />{locationLabel}
               <span className="mx-1.5 text-[#2690C0]" aria-hidden="true">·</span>
-              <span>{shelterName(dog)}</span>
+              <span>{attribution}</span>
             </p>
 
             {showMatch && tier ? (
@@ -856,7 +874,7 @@ export default function DogCard({
 
   return (
     <>
-      <Link
+      <ProfileCard website={website} name={fullName}
         to={dogLink}
         state={linkState}
         className="group relative aspect-square min-w-0 overflow-hidden rounded-2xl border border-[#183D35]/10 bg-[#EFE8DC] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:aspect-auto sm:h-full sm:bg-white sm:flex sm:flex-col sm:items-stretch sm:rounded-[1.5rem] sm:duration-300 sm:hover:shadow-xl"
@@ -905,14 +923,14 @@ export default function DogCard({
                 {mobileMetaLine}
               </p>
             ) : null}
-            <p className="mt-0.5 truncate text-[9px] font-semibold leading-4 text-white/80">{shelterName(dog)}</p>
+            <p className="mt-0.5 truncate text-[9px] font-semibold leading-4 text-white/80">{attribution}</p>
           </div>
         </div>
 
         {/* Full details remain in the roomier tablet and desktop card. */}
         <div className="hidden min-w-0 flex-1 sm:flex sm:flex-1 sm:flex-col sm:p-4">
           <p className="truncate text-[10px] font-black uppercase tracking-[0.18em] text-[#6F6A66]">
-            {shelterName(dog)}
+            {attribution}
           </p>
 
           <h2 className="mt-1 overflow-hidden whitespace-nowrap font-['Fraunces',serif] text-2xl font-semibold leading-none text-[#183D35] sm:text-3xl">
@@ -948,7 +966,7 @@ export default function DogCard({
             </span>
           </div>
         </div>
-      </Link>
+      </ProfileCard>
 
       {modals}
     </>

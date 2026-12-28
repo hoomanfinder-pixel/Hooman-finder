@@ -50,6 +50,15 @@ export function getDogSourceName(dog, fallback = UNAVAILABLE_ORG_LABEL) {
   return clean(dog?.shelter_name) || clean(dog?.shelters?.name) || fallback;
 }
 
+// Organization attribution and the animal-specific adoption destination
+// are separate links. Never infer a website from the adoption URL.
+export function getListingWebsite(dog) {
+  const value = clean(dog?.shelter_website);
+  if (dog?.source !== "rescuegroups" || !value.startsWith("https://") || !normalizeExternalUrl(value)) return "";
+  const url = new URL(value);
+  return url.username || url.password || url.port ? "" : url.href;
+}
+
 export function getDogSourceLogo(dog) {
   return [dog?.shelter_logo_url, dog?.rescue_logo_url, dog?.organization_logo_url, dog?.logo_url, dog?.shelters?.logo_url]
     .map((url) => normalizeImageUrl(url, { allowRelative: false }))
