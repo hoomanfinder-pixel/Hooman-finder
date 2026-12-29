@@ -359,7 +359,7 @@ async function analyze(feed, knownResult, options = {}) {
   let duplicateAnimalRows = 0;
   const checkedAt = new Date(options.referenceTime || Date.now()).toISOString();
   for (let page = 1; page <= feed.pages; page += 1) {
-    const json = JSON.parse(fs.readFileSync(path.join(feed.snapshotDir, `${String(page).padStart(4, "0")}.json`), "utf8"));
+    const json = feed.inMemoryPages?.[page - 1] ?? JSON.parse(fs.readFileSync(path.join(feed.snapshotDir, `${String(page).padStart(4, "0")}.json`), "utf8"));
     const map = includedMap(json.included || []);
     for (const animal of json.data) {
       const orgId = relationshipId(animal, ["orgs", "org", "organization", "organizations"]);

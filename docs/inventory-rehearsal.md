@@ -58,10 +58,9 @@ the public repository. A report or a successful probe never confers rights.
    record aggregate ingestion health without attaching shelters, updating dogs
    or marking missing dogs unavailable. Registration itself creates or resolves
    the shelter and creates a source record.
-3. Refresh the dry-run after a complete observation while the selection remains
-   fresh. The manager checks the latest source attempt, exact run, fetched and
-   filtered totals, zero failures and zero dog writes. Matching totals do not
-   prove the identities stayed constant. The public sync checks every row again.
+3. Requalify after two consecutive complete observations under the timing
+   policy below. Both need full fetched and filtered totals, zero failures
+   and zero dog writes. The public sync checks each listing again.
 4. Before separately approved promotion, provision the same restricted
    `RG_PILOT_PUBLIC_POLICY` JSON for management and the sync step. Use the
    rehearsal's reviewed terms and organization grant format, including explicit
@@ -84,3 +83,154 @@ the public repository. A report or a successful probe never confers rights.
    `--emergency-quarantine=YES-I-MEAN-DISABLE`. Verify both flags are false,
    check anonymous inventory and profiles, and refresh and verify public
    artifacts. Do not delete rows or broaden approval to work around a failure.
+
+## Qualify a scoped batch from the operator workstation
+
+Run `npm run qualify:expansion` at the repository root. This command has no
+mutation mode. A batch starts with one or two approved organization IDs.
+Use historical leads only to identify IDs. The command discovers current
+directory metadata and quality from the complete available-dog roster for
+each requested organization. It never claims a national provider scan.
+The coverage baseline spans all 50 states.
+
+Keep the existing credential file, policy, and outputs outside the checkout.
+The credential file supplies `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, and `RESCUEGROUPS_API_KEY`. Omit `--env` to use
+the operator environment. The service key is restricted by the transport
+to GET requests against the configured database REST origin. The provider
+key goes only to the available-dogs search endpoint. Public checks use a
+separate transport. No model or enrichment job runs.
+
+Supply a private JSON file (mode 0600) containing these reviewed fields.
+
+- `terms` must be `2026-11-24`. Set `reviewed` and `identityReadComplete`
+  only after verifying the review and access to all existing identities.
+- `authorization` contains the existing `RG_RESCUEGROUPS_AUTHORIZATION_STATUS`,
+  `RG_RESCUEGROUPS_AUTHORIZATION_ID`, `RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT`,
+  `RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT`, `RG_RESCUEGROUPS_AUTHORIZED_ACTIONS`
+  and `RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS` strings. Both `discovery` and
+  `dry-run` must be authorized. Dry-run requires exact IDs.
+- `organizations` maps IDs to the reviewed grants described above. Each
+  needs `display`, `images`, `probe`, `evidence`, `placement`, `website`,
+  `adoptionOrigins` and `imageOrigins`. Without a listing grant, an authorized
+  roster can receive structural diagnostics only. Never derive a grant
+  from returned URLs or state fields.
+
+```sh
+npm run qualify:expansion -- \
+  --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \
+  --org-ids="$APPROVED_IDS" --out="$PRIVATE/batch-a" \
+  --coverage="$PRIVATE/coverage.json"
+```
+
+The optional coverage argument reuses a verified, revision-compatible report
+up to 24 hours old after checking current anonymous counts. Otherwise the
+command computes a baseline from the live snapshot. Gains compare the
+same public dogs before and after each organization using 128 scenarios.
+An inconsistent matching baseline stops the run. Start a fresh review with
+a current snapshot if the inventory has changed.
+
+Keep each output directory private (0700) and dedicated to one batch.
+Rerun the same command to resume. The command reloads live inventory,
+identities and full rosters, and checks a signed checkpoint bound to the
+policy, database origin, scope and provider key. The original selection
+clock remains in effect. Changed evidence can require a new batch.
+Each batch allows 250 raw dogs, 20 provider requests and 64 shared public
+requests within a 90-second probe window. A resumed batch retains its
+probe count, start time and blocked hosts. A deferral stays withheld.
+Never create repeated batches to evade a limit. If the process was killed,
+verify that the PID in `.lock` is no longer running before removing that lock.
+Keep temporary evidence only for the authorized review window.
+
+Read `state.json` for stage and failures and `ranked.json` for counts,
+withheld reasons and independent match gains. Require a complete run before
+using any outputs. `discovery.json` records the exact scope. For a qualified
+source use `<id>-selection.json` and `<id>-qualification.json` as the
+manager's selection and dry-run inputs. Check the ranked reasons separately.
+Before staging, confirm 25 individually verified dogs and 60 additional
+suitable scenarios. Promotion independently enforces both. Rankings order
+verified gains first. Where listing rights are absent, screening_only models
+the structurally eligible subset with zero probes. It cannot qualify a dog.
+A structural estimate in a selection never counts as a verified dog.
+
+Compare completed batches on a shared fresh baseline without network requests.
+
+```sh
+npm run qualify:expansion -- --rank "$PRIVATE/comparison.json" \
+  "$PRIVATE/batch-a" "$PRIVATE/batch-b"
+```
+
+### Private observation and turnover
+
+Use one ID and a fresh output directory. Keep the unexpired selection
+beside its signed state.json. Use the same reviewed policy and key. The
+internal minimum is 720 minutes, from the earlier finish to the later
+start. A scoped private observation followed by the existing daily sync
+can meet this interval inside the 24-hour window. Two daily runs may
+miss the deadline. Never shorten the interval, extend a timestamp or
+change the daily schedule to make a run count. These observations are
+an onboarding control. The [provider terms](https://rescuegroups.org/api-terms-of-service/)
+continue to govern public refresh and removal.
+
+The latest two attempts must both be successful private runs for the
+same source after selection. Each full roster must have been filtered
+with no failures or dog writes. Counts may vary by at most 10% of the
+selected roster rounded down, capped at five, from selection and between
+observations. They are aggregate ingestion evidence only.
+
+```sh
+npm run qualify:expansion -- \
+  --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \
+  --org-ids="$ID" --out="$PRIVATE/after-observation" \
+  --staged-selection="$PRIVATE/batch-a/$ID-selection.json" \
+  --interval-minutes=720
+```
+
+Use the existing manager separately for authorized operations. The command
+does not change any production flags, start a sync, schedule work, grant
+rights, or certify production health or spending capacity.
+
+Compare opaque roster fingerprints against the signed original. Count a
+material edit or replacement as a removal plus an addition. Apply the same
+turnover bound to the total. Removed dogs contribute nothing. Only the
+current roster is screened. Legacy fingerprints can demonstrate overlap
+only. The first staged run performs new listing checks. A resume may reuse
+an unchanged result within the original window. All current placements
+must resolve and duplicate conflicts and blocked hosts stop promotion.
+Require at least 70% verified to limit unresolved failures, in addition to
+the absolute dog and scenario thresholds. These conservative limits are
+pilot controls. Use --inspect-staged instead of the two staged flags for
+a diagnostic without manager artifacts.
+
+### Production readiness
+
+Run the unchanged production monitor with GitHub authentication and the
+latest completed sync artifact. Inspect any failures. Supply the original
+monitor report and sync artifact as RG_PILOT_MONITOR_PATH and
+RG_PILOT_SYNC_STATUS_PATH for enable-cohort. Preview read-only with
+
+```sh
+node --env-file="$HF_DOTENV" scripts/expansionReadiness.mjs \
+  "$RG_PILOT_MONITOR_PATH" "$RG_PILOT_SYNC_STATUS_PATH"
+```
+
+The manager repeats the inventory check, verifies the signed qualification
+against the two live attempts, and checks source, shelter, grant and baseline
+before its conditional update. The monitor and promotion report must each
+be at most 15 minutes old. Earlier selection, authorization and proof
+deadlines always take precedence. A new live recheck does not extend them.
+
+The readiness check tolerates only two reviewed empty partial sources with
+no exposed dogs, pinned last successes and bounded excluded stale inventory,
+plus four specific unfinished runs superseded by later completed attempts.
+Every enabled source needs a recent matching result. New failures, active
+runs, exposure, mismatched sitemaps, failed browser checks or unreachable
+sample destinations stop promotion. Keep responding to the original alerts.
+Never repin an exception without a separate investigation and review.
+
+Before enabling, separately verify documented publication scope and included
+capacity for GitHub Actions and storage, Vercel builds and traffic, Supabase
+storage and egress, and provider access. Allow for a daily full roster and
+up to 64 shared verification requests. Hold if current headroom or zero
+incremental spend cannot be established. Inventory readiness alone cannot
+certify billing, rights or owner approval.

@@ -5,6 +5,7 @@ require("dotenv").config({ path: ".env.local" });
 const fs = require("fs");
 const path = require("path");
 const { createClient } = require("@supabase/supabase-js");
+const { verifyPromotion } = require("./pilot-observations.cjs");
 const { ensureShelterForSource } = require("./rescuegroups-shelter-utils.cjs");
 const { PILOT_MARKER, pilotGrant } = require("./rescuegroups-pilot-policy.cjs");
 const { validateSelection, verifyRescueGroupsAuthorization } = require("./dry-run-rescuegroups-pilot.cjs");
@@ -170,22 +171,7 @@ async function registerDisabled(client, organizations) {
   }
 }
 
-async function verifyObservation(client, row, qualification, now) {
-  const success = Date.parse(row.last_successful_sync_at);
-  const attempt = Date.parse(row.last_sync_attempt_at);
-  if (!(attempt <= success && success <= Date.parse(qualification.generated_at) &&
-      success <= now && now - success <= 24 * 60 * 60_000)) fail("fresh_staging_run_required");
-  const { data, error } = await client.from("ingestion_runs")
-    .select("status,fetched_count,filtered_count,failed_count,inserted_count,updated_count,stale_marked_count,finished_at")
-    .eq("ingestion_source_id", row.id).eq("started_at", row.last_sync_attempt_at).single();
-  const evidence = qualification.organizations.find(o => String(o.org_id) === String(row.external_org_id));
-  if (error || data?.status !== "success" || Date.parse(data.finished_at) !== success ||
-      data.fetched_count !== evidence.fetched || data.filtered_count !== data.fetched_count ||
-      data.failed_count !== 0 || data.inserted_count !== 0 ||
-      data.updated_count !== 0 || data.stale_marked_count !== 0) fail("staging_evidence_mismatch");
-}
-
-async function advanceCohort(client, organizations, mode, qualification, now) {
+async function advanceCohort(client, organizations, mode, qualification, now, selection, env) {
   const status = await loadStatus(client, organizations);
   const byId = new Map(status.map(row => [String(row.external_org_id), row]));
   if (status.length !== organizations.length || byId.size !== status.length) fail("source_not_registered");
@@ -199,7 +185,8 @@ async function advanceCohort(client, organizations, mode, qualification, now) {
     if (staging) {
       if (row.last_sync_attempt_at || row.last_successful_sync_at) fail("source_already_attempted");
     } else {
-      await verifyObservation(client, row, qualification, now);
+      const grant = pilotGrant(env.RG_PILOT_PUBLIC_POLICY, org.org_id, org.state, now);
+      await verifyPromotion(client, row, selection, qualification, env, grant, now);
     }
   }
   for (const row of status) {
@@ -239,13 +226,26 @@ async function quarantineByOrgIds(client, orgIds) {
   }
 }
 
-async function runManager({ args, selection, qualificationReport, env = process.env, now = Date.now(), createDbClient = createClient } = {}) {
+async function productionReadiness(env) {
+  const { readOperatorEvidence } = await import("./expansionReadiness.mjs");
+  return readOperatorEvidence(env, env.RG_PILOT_MONITOR_PATH, env.RG_PILOT_SYNC_STATUS_PATH);
+}
+
+async function runManager({ args, selection, qualificationReport, env = process.env, now, createDbClient = createClient,
+  checkReadiness = productionReadiness } = {}) {
   const plan = validateOperation({ args, selection, qualificationReport, env, now });
   if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) fail("missing_database_configuration");
   const client = createDbClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   if (plan.mode === "register-disabled") await registerDisabled(client, selectedForMutation(selection, args));
   if (["stage-cohort", "enable-cohort"].includes(plan.mode)) {
-    await advanceCohort(client, selectedForMutation(selection, args), plan.mode, qualificationReport, now);
+    if (plan.mode === "enable-cohort") {
+      const result = await checkReadiness(env);
+      if (result?.inventory_ready !== true || !Number.isSafeInteger(result.public_dogs) ||
+          result.public_dogs !== qualificationReport.reconciliation?.baseline) fail("expansion_not_ready");
+      // I/O may cross the authorization or selection deadline.
+      validateOperation({ args, selection, qualificationReport, env, now });
+    }
+    await advanceCohort(client, selectedForMutation(selection, args), plan.mode, qualificationReport, now ?? Date.now(), selection, env);
   }
   if (plan.mode === "disable-cohort") await quarantineByOrgIds(client, plan.organizationIds);
   const organizations = plan.mode === "disable-cohort"
