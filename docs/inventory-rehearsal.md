@@ -84,3 +84,95 @@ the public repository. A report or a successful probe never confers rights.
    `--emergency-quarantine=YES-I-MEAN-DISABLE`. Verify both flags are false,
    check anonymous inventory and profiles, and refresh and verify public
    artifacts. Do not delete rows or broaden approval to work around a failure.
+
+## Qualify a scoped batch from the operator workstation
+
+Run `npm run qualify:expansion` at the repository root. This command has no
+mutation mode. A batch starts with one or two approved organization IDs.
+Use historical leads only to identify IDs. The command discovers current
+directory metadata and quality from the complete available-dog roster for
+each requested organization. It never claims a national provider scan.
+The coverage baseline spans all 50 states.
+
+Keep the existing credential file, policy, and outputs outside the checkout.
+The credential file supplies `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, and `RESCUEGROUPS_API_KEY`. Omit `--env` to use
+the operator environment. The service key is restricted by the transport
+to GET requests against the configured database REST origin. The provider
+key goes only to the available-dogs search endpoint. Public checks use a
+separate transport. No model or enrichment job runs.
+
+Supply a private JSON file (mode 0600) containing these reviewed fields.
+
+- `terms` must be `2026-11-24`. Set `reviewed` and `identityReadComplete`
+  only after verifying the review and access to all existing identities.
+- `authorization` contains the existing `RG_RESCUEGROUPS_AUTHORIZATION_STATUS`,
+  `RG_RESCUEGROUPS_AUTHORIZATION_ID`, `RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT`,
+  `RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT`, `RG_RESCUEGROUPS_AUTHORIZED_ACTIONS`
+  and `RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS` strings. Both `discovery` and
+  `dry-run` must be authorized. Dry-run requires exact IDs.
+- `organizations` maps IDs to the reviewed grants described above. Each
+  needs `display`, `images`, `probe`, `evidence`, `placement`, `website`,
+  `adoptionOrigins` and `imageOrigins`. Without a listing grant, an authorized
+  roster can receive structural diagnostics only. Never derive a grant
+  from returned URLs or state fields.
+
+```sh
+npm run qualify:expansion -- \
+  --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \
+  --org-ids="$APPROVED_IDS" --out="$PRIVATE/batch-a" \
+  --coverage="$PRIVATE/coverage.json"
+```
+
+The optional coverage argument reuses a verified, revision-compatible report
+up to 24 hours old after checking current anonymous counts. Otherwise the
+command computes a baseline from the live snapshot. Gains compare the
+same public dogs before and after each organization using 128 scenarios.
+An inconsistent matching baseline stops the run. Start a fresh review with
+a current snapshot if the inventory has changed.
+
+Keep each output directory private (0700) and dedicated to one batch.
+Rerun the same command to resume. The command reloads live inventory,
+identities and full rosters, and checks a signed checkpoint bound to the
+policy, database origin, scope and provider key. The original selection
+clock remains in effect. Changed evidence can require a new batch.
+Each batch allows 250 raw dogs, 20 provider requests and 64 shared public
+requests within a 90-second probe window. A resumed batch retains its
+probe count, start time and blocked hosts. A deferral stays withheld.
+Never create repeated batches to evade a limit. If the process was killed,
+verify that the PID in `.lock` is no longer running before removing that lock.
+Keep temporary evidence only for the authorized review window.
+
+Read `state.json` for stage and failures and `ranked.json` for counts,
+withheld reasons and independent match gains. Require a complete run before
+using any outputs. `discovery.json` records the exact scope. For a qualified
+source use `<id>-selection.json` and `<id>-qualification.json` as the
+manager's selection and dry-run inputs. Check the ranked reasons separately.
+The manager validates evidence integrity, while the operator must enforce
+the business thresholds of 25 dogs and 60 additional suitable scenarios.
+A structural estimate in a selection never counts as a verified dog.
+
+Compare completed batches on a shared fresh baseline without network requests.
+
+```sh
+npm run qualify:expansion -- --rank "$PRIVATE/comparison.json" \
+  "$PRIVATE/batch-a" "$PRIVATE/batch-b"
+```
+
+For post-observation qualification, use a fresh output directory, one ID,
+the original unexpired selection and the approved spacing. The interval
+is measured from the earlier finish to the later start. No interval is
+assumed. This path checks both most recent runs, exact identity, private
+state, counts and zero writes before new listing probes.
+
+```sh
+npm run qualify:expansion -- \
+  --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \
+  --org-ids="$ID" --out="$PRIVATE/after-observation" \
+  --staged-selection="$PRIVATE/batch-a/$ID-selection.json" \
+  --interval-minutes="$APPROVED_MINUTES"
+```
+
+Use the existing manager separately for authorized operations. The command
+does not change any production flags, start a sync, schedule work, grant
+rights, or certify production health or spending capacity.
