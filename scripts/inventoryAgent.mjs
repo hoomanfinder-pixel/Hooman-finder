@@ -11,7 +11,8 @@ import { buildRealisticMatchProfiles } from "./realistic-match-profiles.mjs";
 import { computeRankedMatches } from "../src/lib/matchingLogic.js";
 import { filterDogItems } from "../src/lib/dogListFilters.js";
 import { isPubliclyVisibleDog } from "../src/lib/dogVisibility.js";
-import { readBoundedBody } from "./shelter-logo-validator.cjs";
+import { trustedFetch } from "./inventoryFetch.mjs";
+export { trustedFetch };
 import { DAY, verifyListing } from "./inventoryProviders.mjs";
 
 const profiles = buildRealisticMatchProfiles();
@@ -116,22 +117,6 @@ export async function readAll(client, table, fields) {
     if (data.length !== 1000) break;
   }
   fail("identity_snapshot");
-}
-
-export function trustedFetch(base, request, limit, method) {
-  let count = 0;
-  const site = new URL(base);
-  return async (input, options = {}) => {
-    const target = new URL(input);
-    if (++count > limit || target.protocol !== "https:" || target.origin !== site.origin ||
-        !target.pathname.startsWith(site.pathname) || (options.method || "GET").toUpperCase() !== method) fail("request_scope");
-    const timeout = AbortSignal.timeout(15000);
-    const response = await request(input, { ...options, redirect: "error",
-      signal: options.signal ? AbortSignal.any([timeout, options.signal]) : timeout });
-    if (!response.body) return response;
-    const body = await readBoundedBody(response, 12000000);
-    return new Response(body, { status: response.status, headers: response.headers });
-  };
 }
 
 export async function rehearse({ coverage, policy, history, get, env, request, now = Date.now() }) {

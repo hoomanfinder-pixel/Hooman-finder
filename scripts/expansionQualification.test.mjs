@@ -186,12 +186,14 @@ test("expired coverage regenerates from one snapshot and ranking favors incremen
 });
 
 test("private requalification binds two consecutive zero-write observations and the original selection", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 800*60000 });
   const f = fixture(t);
   await f.go();
+  t.mock.timers.tick(800*60000);
   const initial = readJson(f.file("123-selection"));
   const now = Date.now();
   const at = minutes => new Date(now - minutes*60000).toISOString();
-  const selection = { ...initial, generated_at: at(90), source_report_generated_at: at(91), coverage_report_generated_at: at(92) };
+  const selection = initial;
   f.args["staged-selection"] = path.join(f.args.out, "prior.json");
   fs.writeFileSync(f.args["staged-selection"], JSON.stringify(selection), { mode: 0o600 });
   f.args.out += "-staged";
@@ -205,18 +207,22 @@ test("private requalification binds two consecutive zero-write observations and 
   f.tables.shelters.push({ id: "s", name: source.display_name, city: "Atlanta", state: "GA", website: f.grant.website, rescuegroups_org_id: "123" });
   f.tables.ingestion_runs = [run(5)];
   await assert.rejects(f.go(), /interval_required/);
-  f.args["interval-minutes"] = "30";
+  f.args["interval-minutes"] = "719";
+  await assert.rejects(f.go(), /interval_required/);
+  f.args["interval-minutes"] = "720";
   await assert.rejects(f.go(), /two_observations_required/);
   f.tables.ingestion_runs.push(run(20));
   await assert.rejects(f.go(), /interval_pending/);
-  f.tables.ingestion_runs[1] = run(45);
+  f.tables.ingestion_runs[1] = run(726);
   for (const change of [{ status: "partial" }, { updated_count: 1 }, { inserted_count: 1 }, { stale_marked_count: 1 },
-    { filtered_count: 1 }, { failed_count: 1 }, { started_at: at(95) }]) {
-    assert.throws(() => checkObservations([run(5), { ...run(45), ...change }], source, selection, 30, now), /mismatch/);
+    { filtered_count: 1 }, { failed_count: 1 }, { started_at: at(805) }]) {
+    assert.throws(() => checkObservations([run(5), { ...run(726), ...change }], source, selection, 720, now), /mismatch/);
   }
   const refreshed = await f.go();
   assert.equal(refreshed.candidates[0].verified, 2);
-  assert.equal(readJson(path.join(f.args.out, "123-qualification.json")).selection_generated_at, selection.generated_at);
+  assert.ok(refreshed.candidates[0].reasons.includes("below_25_dogs"));
+  assert.ok(!fs.existsSync(path.join(f.args.out, "123-qualification.json")));
+  assert.deepEqual(readJson(path.join(f.args.out, "123-selection.json")), selection);
   f.roster.data.push({ ...f.roster.data[1], id: "88203", attributes: { ...f.roster.data[1].attributes,
     url: "https://adopt.example/pet/88203", photoUrl: "https://photo.example/pet/88203" } });
   f.roster.meta.count = f.roster.meta.countReturned = 3;
@@ -265,4 +271,31 @@ test("offline ranking compares independent gains and rejects duplicated or incom
   b.baseline++;
   write();
   assert.throws(() => compareBatches([f.args.out, other], output), /incompatible_rankings/);
+});
+
+test("a material change invalidates just that listing even at unchanged count and URLs", async t => {
+  const f = fixture(t);
+  await f.go();
+  f.roster.data[0].attributes.description += " Requires a fenced yard.";
+  const report = await f.go();
+  assert.equal(report.public_requests,6);
+  assert.deepEqual(f.calls.slice(4),f.calls.slice(0,2));
+  assert.equal(report.candidates[0].roster_changed,true);
+});
+
+test("no listing grant gives screening estimates only, never probes or manager artifacts", async t => {
+  const f = fixture(t);
+  f.policy.organizations = {};
+  f.writePolicy();
+  const { candidates:[row] } = await f.go();
+  assert.equal(row.screening_only.unverified,2);
+  assert.equal(row.gains.suitable,0);
+  assert.equal(f.calls.length,0);
+  assert.equal(fs.existsSync(f.file("123-qualification")),false);
+});
+
+test("private evidence cannot be written inside a different worktree", async t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(path.dirname(f.args.out),".git"), "gitdir: fixture");
+  await assert.rejects(f.go(), /unsafe_repository_path/);
 });

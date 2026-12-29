@@ -1,4 +1,6 @@
 // Operator-only, read-only qualification. Raw responses never leave memory.
+import { checkStaging, reconcile, signReport } from "./pilot-observations.cjs";
+export { checkObservations } from "./pilot-observations.cjs";
 import { createHmac } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -137,46 +139,32 @@ async function mapRoster(org, roster) {
   return dogs;
 }
 
-// Runs are ordered newest first. A failed attempt between successes breaks the pair.
-export function checkObservations(runs, source, selection, intervalMinutes, started) {
-  if (!Number.isSafeInteger(intervalMinutes) || intervalMinutes <= 0) fail("observation_interval_required");
-  if (runs?.length !== 2) fail("two_observations_required");
-  const count = selection.selected[0].dog_count;
-  for (const run of runs) {
-    const start = Date.parse(run.started_at), end = Date.parse(run.finished_at);
-    if (!(Date.parse(selection.generated_at) <= start && start < end && end <= started) ||
-        run.status !== "success" || run.fetched_count !== count || run.filtered_count !== count ||
-        [run.failed_count, run.inserted_count, run.updated_count, run.stale_marked_count].some(value => value !== 0))
-      fail("observation_evidence_mismatch");
-  }
-  if (source.last_sync_status !== "success" ||
-      Date.parse(runs[0].started_at) !== Date.parse(source.last_sync_attempt_at) ||
-      Date.parse(runs[0].finished_at) !== Date.parse(source.last_successful_sync_at)) fail("latest_attempt_mismatch");
-  const elapsed = Date.parse(runs[0].started_at) - Date.parse(runs[1].finished_at);
-  if (elapsed < intervalMinutes * 60000) fail("observation_interval_pending");
-  return { runs, minimum_minutes: intervalMinutes, elapsed_ms: elapsed };
-}
-
-async function checkStaging(db, source, selection, intervalMinutes, started) {
-  const { data, error } = await db.from("ingestion_runs")
-    .select("started_at,finished_at,status,fetched_count,filtered_count,failed_count,inserted_count,updated_count,stale_marked_count")
-    .eq("ingestion_source_id", source.id).order("started_at", { ascending: false }).limit(2);
-  if (error) fail("observation_read_failed");
-  return checkObservations(data, source, selection, intervalMinutes, started);
+// The first release kept opaque fingerprints for all individually screened
+// dogs. They can prove overlap, but never substitute for current verification.
+function rosterTokens(key, id, dogs, grant, legacy) {
+  return dogs.map(dog => {
+    const facts = legacy ? [id, grant, dog.rescuegroups_id, dog.name, dog.adoption_url, dog.photo_url,
+      dog.shelter_website, dog.source_updated_at, dog.description, dog.source_location_state] :
+      ["listing-v2", id, grant, Object.entries(dog).filter(([field]) =>
+        !["ingestion_sources", "last_checked_at", "last_seen_at", "source_location_checked_at"].includes(field))];
+    return createHmac("sha256", key).update(JSON.stringify(facts)).digest("hex");
+  });
 }
 
 export function rank(rows) {
-  return [...rows].sort((a,b) => b.gains.suitable - a.gains.suitable || b.verified - a.verified ||
-    b.gains.strong - a.gains.strong || b.score - a.score || a.org_id.localeCompare(b.org_id));
+  return [...rows].sort((a,b) => b.gains.suitable - a.gains.suitable || b.gains.strong - a.gains.strong ||
+    b.gains.underserved - a.gains.underserved || b.verified - a.verified ||
+    (b.screening_only?.suitable || 0) - (a.screening_only?.suitable || 0) || b.score - a.score || a.org_id.localeCompare(b.org_id));
 }
 
-export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, intervalMinutes, inspect = false }) {
+export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, originalState, intervalMinutes, inspect = false }) {
   checkScope(policy, ids);
   if (inspect && (!previous || ids.length !== 1)) fail("invalid_inspection_scope");
   for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "RESCUEGROUPS_API_KEY", "SUPABASE_SERVICE_ROLE_KEY"])
     if (!env[key]) fail("missing_configuration_" + key.toLowerCase());
   const base = new URL(env.VITE_SUPABASE_URL);
-  if (base.protocol !== "https:" || base.username || base.password || base.pathname !== "/") fail("database_origin");
+  if (base.protocol !== "https:" || base.username || base.password || base.pathname !== "/" || base.search || base.hash ||
+      (request === fetch && !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base.origin))) fail("database_origin");
   const get = trustedFetch(new URL("/rest/v1/", base), request, 32, "GET");
   const client = key => createClient(base.origin, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: get } });
   const db = client(env.SUPABASE_SERVICE_ROLE_KEY);
@@ -213,10 +201,12 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       aligned: dogs.filter(d => d._sourceLocationStatus === "resolved" && d.source_location_state === org.state).length,
       verified: 0, withheld: {}, gains: { suitable: 0, strong: 0, underserved: 0 }, reasons };
     rows.push(row);
-    let selection;
+    let selection, observations, delta;
+    const tokens = rosterTokens(env.RESCUEGROUPS_API_KEY, id, dogs, grant, false);
+    const source = known.get(id);
     if (previous && ids.length === 1) {
       validateSelection(previous);
-      const old = previous.selected[0], source = known.get(id);
+      const old = previous.selected[0];
       const match = shelters.find(s => s.id === source?.shelter_id);
       if (previous.selected.length !== 1 || !source || !match || source.publication_eligible !== false ||
           source.enabled !== true || source.disabled_reason !== "Controlled multistate pilot: observing rosters without dog writes" ||
@@ -228,9 +218,13 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
           String(d.rescuegroups_org_id) === id)) fail("private_inventory_exposure");
       row.selected_roster = old.dog_count;
       if (!inspect) {
-        if (old.dog_count !== org.dog_count) fail("staged_roster_changed");
         stage("observations_" + id);
-        save("observations", await checkStaging(db, source, previous, intervalMinutes, state.proofWindow ?? Date.now()));
+        observations = await checkStaging(db, source, previous, intervalMinutes, state.proofWindow ?? Date.now());
+        save("observations", observations);
+        const original = originalState.rosters?.[id];
+        delta = reconcile(original ?? Object.keys(originalState.proofs),
+          original ? tokens : rosterTokens(env.RESCUEGROUPS_API_KEY, id, dogs, grant, true), old.dog_count);
+        row.turnover = delta;
       }
       selection = previous;
     } else {
@@ -244,6 +238,12 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     const filters = dogs.map(d => listingIssue(d, org, identities, repeated));
     if (filters.every(reason => reason === "roster_duplicate")) reasons.push("shared_identifiers_or_media");
     if (filters.includes("existing_duplicate") || filters.includes("identity_mismatch")) reasons.push("identity_conflict");
+    // Structural opportunity only, with no display rights, listing probes or
+    // manager artifacts. Never include this in confirmed incremental gains.
+    if (!previous && rights === "listing_rights_unverified" && reasons.length === 1) {
+      const possible = dogs.filter((_,i) => !filters[i]).map(d => ({ ...d, id: "trial-" + d.external_id }));
+      row.screening_only = { unverified: possible.length, ...measureGains(snapshot.public_dogs, possible, baseline) };
+    }
     if (!inspect && !reasons.length) {
       // Keep the original selection clock across retries. Never renew a proof by replay.
       state.selections ??= {};
@@ -253,6 +253,11 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       selection = original || selection;
       validateSelection(selection);
       state.selections[id] = selection;
+      state.rosters ??= {};
+      if (!previous) {
+        if (state.rosters[id] && JSON.stringify(state.rosters[id]) !== JSON.stringify(tokens)) row.roster_changed = true;
+        state.rosters[id] = tokens;
+      }
       save(id + "-selection", selection);
     }
     state.proofWindow ??= Date.now();
@@ -262,10 +267,7 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       let reason = filters[i] || reasons[0];
       if (!reason) {
         checkScope(policy, [id]);
-        const token = createHmac("sha256", env.RESCUEGROUPS_API_KEY).update(JSON.stringify([
-          id, grant, dog.rescuegroups_id, dog.name, dog.adoption_url, dog.photo_url, dog.shelter_website,
-          dog.source_updated_at, dog.description, dog.source_location_state
-        ])).digest("hex");
+        const token = tokens[i];
         let verdict = state.proofs[token];
         if (!verdict) {
           verdict = await verifyListing(dog, grant, probes.get);
@@ -287,16 +289,34 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     validateSelection(selection);
     gapOrder(baseline, Date.now());
     if (state.started > Date.now() || Date.now() - state.started >= DAY) fail("checkpoint_expired");
+    if (delta) {
+      if (row.verified < 25) reasons.push("below_25_dogs");
+      if (row.gains.suitable < 60) reasons.push("below_60_scenarios");
+      if (row.verified * 10 < row.raw * 7) reasons.push("verified_share_below_70pct");
+      if (row.aligned !== row.raw) reasons.push("unresolved_placement");
+      if (state.budget.blocked.length || row.withheld.rights) reasons.push("verification_scope_or_host_failure");
+      if (row.withheld.roster_duplicate) reasons.push("duplicate_in_staged_roster");
+      if (reasons.length) continue;
+    }
     if (inspect) {
       reasons.push("inspection_only");
       if (row.selected_roster !== row.raw) reasons.push("staged_roster_changed");
     } else {
       const report = buildReport(selection, [{ organization: org, dogs: screened }], shelters, existing);
       validateQualificationReport(report, selection, selection.selected);
+      if (delta) {
+        const expires = Math.min(state.started + DAY, originalState.started + DAY, Date.parse(selection.generated_at) + DAY,
+          Date.parse(policy.authorization.RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT),
+          Date.parse(baseline.verification.reference_timestamp) + DAY);
+        if (!(Date.now() < expires)) fail("expired_reconciliation");
+        report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations, source: source.id, shelter: source.shelter_id,
+          started: state.proofWindow, expires, suitable: row.gains.suitable };
+        report.pilot_signature = signReport(env.RESCUEGROUPS_API_KEY, selection, report, grant);
+      }
       save(id + "-qualification", report);
     }
-    if (row.verified < 25) reasons.push("below_25_dogs");
-    if (row.gains.suitable < 60) reasons.push("below_60_scenarios");
+    if (!delta && row.verified < 25) reasons.push("below_25_dogs");
+    if (!delta && row.gains.suitable < 60) reasons.push("below_60_scenarios");
   }
   const report = { generated_at: new Date().toISOString(), mode: inspect ? "inspection_only" : "read_only", baseline: snapshot.public_dogs.length,
     coverage_at: baseline.verification.reference_timestamp, identity_rows: existing.length,

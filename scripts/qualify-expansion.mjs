@@ -3,7 +3,8 @@ import path from "node:path";
 import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import { assertPrivateOutput } from "./dry-run-rescuegroups-pilot.cjs";
+import { MINIMUM_MINUTES } from "./pilot-observations.cjs";
+import { assertPrivateOutput, validateSelection } from "./dry-run-rescuegroups-pilot.cjs";
 import { fetchSafely } from "./shelter-logo-validator.cjs";
 import { DAY, probeBudget } from "./inventoryProviders.mjs";
 import { checkScope, qualify, rank } from "./expansionQualification.mjs";
@@ -15,6 +16,13 @@ const fail = code => { throw Error(code); };
 function privatePath(file) {
   const target = assertPrivateOutput(file, root);
   if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) fail("unsafe_path");
+  let ancestor = target;
+  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  ancestor = fs.realpathSync(ancestor);
+  while (ancestor !== path.dirname(ancestor)) {
+    if (fs.existsSync(path.join(ancestor, ".git"))) fail("unsafe_repository_path");
+    ancestor = path.dirname(ancestor);
+  }
   return target;
 }
 
@@ -96,11 +104,27 @@ export async function run(args, deps = {}) {
   const previous = priorPath && json(privatePath(priorPath));
   if (inspect && !previous) fail("staged_selection_required");
   const intervalMinutes = Number(args["interval-minutes"]);
-  if (args["staged-selection"] && (!previous || ids.length !== 1 || !Number.isSafeInteger(intervalMinutes) || intervalMinutes <= 0))
+  if (args["staged-selection"] && (!previous || ids.length !== 1 || !Number.isSafeInteger(intervalMinutes) || intervalMinutes < MINIMUM_MINUTES))
     fail("single_staged_selection_and_interval_required");
   if (!previous && args["interval-minutes"]) fail("staged_selection_required");
-  const sign = value => createHmac("sha256", env.RESCUEGROUPS_API_KEY)
-    .update(JSON.stringify(["expansion-v1", ids, env.VITE_SUPABASE_URL, policy, ...(previous ? [previous, inspect ? "inspection" : intervalMinutes] : []), value])).digest("hex");
+  const sign = (value, staged = previous) => createHmac("sha256", env.RESCUEGROUPS_API_KEY)
+    .update(JSON.stringify(["expansion-v1", ids, env.VITE_SUPABASE_URL, policy, ...(staged ? [previous, inspect ? "inspection" : intervalMinutes] : []), value])).digest("hex");
+  let originalState;
+  if (previous) validateSelection(previous);
+  if (previous && !inspect) {
+    const file = privatePath(path.join(path.dirname(priorPath), "state.json"));
+    const saved = json(file);
+    originalState = saved.state;
+    const stamp = Date.parse(previous.generated_at);
+    const original = originalState.selections?.[ids[0]];
+    if (saved.signature !== sign(originalState, false) || originalState.stage !== "complete" ||
+        !Number.isSafeInteger(originalState.started) || originalState.started > stamp ||
+        Date.now() - originalState.started >= DAY || previous.selected.length !== 1 ||
+        String(previous.selected[0].org_id) !== ids[0] ||
+        (original ? JSON.stringify(original) !== JSON.stringify(previous) :
+          !(stamp <= originalState.budget.start && originalState.budget.start - stamp <= 90000)))
+      fail("original_checkpoint_mismatch");
+  }
   const dir = privatePath(args.out);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = fs.statSync(dir);
@@ -134,7 +158,7 @@ export async function run(args, deps = {}) {
       if (fs.existsSync(file(key))) fs.unlinkSync(file(key));
     delete state.failure;
     try {
-      return await qualify({ ids, policy, env, coverage, previous, intervalMinutes, inspect, save, state, request: deps.request,
+      return await qualify({ ids, policy, env, coverage, previous, originalState, intervalMinutes, inspect, save, state, request: deps.request,
         probes: checkpointBudget(state, save, deps.read, deps.now) });
     } catch (error) {
       state.failure = safeReason(error);

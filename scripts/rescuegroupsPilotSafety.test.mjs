@@ -244,28 +244,46 @@ function grantFixture(now, org) {
   });
 }
 
-function pilotFixture() {
+function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public_dogs:888})) {
   const { selection, qualification, now } = fixtures();
   const id = selection.selected[0].org_id;
+  const org = selection.selected[0];
+  const stamp = offset => new Date(now - offset).toISOString();
+  Object.assign(org, { dog_count: 40, estimated_publishable_dogs: 40, organization_url: "https://fixture.example" });
+  Object.assign(selection, { generated_at: stamp(13*3600000), source_report_generated_at: stamp(13*3600000),
+    coverage_report_generated_at: stamp(13*3600000), estimated_candidate_dogs: 40, expected_qualified_dogs: 40 });
+  qualification.selection_generated_at = selection.generated_at;
+  qualification.selection_fingerprint = selection.generated_at + ":" + id;
+  Object.assign(qualification.organizations[0], { fetched:39, accepted:28 });
+  qualification.summary.exact_expected_public_increase=28;
   const row = { id:"source", external_org_id:id, display_name:selection.selected[0].name, source_type:"rescuegroups",
     shelter_id:"shelter", enabled:false, publication_eligible:false, last_sync_attempt_at:null, last_successful_sync_at:null,
     last_sync_status:"disabled", disabled_reason:"Controlled multistate pilot: registered pending separately approved activation" };
   const run = { ingestion_source_id:row.id, started_at:new Date(now-5000).toISOString(), finished_at:new Date(now-1000).toISOString(),
-    status:"success", inserted_count:0, updated_count:0, failed_count:0, filtered_count:20, stale_marked_count:0, fetched_count:20 };
+    status:"success", inserted_count:0, updated_count:0, failed_count:0, filtered_count:40, stale_marked_count:0, fetched_count:40 };
   const env = { ...completeAuthorizationFixture(now), VITE_SUPABASE_URL:"https://invalid.example", SUPABASE_SERVICE_ROLE_KEY:"fixture",
     RG_SOURCE_CHANGE_AUTHORIZATION_STATUS:"verified", RG_SOURCE_CHANGE_AUTHORIZATION_ID:"fixture",
     RG_SOURCE_CHANGE_AUTHORIZATION_ISSUED_AT:new Date(now-10000).toISOString(),
     RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT:new Date(now+10000).toISOString(),
     RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS:"stage-cohort,enable-cohort", RG_SOURCE_CHANGE_AUTHORIZED_ORG_IDS:id,
-    RG_PILOT_PUBLIC_POLICY:grantFixture(now,id) };
+    RESCUEGROUPS_API_KEY:"test-provider", RG_PILOT_PUBLIC_POLICY:grantFixture(now,id) };
+  const first={...run,started_at:stamp(12*3600000+20000),finished_at:stamp(12*3600000+10000)};
+  qualification.reconciliation = { baseline:888, previous:40, current:39, retained:39, suitable:69, minimum_minutes:720,
+    source:row.id, shelter:row.shelter_id, started:now-500, expires:now+5000, runs:[{...run},first] };
+  qualification.pilot_signature = require("./pilot-observations.cjs").signReport(env.RESCUEGROUPS_API_KEY,
+    selection, qualification, JSON.parse(env.RG_PILOT_PUBLIC_POLICY).organizations[id]);
   let race = false;
   const client = { from(table) {
+    if(table==="shelters") return {select(){return this;},eq(){return this;},single(){return {data:{
+      rescuegroups_org_id:id,name:org.name,city:org.organization_city,state:org.state,website:org.organization_url
+    }};}};
     assert.ok(["ingestion_sources","ingestion_runs"].includes(table));
     const target = table === "ingestion_sources" ? row : run;
     let update;
     const match = {};
     return {
       select(){return this;}, eq(key,value){match[key]=value;return this;}, is(key,value){return this.eq(key,value);},
+      order(){return this;},limit(n){assert.equal(n,2);return {data:[run, first]};},
       in(key,values){return {data:values.includes(target[key])?[{...target}]:[]};},
       update(patch){update=patch;if(race) Object.assign(row,{ enabled:false, disabled_reason:"quarantined" });return this;},
       single(){
@@ -275,11 +293,21 @@ function pilotFixture() {
       },
     };
   }};
-  const advance = mode => manager.runManager({ selection, qualificationReport:qualification, now, env, createDbClient:()=>client,
+  const advance = mode => manager.runManager({ selection, qualificationReport:qualification, now, env, checkReadiness, createDbClient:()=>client,
     args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) });
   return { row, run, qualification, env, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
     race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
 }
+
+test("a failed production readiness check leaves the pilot private", async () => {
+  for (const outcome of [null, {}, {inventory_ready:false}, {inventory_ready:true,public_dogs:889}]) {
+    const f = pilotFixture(async () => outcome);
+    await f.stage();
+    f.finish();
+    await assert.rejects(f.enable(), /expansion_not_ready/);
+    assert.equal(f.row.publication_eligible,false);
+  }
+});
 
 test("disabled registration must first be staged and observed, then separately approved with publication rights", async () => {
   const f = pilotFixture();
@@ -304,7 +332,7 @@ test("disabled registration must first be staged and observed, then separately a
 test("staging rejects ambiguous scope, stale evidence, changed totals, failed runs, writes and a concurrent quarantine", async () => {
   assert.throws(()=>manager.parseArguments(["node","manage","stage-cohort","--cohort=A","--org-ids=1"]), /explicit_scope/);
   for (const change of [
-    f=>{f.run.fetched_count=19;}, f=>{f.run.failed_count=1;}, f=>{f.run.status="partial";},
+    f=>{delete f.qualification.pilot_signature;}, f=>{f.qualification.reconciliation.suitable=100;}, f=>{f.run.fetched_count=19;}, f=>{f.run.failed_count=1;}, f=>{f.run.status="partial";},
     f=>{f.run.updated_count=1;}, f=>{f.run.stale_marked_count=1;}, f=>{f.run.filtered_count=19;},
     f=>{f.row.last_successful_sync_at="2000-01-01";}, f=>{f.qualification.organizations[0].state="FL";},
     f=>{f.qualification.organizations[0].accepted=null;}, f=>{f.qualification.summary.potential_duplicates=null;},
@@ -312,7 +340,7 @@ test("staging rejects ambiguous scope, stale evidence, changed totals, failed ru
   ]) {
     const f=pilotFixture();
     await f.stage(); f.finish(); change(f);
-    await assert.rejects(f.enable(),/staging|qualification|eligible_roster|pilot_transition/);
+    await assert.rejects(f.enable(),/staging|qualification|eligible_roster|pilot_transition|observation_evidence_mismatch|latest_attempt_mismatch/);
     assert.equal(f.row.publication_eligible,false);
   }
 });

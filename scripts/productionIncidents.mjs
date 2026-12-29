@@ -27,7 +27,14 @@ function validateSnapshot(snapshot, now) {
 
 function verifiedSources({ monitoring, sync, snapshot, now, runId, attempt }) {
   check(/^\d+$/.test(runId) && Number.isSafeInteger(attempt) && attempt > 0 && monitoring?.run_id === runId && monitoring.run_attempt === attempt &&
-    monitoring.baseUrl === "https://hoomanfinder.com" && fresh(monitoring.checkedAt, now, evidenceLimit) &&
+    Array.isArray(monitoring.checks), "monitor_unverified");
+  return verifyInventoryChecks({ monitoring, sync, snapshot, now });
+}
+
+// Local read-only readiness has no Actions run ID. The incident coordinator
+// still requires its original workflow identity check above.
+export function verifyInventoryChecks({ monitoring, sync, snapshot, now }) {
+  check(monitoring?.baseUrl === "https://hoomanfinder.com" && fresh(monitoring.checkedAt, now, evidenceLimit) &&
     Array.isArray(monitoring.checks), "monitor_unverified");
   const checks = new Map(monitoring.checks.map(c => [c.name, c.status]));
   check(checks.size === monitoring.checks.length && required.every(name => checks.get(name) === "pass") &&
