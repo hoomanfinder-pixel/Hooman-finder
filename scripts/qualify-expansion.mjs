@@ -38,7 +38,7 @@ export function compareBatches(dirs, output) {
 export function options(argv) {
   const args = {};
   for (const flag of argv) {
-    const match = flag.match(/^--(env|policy|out|coverage|org-ids|staged-selection|interval-minutes)=(.+)$/);
+    const match = flag.match(/^--(env|policy|out|coverage|org-ids|staged-selection|inspect-staged|interval-minutes)=(.+)$/);
     if (!match || args[match[1]]) fail("invalid_argument");
     args[match[1]] = match[2];
   }
@@ -90,13 +90,17 @@ export async function run(args, deps = {}) {
   checkScope(policy, ids);
   const env = args.env ? dotenv.parse(fs.readFileSync(args.env)) : process.env;
   if (!env.RESCUEGROUPS_API_KEY) fail("missing_configuration_rescuegroups_api_key");
-  const previous = args["staged-selection"] && json(privatePath(args["staged-selection"]));
+  const inspect = Boolean(args["inspect-staged"]);
+  if (inspect && (args["staged-selection"] || args["interval-minutes"] || ids.length !== 1)) fail("invalid_inspection_scope");
+  const priorPath = args["staged-selection"] || args["inspect-staged"];
+  const previous = priorPath && json(privatePath(priorPath));
+  if (inspect && !previous) fail("staged_selection_required");
   const intervalMinutes = Number(args["interval-minutes"]);
   if (args["staged-selection"] && (!previous || ids.length !== 1 || !Number.isSafeInteger(intervalMinutes) || intervalMinutes <= 0))
     fail("single_staged_selection_and_interval_required");
   if (!previous && args["interval-minutes"]) fail("staged_selection_required");
   const sign = value => createHmac("sha256", env.RESCUEGROUPS_API_KEY)
-    .update(JSON.stringify(["expansion-v1", ids, env.VITE_SUPABASE_URL, policy, ...(previous ? [previous, intervalMinutes] : []), value])).digest("hex");
+    .update(JSON.stringify(["expansion-v1", ids, env.VITE_SUPABASE_URL, policy, ...(previous ? [previous, inspect ? "inspection" : intervalMinutes] : []), value])).digest("hex");
   const dir = privatePath(args.out);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = fs.statSync(dir);
@@ -130,7 +134,7 @@ export async function run(args, deps = {}) {
       if (fs.existsSync(file(key))) fs.unlinkSync(file(key));
     delete state.failure;
     try {
-      return await qualify({ ids, policy, env, coverage, previous, intervalMinutes, save, state, request: deps.request,
+      return await qualify({ ids, policy, env, coverage, previous, intervalMinutes, inspect, save, state, request: deps.request,
         probes: checkpointBudget(state, save, deps.read, deps.now) });
     } catch (error) {
       state.failure = safeReason(error);

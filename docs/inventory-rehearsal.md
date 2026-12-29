@@ -176,3 +176,13 @@ npm run qualify:expansion -- \
 Use the existing manager separately for authorized operations. The command
 does not change any production flags, start a sync, schedule work, grant
 rights, or certify production health or spending capacity.
+
+If the roster count changes during private observation, staged qualification
+stops. To measure the current roster independently, replace both staged
+options with `--inspect-staged="$PRIVATE/batch-a/$ID-selection.json"` and
+use a separate private output directory. This diagnostic still checks the
+unexpired selection, exact private source, shelter, rights, identities and
+individual listings. It never certifies observations or produces selection
+or manager qualification files. Its inspection-only report cannot enter the
+offline comparison. A changed roster still requires fresh, matching evidence
+under the approved process.

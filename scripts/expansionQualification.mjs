@@ -170,8 +170,9 @@ export function rank(rows) {
     b.gains.strong - a.gains.strong || b.score - a.score || a.org_id.localeCompare(b.org_id));
 }
 
-export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, intervalMinutes }) {
+export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, intervalMinutes, inspect = false }) {
   checkScope(policy, ids);
+  if (inspect && (!previous || ids.length !== 1)) fail("invalid_inspection_scope");
   for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "RESCUEGROUPS_API_KEY", "SUPABASE_SERVICE_ROLE_KEY"])
     if (!env[key]) fail("missing_configuration_" + key.toLowerCase());
   const base = new URL(env.VITE_SUPABASE_URL);
@@ -221,12 +222,16 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
           source.enabled !== true || source.disabled_reason !== "Controlled multistate pilot: observing rosters without dog writes" ||
           source.display_name !== org.name || shelter.action !== "match_by_org_id" || shelter.shelter_id !== match.id ||
           match.website !== org.organization_url || match.name !== org.name || match.state !== org.state || match.city !== org.organization_city ||
-          ["org_id", "name", "state", "organization_city", "organization_url", "dog_count"].some(k => old[k] !== org[k]))
+          ["org_id", "name", "state", "organization_city", "organization_url"].some(k => old[k] !== org[k]))
         fail("staged_identity_changed");
       if (existing.some(d => d.ingestion_source_id === source.id || d.shelter_id === match.id ||
           String(d.rescuegroups_org_id) === id)) fail("private_inventory_exposure");
-      stage("observations_" + id);
-      save("observations", await checkStaging(db, source, previous, intervalMinutes, state.proofWindow ?? Date.now()));
+      row.selected_roster = old.dog_count;
+      if (!inspect) {
+        if (old.dog_count !== org.dog_count) fail("staged_roster_changed");
+        stage("observations_" + id);
+        save("observations", await checkStaging(db, source, previous, intervalMinutes, state.proofWindow ?? Date.now()));
+      }
       selection = previous;
     } else {
       if (org.already_known || registry.some(s => normalize(s.display_name) === normalize(org.name))) reasons.push("existing_source");
@@ -239,7 +244,7 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     const filters = dogs.map(d => listingIssue(d, org, identities, repeated));
     if (filters.every(reason => reason === "roster_duplicate")) reasons.push("shared_identifiers_or_media");
     if (filters.includes("existing_duplicate") || filters.includes("identity_mismatch")) reasons.push("identity_conflict");
-    if (!reasons.length) {
+    if (!inspect && !reasons.length) {
       // Keep the original selection clock across retries. Never renew a proof by replay.
       state.selections ??= {};
       const original = state.selections[id];
@@ -282,13 +287,18 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     validateSelection(selection);
     gapOrder(baseline, Date.now());
     if (state.started > Date.now() || Date.now() - state.started >= DAY) fail("checkpoint_expired");
-    const report = buildReport(selection, [{ organization: org, dogs: screened }], shelters, existing);
-    validateQualificationReport(report, selection, selection.selected);
-    save(id + "-qualification", report);
+    if (inspect) {
+      reasons.push("inspection_only");
+      if (row.selected_roster !== row.raw) reasons.push("staged_roster_changed");
+    } else {
+      const report = buildReport(selection, [{ organization: org, dogs: screened }], shelters, existing);
+      validateQualificationReport(report, selection, selection.selected);
+      save(id + "-qualification", report);
+    }
     if (row.verified < 25) reasons.push("below_25_dogs");
     if (row.gains.suitable < 60) reasons.push("below_60_scenarios");
   }
-  const report = { generated_at: new Date().toISOString(), mode: "read_only", baseline: snapshot.public_dogs.length,
+  const report = { generated_at: new Date().toISOString(), mode: inspect ? "inspection_only" : "read_only", baseline: snapshot.public_dogs.length,
     coverage_at: baseline.verification.reference_timestamp, identity_rows: existing.length,
     provider_requests: state.providerRequests, public_requests: probes.calls(), candidates: rank(rows) };
   save("ranked", report);

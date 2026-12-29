@@ -217,6 +217,22 @@ test("private requalification binds two consecutive zero-write observations and 
   const refreshed = await f.go();
   assert.equal(refreshed.candidates[0].verified, 2);
   assert.equal(readJson(path.join(f.args.out, "123-qualification.json")).selection_generated_at, selection.generated_at);
+  f.roster.data.push({ ...f.roster.data[1], id: "88203", attributes: { ...f.roster.data[1].attributes,
+    url: "https://adopt.example/pet/88203", photoUrl: "https://photo.example/pet/88203" } });
+  f.roster.meta.count = f.roster.meta.countReturned = 3;
+  await assert.rejects(f.go(), /staged_roster_changed/);
+  assert.ok(!fs.existsSync(path.join(f.args.out, "123-qualification.json")));
+  f.args["inspect-staged"] = f.args["staged-selection"];
+  await assert.rejects(f.go(), /invalid_inspection_scope/);
+  delete f.args["staged-selection"];
+  delete f.args["interval-minutes"];
+  f.args.out += "-inspect";
+  const inspection = await f.go();
+  assert.equal(inspection.mode, "inspection_only");
+  assert.equal(inspection.candidates[0].verified, 3);
+  assert.ok(inspection.candidates[0].reasons.includes("staged_roster_changed"));
+  assert.ok(!fs.readdirSync(f.args.out).some(name => /-selection|-qualification|observations/.test(name)));
+  assert.throws(() => compareBatches([f.args.out], f.args.out + ".json"), /incompatible_rankings/);
   source.publication_eligible = true;
   await assert.rejects(f.go(), /staged_identity_changed/);
 });
