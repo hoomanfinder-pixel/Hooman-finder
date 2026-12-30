@@ -6,6 +6,14 @@ function pilotGrant(raw, orgId, state, now = Date.now()) {
   let policy;
   try { policy = JSON.parse(raw); } catch { throw Error("pilot_policy_required"); }
   const grant = policy?.organizations?.[orgId];
+  const eligibility = grant?.eligibility;
+  const checked = Date.parse(eligibility?.checked_at || "");
+  const expires = Date.parse(eligibility?.expires_at || "");
+  if (!eligibility || eligibility.status !== "verified" || String(eligibility.org_id) !== String(orgId) ||
+      !Number.isFinite(checked) || checked > now || !Number.isFinite(expires) || expires <= now ||
+      expires <= checked || expires - checked > 30 * 24 * 60 * 60 * 1000 ||
+      typeof eligibility.evidence !== "string" || !eligibility.evidence.trim())
+    throw Error("organization_eligibility_missing_expired_or_unverified");
   if (policy?.terms !== "2026-11-24" || policy.reviewed !== true ||
       !grant || !/^[A-Z]{2}$/.test(state) || grant.placement !== state ||
       grant.display !== true || grant.images !== true || grant.probe !== true ||

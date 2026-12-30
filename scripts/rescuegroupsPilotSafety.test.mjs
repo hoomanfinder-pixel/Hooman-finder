@@ -264,6 +264,8 @@ function grantFixture(now, org) {
     terms: "2026-11-24", reviewed: true,
     authorization: { ...completeAuthorizationFixture(now, [org]), RG_RESCUEGROUPS_AUTHORIZED_ACTIONS: "publication" },
     organizations: { [org]: { display: true, probe: true, images: true, placement: "GA", evidence: "fixture",
+      eligibility: { status:"verified", org_id:org, checked_at:new Date(now-1000).toISOString(),
+        expires_at:new Date(now+24*60*60_000).toISOString(), evidence:"synthetic current org sharing response" },
       website: "https://fixture.example", adoptionOrigins:["https://adopt.example"], imageOrigins:["https://cdn.example"] } },
   });
 }
@@ -331,6 +333,21 @@ test("a failed production readiness check leaves the pilot private", async () =>
     await assert.rejects(f.enable(), /expansion_not_ready/);
     assert.equal(f.row.publication_eligible,false);
   }
+});
+
+test("organization sharing eligibility independently expires, revokes and binds to one organization", () => {
+  const now=Date.now(), raw=grantFixture(now,"1001"), base=JSON.parse(raw);
+  assert.equal(require("./rescuegroups-pilot-policy.cjs").pilotGrant(raw,"1001","GA",now).eligibility.org_id,"1001");
+  const mutate=(fn)=>{const p=structuredClone(base);fn(p.organizations["1001"].eligibility,p);return JSON.stringify(p);};
+  for(const invalid of [
+    (elig,p)=>{delete p.organizations["1001"].eligibility;},
+    p=>{p.status="revoked";},
+    p=>{p.expires_at=new Date(now-1).toISOString();},
+    p=>{p.org_id="1002";},
+    p=>{p.checked_at=new Date(now+1000).toISOString();},
+    p=>{p.evidence="";},
+  ]) assert.throws(()=>require("./rescuegroups-pilot-policy.cjs").pilotGrant(mutate(invalid),"1001","GA",now),
+    /organization_eligibility_missing_expired_or_unverified/);
 });
 
 test("disabled registration must first be staged and observed, then separately approved with publication rights", async () => {
