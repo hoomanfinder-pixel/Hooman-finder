@@ -106,7 +106,7 @@ test("missing, expired and wildcard-only authorizations fail before transport", 
   f.policy.authorization.RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS = "*";
   f.writePolicy();
   await assert.rejects(f.go(), /scope_mismatch/);
-  f.policy.authorization.RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT = new Date(0).toISOString();
+  f.policy.authorization.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT = new Date(0).toISOString();
   assert.throws(() => checkScope(f.policy, ["123"]), /expired/);
   assert.throws(() => checkScope({}, ["123"]), /review_required/);
   assert.ok(!fs.existsSync(f.args.out));

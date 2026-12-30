@@ -48,7 +48,7 @@ function completeAuthorizationFixture(now, ids = ["synthetic-1001"]) {
     RG_RESCUEGROUPS_AUTHORIZATION_STATUS: "verified",
     RG_RESCUEGROUPS_AUTHORIZATION_ID: "TEST-ONLY-NOT-REAL-AUTHORIZATION",
     RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT: new Date(now - 60_000).toISOString(),
-    RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT: new Date(now + 60 * 60_000).toISOString(),
+    RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(now - 60_000).toISOString(),
     RG_RESCUEGROUPS_AUTHORIZED_ACTIONS: "dry-run,source-management",
     RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS: ids.join(","),
   };
@@ -81,8 +81,32 @@ test("expired, missing, unverified, and out-of-scope RescueGroups authorization 
   assert.throws(() => dryRun.verifyRescueGroupsAuthorization({}, ids, now), /missing_expired_or_unverified/);
   const validForTestsOnly = completeAuthorizationFixture(now);
   assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...validForTestsOnly, RG_RESCUEGROUPS_AUTHORIZATION_STATUS: "pending" }, ids, now), /missing_expired_or_unverified/);
-  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...validForTestsOnly, RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT: new Date(now - 1).toISOString() }, ids, now), /missing_expired_or_unverified/);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...validForTestsOnly,
+    RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT: new Date(now - 1).toISOString() }, ids, now), /missing_expired_or_unverified/);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...validForTestsOnly,
+    RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(now - 31 * 86400000).toISOString() }, ids, now), /missing_expired_or_unverified/);
   assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...validForTestsOnly, RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS: "other" }, ids, now), /scope_mismatch/);
+});
+
+test("standing provider registration has no invented expiry while explicit expiry, revalidation and revocation fail closed", () => {
+  const now = Date.now();
+  const base = completeAuthorizationFixture(now);
+  const standing = { ...base };
+  assert.equal(dryRun.verifyRescueGroupsAuthorization(standing, ["synthetic-1001"], now).providerExpiresAt, null);
+  const longStanding = { ...standing, RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT: new Date(now - 365 * 86400000).toISOString(),
+    RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(now - 1000).toISOString() };
+  assert.equal(dryRun.verifyRescueGroupsAuthorization(longStanding, ["synthetic-1001"], now).providerExpiresAt, null);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...longStanding,
+    RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(now - 31 * 86400000).toISOString() },
+    ["synthetic-1001"], now), /missing_expired_or_unverified/);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...standing,
+    RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT: new Date(now + 1000).toISOString() }, ["synthetic-1001"], now + 1001),
+    /missing_expired_or_unverified/);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...standing,
+    RG_RESCUEGROUPS_AUTHORIZATION_STATUS: "revoked" }, ["synthetic-1001"], now), /missing_expired_or_unverified/);
+  assert.throws(() => dryRun.verifyRescueGroupsAuthorization({ ...standing,
+    RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(now - 31 * 86400000).toISOString() },
+    ["synthetic-1001"], now), /missing_expired_or_unverified/);
 });
 
 test("unauthorized dry-run stops before Supabase client creation or RescueGroups requests", async () => {
@@ -240,6 +264,8 @@ function grantFixture(now, org) {
     terms: "2026-11-24", reviewed: true,
     authorization: { ...completeAuthorizationFixture(now, [org]), RG_RESCUEGROUPS_AUTHORIZED_ACTIONS: "publication" },
     organizations: { [org]: { display: true, probe: true, images: true, placement: "GA", evidence: "fixture",
+      eligibility: { status:"verified", org_id:org, checked_at:new Date(now-1000).toISOString(),
+        expires_at:new Date(now+24*60*60_000).toISOString(), evidence:"synthetic current org sharing response" },
       website: "https://fixture.example", adoptionOrigins:["https://adopt.example"], imageOrigins:["https://cdn.example"] } },
   });
 }
@@ -307,6 +333,21 @@ test("a failed production readiness check leaves the pilot private", async () =>
     await assert.rejects(f.enable(), /expansion_not_ready/);
     assert.equal(f.row.publication_eligible,false);
   }
+});
+
+test("organization sharing eligibility independently expires, revokes and binds to one organization", () => {
+  const now=Date.now(), raw=grantFixture(now,"1001"), base=JSON.parse(raw);
+  assert.equal(require("./rescuegroups-pilot-policy.cjs").pilotGrant(raw,"1001","GA",now).eligibility.org_id,"1001");
+  const mutate=(fn)=>{const p=structuredClone(base);fn(p.organizations["1001"].eligibility,p);return JSON.stringify(p);};
+  for(const invalid of [
+    (elig,p)=>{delete p.organizations["1001"].eligibility;},
+    p=>{p.status="revoked";},
+    p=>{p.expires_at=new Date(now-1).toISOString();},
+    p=>{p.org_id="1002";},
+    p=>{p.checked_at=new Date(now+1000).toISOString();},
+    p=>{p.evidence="";},
+  ]) assert.throws(()=>require("./rescuegroups-pilot-policy.cjs").pilotGrant(mutate(invalid),"1001","GA",now),
+    /organization_eligibility_missing_expired_or_unverified/);
 });
 
 test("disabled registration must first be staged and observed, then separately approved with publication rights", async () => {
@@ -400,7 +441,7 @@ test("each approved sync verifies the current dog, placement and destination and
 });
 
 test("missing or expired permissions and foreign source identities stop writes and reconciliation", async () => {
-  for (const mutate of [f=>{f.options.pilotPolicy="";},f=>{f.options.pilotPolicy=grantFixture(Date.now()-86400000,"1001");},
+  for (const mutate of [f=>{f.options.pilotPolicy="";},f=>{const now=Date.now();f.options.pilotPolicy=grantFixture(now,"1001").replace("\"RG_RESCUEGROUPS_AUTHORIZED_ACTIONS\":", "\"RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT\":\""+new Date(now-1).toISOString()+"\",\"RG_RESCUEGROUPS_AUTHORIZED_ACTIONS\":");},
     f=>{f.options.pilotPolicy=grantFixture(Date.now(),"1002");},
     f=>{f.options.readIdentities=async()=>[{rescuegroups_id:"101",ingestion_source_id:"other"}];}]) {
     const f=syncFixture(true);mutate(f);
