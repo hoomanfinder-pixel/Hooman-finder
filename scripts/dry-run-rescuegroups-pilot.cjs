@@ -88,20 +88,29 @@ function parseList(value) {
   return String(value || "").split(",").map((entry) => entry.trim()).filter(Boolean);
 }
 
+const PROVIDER_REVALIDATION_MS = 30 * 24 * 60 * 60 * 1000;
+
 function verifyRescueGroupsAuthorization(env, organizationIds, now = Date.now(), action = "dry-run") {
-  // These values must come from the restricted authorization source after the
-  // documented RescueGroups permission is verified. This code never creates or
-  // defaults an authorization record; missing/expired/unverified fails closed.
+  // Registration provenance is standing and revocable. It has no synthetic
+  // daily expiry. A provider-imposed expiry is enforced when one is supplied.
+  // Revalidation is an internal freshness control, separate from that term.
   const status = env.RG_RESCUEGROUPS_AUTHORIZATION_STATUS;
   const authorizationId = String(env.RG_RESCUEGROUPS_AUTHORIZATION_ID || "").trim();
   const issuedAt = parseTime(env.RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT);
-  const expiresAt = parseTime(env.RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT);
+  const providerExpiresAt = env.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT
+    ? parseTime(env.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT) : null;
+  const checkedAt = parseTime(env.RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT || env.RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT);
   const actions = parseList(env.RG_RESCUEGROUPS_AUTHORIZED_ACTIONS);
   const authorizedOrgIds = parseList(env.RG_RESCUEGROUPS_AUTHORIZED_ORG_IDS);
-  if (status !== "verified" || !authorizationId || issuedAt === null || issuedAt > now || expiresAt === null || expiresAt <= now || expiresAt > issuedAt + 90 * 24 * 60 * 60 * 1000) fail("rescuegroups_authorization_missing_expired_or_unverified");
+  if (status !== "verified" || !authorizationId || issuedAt === null || issuedAt > now ||
+      (env.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT && (providerExpiresAt === null || providerExpiresAt <= now)) ||
+      checkedAt === null || checkedAt > now || now - checkedAt > PROVIDER_REVALIDATION_MS)
+    fail("rescuegroups_authorization_missing_expired_or_unverified");
   const wildcardScopeAllowed = action === "discovery" && authorizedOrgIds.includes("*");
-  if (!actions.includes(action) || (!wildcardScopeAllowed && organizationIds.some((id) => !authorizedOrgIds.includes(id)))) fail("rescuegroups_authorization_scope_mismatch");
-  return { authorizationId, expiresAt: new Date(expiresAt).toISOString(), action };
+  if (!actions.includes(action) || (!wildcardScopeAllowed && organizationIds.some((id) => !authorizedOrgIds.includes(id))))
+    fail("rescuegroups_authorization_scope_mismatch");
+  return { authorizationId, providerExpiresAt: providerExpiresAt === null ? null : new Date(providerExpiresAt).toISOString(),
+    revalidatedAt: new Date(checkedAt).toISOString(), action };
 }
 
 function assertPrivateOutput(filename, repositoryRoot = REPOSITORY_ROOT) {
