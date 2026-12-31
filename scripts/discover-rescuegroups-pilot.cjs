@@ -565,6 +565,6 @@ if (require.main === module) {
 
 module.exports = {
   DiscoveryError, analyze, assertPrivateOutput, clean, createFeedClient, estimateEnrichment,
-  parseOptions, parsePositiveInteger, qualification, retryAfterMs,
+  knownSources, parseOptions, parsePositiveInteger, qualification, retryAfterMs,
   runDiscovery, sanitizeError, sourceGeography, validateEnvelope,
 };
