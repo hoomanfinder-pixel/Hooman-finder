@@ -198,6 +198,29 @@ test("source-health artifact distinguishes complete, partial, and stale sources 
   assert.equal(full.summary, "Complete source refresh: 46/46 enabled sources succeeded.");
   assert.equal(hasActionableFailure(full.checks), false);
 
+  const deferredAt = "2026-11-25T16:00:00.000Z";
+  const deferred = evaluateSourceFreshnessArtifact({
+    ...artifact,
+    sources: [{
+      source: "Private Iowa pilot", enabled: true, publication_eligible: false,
+      status: "deferred", error_category: "private_observation_interval_pending",
+      deferred_until: deferredAt, last_successful_sync_at: "2026-11-25T13:30:00.000Z",
+    }],
+  }, latestRun, { ...options, now: Date.parse("2026-11-25T15:00:00.000Z") });
+  assert.equal(deferred.summary, "Complete source refresh: 0/1 enabled sources succeeded. 1 private observation(s) intentionally deferred.");
+  assert.equal(deferred.checks[0].status, "pass");
+  assert.match(deferred.checks[0].detail, /intentionally deferred until 2026-11-25T16:00:00.000Z/);
+  const invalidDeferred = evaluateSourceFreshnessArtifact({
+    ...artifact,
+    sources: [{
+      source: "Private Iowa pilot", enabled: true, publication_eligible: true,
+      status: "deferred", error_category: "private_observation_interval_pending",
+      deferred_until: deferredAt, last_successful_sync_at: "2026-11-25T13:30:00.000Z",
+    }],
+  }, latestRun, { ...options, now: Date.parse("2026-11-25T15:00:00.000Z") });
+  assert.equal(invalidDeferred.checks[0].status, "unverified");
+  assert.match(invalidDeferred.checks[0].detail, /deferral evidence is missing, expired, or inconsistent/);
+
   for (const candidate of [null, { ...artifact, head_sha: "different" },
     { ...artifact, generated_at: "2026-11-10T00:00:00.000Z" }]) {
     const rejected = evaluateSourceFreshnessArtifact(candidate, latestRun, options);

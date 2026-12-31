@@ -230,8 +230,14 @@ export function evaluateSourceFreshnessArtifact(artifact, latestRun, {
   const enabled = artifact.sources.filter((source) => source?.enabled === true);
   if (!enabled.length) return unverified("Source-health artifact contains no enabled RescueGroups sources.");
   const successful = enabled.filter((source) => source.status === "success").length;
-  const outcome = successful === enabled.length ? "Complete source refresh" : "Partial source refresh";
-  const summary = `${outcome}: ${successful}/${enabled.length} enabled sources succeeded.`;
+  const intentionallyDeferred = enabled.filter((source) => source.status === "deferred" &&
+    source.publication_eligible === false && source.error_category === "private_observation_interval_pending" &&
+    Number.isFinite(Date.parse(String(source.deferred_until || ""))) &&
+    Date.parse(source.deferred_until) > generatedAt);
+  const unresolved = enabled.length - successful - intentionallyDeferred.length;
+  const outcome = unresolved === 0 ? "Complete source refresh" : "Partial source refresh";
+  const summary = `${outcome}: ${successful}/${enabled.length} enabled sources succeeded.` +
+    (intentionallyDeferred.length ? ` ${intentionallyDeferred.length} private observation(s) intentionally deferred.` : "");
   const checks = enabled.map((source) => {
     const name = String(source.source || "Unnamed source").slice(0, 120);
     const lastSuccess = Date.parse(String(source.last_successful_sync_at || ""));
@@ -242,6 +248,14 @@ export function evaluateSourceFreshnessArtifact(artifact, latestRun, {
     const ageHours = Math.round(ageMs / 3_600_000);
     if (ageMs > maxSourceAgeMs) {
       return check(`RescueGroups source: ${name}`, "fail", `Last successful sync was ${ageHours} hours ago; expected within ${Math.round(maxSourceAgeMs / 3_600_000)} hours.`);
+    }
+    if (source.status === "deferred") {
+      const deferredUntil = Date.parse(String(source.deferred_until || ""));
+      if (source.publication_eligible !== false || source.error_category !== "private_observation_interval_pending" ||
+          !Number.isFinite(deferredUntil) || deferredUntil <= generatedAt || deferredUntil > generatedAt + 12 * 60 * 60 * 1000) {
+        return check(`RescueGroups source: ${name}`, "unverified", "Private observation deferral evidence is missing, expired, or inconsistent.", { informational: true });
+      }
+      return check(`RescueGroups source: ${name}`, "pass", `Private observation intentionally deferred until ${new Date(deferredUntil).toISOString()} to preserve the minimum interval; last complete sync was ${ageHours} hours ago.`);
     }
     if (["failed", "partial", "unverified"].includes(source.status)) {
       return check(`RescueGroups source: ${name}`, "partial", `Latest source attempt was ${source.status}; last successful sync was ${ageHours} hours ago.`);
