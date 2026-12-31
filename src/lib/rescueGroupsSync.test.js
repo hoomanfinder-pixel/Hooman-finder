@@ -15,6 +15,7 @@ const {
   getDogPublicationFilterReason,
   mapAnimalToDogRow,
   mergeManagedRescues,
+  privateObservationDeferral,
   safeSourceErrorCategory,
   syncConfiguredRescues,
   writeSyncHealthArtifact,
@@ -37,6 +38,51 @@ const silentLogger = {
 function rescue(name, orgId) {
   return { name, rescueGroupsOrgId: orgId };
 }
+
+test("staged private observations defer until 12 hours after the previous complete finish", () => {
+  const finished = Date.parse("2026-12-31T00:00:39.579Z");
+  const staged = {
+    ...rescue("Last Hope", "6690"),
+    publicationEligible: false,
+    disabledReason: "Controlled multistate pilot: observing rosters without dog writes",
+    ingestionSourceState: { publication_eligible: false, last_successful_sync_at: new Date(finished).toISOString() },
+  };
+  assert.deepEqual(privateObservationDeferral(staged, finished + 11 * 60 * 60 * 1000), {
+    status: "deferred",
+    error_category: "private_observation_interval_pending",
+    deferred_until: "2026-12-31T12:00:39.579Z",
+  });
+  assert.equal(privateObservationDeferral(staged, finished + 12 * 60 * 60 * 1000), null);
+  assert.equal(privateObservationDeferral({ ...staged, disabledReason: "other private source" }, finished), null);
+  assert.equal(privateObservationDeferral({ ...staged, ingestionSourceState: {} }, finished), null);
+  assert.equal(privateObservationDeferral({ ...staged, ingestionSourceState: { publication_eligible: false, last_sync_status: "success" } }, finished).status, "unverified");
+  assert.equal(privateObservationDeferral({ ...staged, ingestionSourceState: { last_sync_status: "success", last_successful_sync_at: "invalid" } }, finished).status, "unverified");
+});
+
+test("early staged observation deferral creates no run, provider request, or inventory write", async () => {
+  const events = [];
+  const result = await syncConfiguredRescues({
+    rescues: [{
+      ...rescue("Last Hope", "6690"),
+      enabled: true,
+      publicationEligible: false,
+      disabledReason: "Controlled multistate pilot: observing rosters without dog writes",
+      supabaseShelterId: "shelter-6690",
+      ingestionSourceState: { publication_eligible: false, last_successful_sync_at: new Date(Date.now() - 60_000).toISOString() },
+    }],
+    fetchDogs: async () => { events.push("fetch"); return []; },
+    attachShelters: async () => { events.push("attach"); },
+    upsert: async () => { events.push("upsert"); return { inserted: 0, updated: 0, failed: 0 }; },
+    markUnavailable: async () => { events.push("stale"); },
+    onRunStart: async () => { events.push("run"); return "run"; },
+    logger: silentLogger,
+  });
+  assert.deepEqual(events, []);
+  assert.equal(result.sourceOutcomes[0].status, "deferred");
+  assert.equal(result.sourceOutcomes[0].error_category, "private_observation_interval_pending");
+  assert.equal(result.sourceOutcomes[0].publication_eligible, false);
+  assert.ok(Date.parse(result.sourceOutcomes[0].deferred_until) > Date.now());
+});
 
 function existingDog(overrides = {}) {
   return {

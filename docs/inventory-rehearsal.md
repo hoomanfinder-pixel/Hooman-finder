@@ -58,9 +58,13 @@ the public repository. A report or a successful probe never confers rights.
    record aggregate ingestion health without attaching shelters, updating dogs
    or marking missing dogs unavailable. Registration itself creates or resolves
    the shelter and creates a source record.
-3. Requalify after two consecutive complete observations under the timing
-   policy below. Both need full fetched and filtered totals, zero failures
-   and zero dog writes. The public sync checks each listing again.
+3. Requalify after two consecutive complete private observations at least 12
+   hours apart, measured from the first observation's finish to the second
+   observation's start. Both need full fetched and filtered totals, zero failures
+   and zero dog writes. If a scheduled sync arrives early, the staged source is
+   visibly deferred without an ingestion run or timestamp change; run the
+   existing scoped sync after `deferred_until` and qualify within the original
+   selection window. The public sync checks each listing again.
 4. Before separately approved promotion, provision the same restricted
    `RG_PILOT_PUBLIC_POLICY` JSON for management and the sync step. Use the
    rehearsal's reviewed terms and organization grant format, including explicit

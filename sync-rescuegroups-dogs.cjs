@@ -9,6 +9,8 @@ require("dotenv").config({ path: ".env.local" });
 const { createClient } = require("@supabase/supabase-js");
 const { RESCUES } = require("./rescuegroups-rescues.cjs");
 const { PILOT_MARKER, pilotGrant, screenPilot } = require("./scripts/rescuegroups-pilot-policy.cjs");
+const STAGED_OBSERVATION_MARKER = "Controlled multistate pilot: observing rosters without dog writes";
+const PRIVATE_OBSERVATION_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const {
   fetchCompleteRescueGroupsRoster,
   planStaleDogs,
@@ -922,6 +924,22 @@ function observationOnly(rescue) {
   return rescue.publicationEligible === false || rescue.ingestionSourceState?.publication_eligible === false;
 }
 
+function privateObservationDeferral(rescue, now = Date.now()) {
+  if (!observationOnly(rescue) || rescue.disabledReason !== STAGED_OBSERVATION_MARKER) return null;
+  const last = rescue.ingestionSourceState?.last_successful_sync_at;
+  if (!last) return rescue.ingestionSourceState?.last_sync_status === "success"
+    ? { status: "unverified", error_category: "private_observation_previous_time_unverified" }
+    : null; // The first complete private observation has no prior interval.
+  const finishedAt = Date.parse(String(last));
+  if (!Number.isFinite(finishedAt) || finishedAt > now) {
+    return { status: "unverified", error_category: "private_observation_previous_time_unverified" };
+  }
+  const deferredUntil = finishedAt + PRIVATE_OBSERVATION_MIN_INTERVAL_MS;
+  return now < deferredUntil
+    ? { status: "deferred", error_category: "private_observation_interval_pending", deferred_until: new Date(deferredUntil).toISOString() }
+    : null;
+}
+
 async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroupsRoster) {
   console.log("");
   console.log(`Fetching dogs for: ${rescue.name}`);
@@ -1283,6 +1301,19 @@ async function syncConfiguredRescues({
         continue;
       }
 
+      const cadence = privateObservationDeferral(rescue);
+      if (cadence?.status === "deferred") {
+        logger.log(`Deferring private observation for ${rescue.name} until ${cadence.deferred_until}.`);
+        sourceOutcomes.push(sourceOutcome(rescue, "deferred", cadence));
+        continue;
+      }
+      if (cadence?.status === "unverified") {
+        const error = new Error(cadence.error_category);
+        failures.push({ rescue, error });
+        sourceOutcomes.push(sourceOutcome(rescue, "unverified", cadence));
+        continue;
+      }
+
       if (onRunStart) runId = await onRunStart(rescue);
 
       const observing = observationOnly(rescue);
@@ -1407,6 +1438,7 @@ function sourceOutcome(rescue, status, details = {}) {
   return {
     source: String(rescue.name || registry.display_name || "Unknown source").slice(0, 160),
     enabled: rescue.enabled !== false,
+    publication_eligible: rescue.publicationEligible === true || registry.publication_eligible === true,
     status,
     last_successful_sync_at: details.last_successful_sync_at || registry.last_successful_sync_at || null,
     fetched_count: Number(details.fetched || 0),
@@ -1414,6 +1446,7 @@ function sourceOutcome(rescue, status, details = {}) {
     updated_count: Number(details.updated || 0),
     failed_count: Number(details.failed || 0),
     error_category: details.error_category || null,
+    ...(details.deferred_until ? { deferred_until: details.deferred_until } : {}),
   };
 }
 
@@ -1432,10 +1465,11 @@ async function writeSyncHealthArtifact({ sourceOutcomes, hashFieldChanges, runId
   await fs.writeFile(artifactPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
   if (summaryPath) {
     const failed = payload.sources.filter((source) => ["failed", "partial", "unverified"].includes(source.status));
+    const deferred = payload.sources.filter((source) => source.status === "deferred").length;
     const complete = failed.length === 0;
     const lines = [
       "## RescueGroups source health",
-      `Overall refresh: ${complete ? "complete" : `partial or unverified (${failed.length} source(s) need review)`}`,
+      `Overall refresh: ${complete ? `complete${deferred ? ` with ${deferred} intentional private observation deferral(s)` : ""}` : `partial or unverified (${failed.length} source(s) need review)`}`,
       "",
       "| Source | Status | Last successful sync (UTC) | Inserted | Updated | Failed upserts | Safe diagnostic |",
       "|---|---|---|---:|---:|---:|---|",
@@ -1528,6 +1562,7 @@ module.exports = {
   mapAnimalToDogRow,
   markMissingDogsUnavailableForRescue,
   mergeManagedRescues,
+  privateObservationDeferral,
   loadManagedRescues,
   syncConfiguredRescues,
   sourceOutcome,
