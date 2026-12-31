@@ -36,6 +36,8 @@ test("state scopes and request budgets are validated without raising the existin
   assert.throws(() => parseStates(["WI", "WI"]), /invalid_state_scope/);
   assert.throws(() => parseStates(["ZZ"]), /invalid_state_scope/);
   assert.throws(() => parseOptions(["--checkpoint=/tmp/c", "--states=WI", "--max-requests=21"]), /invalid_request_budget/);
+  assert.throws(() => parseOptions(["--checkpoint=/tmp/c", "--states=WI", "--output=/tmp/c"]), /report_path_overlaps_checkpoint/);
+  assert.throws(() => parseOptions(["--checkpoint=/tmp/c", "--states=WI", "--output=/tmp/c.pages/WI-0001.json"]), /report_path_overlaps_checkpoint/);
   assert.equal(parseOptions(["--checkpoint=/tmp/c", "--states=WI,OH"]).maxRequests, 20);
 });
 

@@ -5,8 +5,6 @@ require("dotenv").config({ path: ".env.local" });
 
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
-const { createHash } = require("crypto");
 const { analyze, assertPrivateOutput, knownSources } = require("./discover-rescuegroups-pilot.cjs");
 const { verifyRescueGroupsAuthorization } = require("./dry-run-rescuegroups-pilot.cjs");
 
@@ -45,7 +43,11 @@ function parseOptions(argv) {
   const states = parseStates(values.states.split(","));
   const maxRequests = values["max-requests"] === undefined ? MAX_REQUESTS : Number(values["max-requests"]);
   if (!Number.isSafeInteger(maxRequests) || maxRequests < 1 || maxRequests > MAX_REQUESTS) fail("invalid_request_budget");
-  return { checkpointPath: path.resolve(values.checkpoint), outputPath: values.output ? path.resolve(values.output) : null,
+  const checkpointPath = path.resolve(values.checkpoint);
+  const outputPath = values.output ? path.resolve(values.output) : null;
+  if (outputPath && (outputPath === checkpointPath || outputPath.startsWith(`${checkpointPath}.pages${path.sep}`)))
+    fail("report_path_overlaps_checkpoint");
+  return { checkpointPath, outputPath,
     policyPath: values.policy ? path.resolve(values.policy) : null, states, maxRequests };
 }
 
