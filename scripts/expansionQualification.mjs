@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 import { analyze } from "./discover-rescuegroups-pilot.cjs";
 import { candidateIdentityIssues, selectOrganizations } from "./select-rescuegroups-pilot.cjs";
-import { buildReport, classifyShelter, validateSelection, verifyRescueGroupsAuthorization } from "./dry-run-rescuegroups-pilot.cjs";
+import { authorizationLifecycleExpiresAt, buildReport, classifyShelter, validateSelection, verifyRescueGroupsAuthorization } from "./dry-run-rescuegroups-pilot.cjs";
 import { validateQualificationReport } from "./manage-rescuegroups-pilot.cjs";
 import { fetchCompleteRescueGroupsRoster } from "./rescuegroups-roster.cjs";
 import { buildRequestBody, fetchDogsForRescue } from "../sync-rescuegroups-dogs.cjs";
@@ -322,8 +322,10 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       const report = buildReport(selection, [{ organization: org, dogs: screened }], shelters, existing);
       validateQualificationReport(report, selection, selection.selected);
       if (delta) {
+        const registrationExpires = authorizationLifecycleExpiresAt(policy.authorization);
+        if (!Number.isFinite(registrationExpires)) fail("registration_revalidation_invalid");
         const expires = Math.min(state.started + DAY, originalState.started + DAY, Date.parse(selection.generated_at) + DAY,
-          Date.parse(policy.authorization.RG_RESCUEGROUPS_AUTHORIZATION_EXPIRES_AT),
+          registrationExpires,
           Date.parse(baseline.verification.reference_timestamp) + DAY);
         if (!(Date.now() < expires)) fail("expired_reconciliation");
         report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations, source: source.id, shelter: source.shelter_id,

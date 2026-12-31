@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { run, options, checkpointBudget, compareBatches } from "./qualify-expansion.mjs";
 import { chooseCoverage, checkScope, checkObservations, rank } from "./expansionQualification.mjs";
-import { validateSelection } from "./dry-run-rescuegroups-pilot.cjs";
+import { authorizationLifecycleExpiresAt, validateSelection } from "./dry-run-rescuegroups-pilot.cjs";
 import { validateQualificationReport } from "./manage-rescuegroups-pilot.cjs";
 import { DAY } from "./inventoryProviders.mjs";
 
@@ -70,6 +70,18 @@ function fixture(t) {
   const deps = { request, read, now: () => (clock += 1100) };
   return { args, policy, writePolicy, grant, tables, roster, deps, calls, file, go: () => run(args, deps) };
 }
+
+test("provider authorization freshness bounds reconciliation without inventing provider expiry", () => {
+  const checkedAt = Date.parse("2026-12-30T23:34:53.450Z");
+  const standing = { RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT: new Date(checkedAt).toISOString() };
+  assert.equal(authorizationLifecycleExpiresAt(standing), checkedAt + 30 * DAY);
+  assert.equal(authorizationLifecycleExpiresAt({ ...standing,
+    RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT: new Date(checkedAt + 7 * DAY).toISOString() }), checkedAt + 7 * DAY);
+  assert.equal(authorizationLifecycleExpiresAt({ ...standing,
+    RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT: new Date(checkedAt + 45 * DAY).toISOString() }), checkedAt + 30 * DAY);
+  assert.equal(authorizationLifecycleExpiresAt({ ...standing,
+    RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT: "invalid" }), null);
+});
 
 test("complete scoped roster produces validated private manager inputs and resumes without more public requests", async t => {
   const f = fixture(t);
