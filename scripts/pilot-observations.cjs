@@ -13,6 +13,7 @@ function checkObservations(runs, source, selection, minutes, started) {
   const selected = Date.parse(selection.generated_at);
   if (!Number.isSafeInteger(count) || count < 1 || count > 250 || !(started < selected + DAY))
     fail("staging_selection_invalid");
+  if (runs.filter(run => Date.parse(run.started_at) >= selected).length < 2) fail("two_observations_required");
   for (const run of runs) {
     const start = Date.parse(run.started_at), end = Date.parse(run.finished_at);
     if (!(selected <= start && start < end && end <= started) ||

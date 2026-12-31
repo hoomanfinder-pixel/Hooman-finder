@@ -99,6 +99,51 @@ test("complete scoped roster produces validated private manager inputs and resum
   assert.equal(readJson(f.file("123-qualification")).summary.accepted, 1);
 });
 
+test("fresh requalification can renew evidence for one exactly matching private staged source", async t => {
+  const f = fixture(t);
+  f.args["refresh-staged"] = "true";
+  const source = { id: "private-source", source_type: "rescuegroups", external_org_id: "123",
+    display_name: "Sample Rescue", enabled: true, publication_eligible: false,
+    disabled_reason: "Controlled multistate pilot: observing rosters without dog writes", last_sync_status: "success",
+    shelter_id: "private-shelter", last_sync_attempt_at: new Date().toISOString(), last_successful_sync_at: new Date().toISOString() };
+  f.tables.ingestion_sources.push(source);
+  f.tables.shelters.push({ id: source.shelter_id, rescuegroups_org_id: "123", name: "Sample Rescue", city: "Atlanta",
+    state: "GA", website: f.grant.website });
+  const result = await f.go();
+  assert.equal(result.mode, "read_only");
+  assert.equal(result.candidates[0].verified, 2);
+  const selection = readJson(f.file("123-selection"));
+  assert.equal(selection.selected[0].dog_count, 2);
+  assert.equal(selection.selected[0].source_activation, "not_performed");
+  assert.equal(selection.selected[0].dog_publication, "not_performed");
+  const qualification = readJson(f.file("123-qualification"));
+  assert.equal(qualification.reconciliation, undefined);
+  assert.ok(validateQualificationReport(qualification, selection, selection.selected));
+  assert.equal(source.publication_eligible, false);
+  assert.equal(source.enabled, true);
+  assert.deepEqual(options(["--env=x", "--policy=p", "--org-ids=123", "--out=o", "--refresh-staged=true"])["refresh-staged"], "true");
+  assert.throws(() => options(["--env=x", "--policy=p", "--org-ids=123", "--out=o", "--refresh-staged=true", "--interval-minutes=720"]), /invalid_refresh_staged_scope/);
+});
+
+test("staged requalification rejects publication, identity, shelter or existing dog conflicts", async t => {
+  for (const change of [
+    f => { f.tables.ingestion_sources.push({ id:"source", external_org_id:"123", display_name:"Sample Rescue", enabled:true,
+      publication_eligible:true, disabled_reason:"Controlled multistate pilot: per-listing verification required", last_sync_status:"success", shelter_id:"s" });
+      f.tables.shelters.push({ id:"s", rescuegroups_org_id:"123", name:"Sample Rescue", city:"Atlanta", state:"GA", website:f.grant.website }); },
+    f => { f.tables.ingestion_sources.push({ id:"source", external_org_id:"123", display_name:"Wrong Rescue", enabled:true,
+      publication_eligible:false, disabled_reason:"Controlled multistate pilot: observing rosters without dog writes", last_sync_status:"success", shelter_id:"s" });
+      f.tables.shelters.push({ id:"s", rescuegroups_org_id:"123", name:"Wrong Rescue", city:"Atlanta", state:"GA", website:f.grant.website }); },
+    f => { f.tables.ingestion_sources.push({ id:"source", external_org_id:"123", display_name:"Sample Rescue", enabled:true,
+      publication_eligible:false, disabled_reason:"Controlled multistate pilot: observing rosters without dog writes", last_sync_status:"success", shelter_id:"s" });
+      f.tables.shelters.push({ id:"s", rescuegroups_org_id:"123", name:"Sample Rescue", city:"Atlanta", state:"GA", website:f.grant.website });
+      f.tables.dogs.push({ id:"d", ingestion_source_id:"source", rescuegroups_org_id:"123" }); },
+  ]) {
+    const f = fixture(t); f.args["refresh-staged"] = "true"; change(f);
+    await assert.rejects(f.go(), /refresh_requires_matching_private_staged_source|private_inventory_exposure/);
+    assert.ok(!fs.existsSync(f.file("123-selection")));
+  }
+});
+
 test("missing, expired and wildcard-only authorizations fail before transport", async t => {
   const f = fixture(t);
   assert.throws(() => checkScope(f.policy, ["123", "123"]), /invalid_scope/);
@@ -215,9 +260,10 @@ test("private requalification binds two consecutive zero-write observations and 
   await assert.rejects(f.go(), /interval_pending/);
   f.tables.ingestion_runs[1] = run(726);
   for (const change of [{ status: "partial" }, { updated_count: 1 }, { inserted_count: 1 }, { stale_marked_count: 1 },
-    { filtered_count: 1 }, { failed_count: 1 }, { started_at: at(805) }]) {
+    { filtered_count: 1 }, { failed_count: 1 }]) {
     assert.throws(() => checkObservations([run(5), { ...run(726), ...change }], source, selection, 720, now), /mismatch/);
   }
+  assert.throws(() => checkObservations([run(5), { ...run(726), started_at: at(805) }], source, selection, 720, now), /two_observations_required/);
   const refreshed = await f.go();
   assert.equal(refreshed.candidates[0].verified, 2);
   assert.ok(refreshed.candidates[0].reasons.includes("below_25_dogs"));
