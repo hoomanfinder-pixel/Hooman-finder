@@ -198,6 +198,32 @@ run the ordinary staged requalification command above using the new selection.
 Promotion still requires a current operator grant, fresh sharing eligibility,
 individual listing checks and production readiness.
 
+## Resumable national discovery
+
+National discovery can be partitioned by the RescueGroups organization-state
+field while keeping the existing 20-request per-run cap. Start with uncovered
+states first, then continue with the exact same ordered state list and
+checkpoint path on later runs:
+
+The provider documents `page` and `limit` for pagination, advanced search
+filters, and `state` as an organization field in its [public API reference](https://api.rescuegroups.org/v5/public/docs).
+
+```sh
+npm run discover:expansion -- \
+  --states="WI,OH,GA,NY,AL,NM" \
+  --checkpoint="$PRIVATE/rescuegroups-discovery-2026-12.json" \
+  --output="$PRIVATE/rescuegroups-discovery-latest.json"
+```
+
+Each successful page is atomically checkpointed in a sibling private data
+directory. A failed, partial, inconsistent, or duplicate page does not advance
+the cursor. Continuation resumes at the next uncommitted page and counts each
+request attempt against the per-run budget. Completed state partitions are
+not fetched again. The private aggregate report labels incomplete scans and
+withholds organizations involved in cross-partition identity conflicts.
+Changing state scope or order requires a new checkpoint so different searches
+cannot be silently mixed.
+
 ```sh
 npm run qualify:expansion -- \
   --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \

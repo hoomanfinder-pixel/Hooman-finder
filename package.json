@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "node --test src/lib/*.test.js src/components/*.test.js scripts/*.test.mjs",
     "qualify:expansion": "node scripts/qualify-expansion.mjs",
+    "discover:expansion": "node scripts/resumable-rescuegroups-discovery.cjs",
     "audit:match-coverage": "node scripts/audit-match-coverage.mjs --mode=nationwide",
     "test:e2e": "VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build && playwright test",
     "test:e2e:headed": "VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build && playwright test --headed",
