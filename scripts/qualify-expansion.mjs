@@ -46,11 +46,13 @@ export function compareBatches(dirs, output) {
 export function options(argv) {
   const args = {};
   for (const flag of argv) {
-    const match = flag.match(/^--(env|policy|out|coverage|org-ids|staged-selection|inspect-staged|interval-minutes)=(.+)$/);
+    const match = flag.match(/^--(env|policy|out|coverage|org-ids|staged-selection|inspect-staged|interval-minutes|refresh-staged)=(.+)$/);
     if (!match || args[match[1]]) fail("invalid_argument");
     args[match[1]] = match[2];
   }
   if (!args.out || !args.policy || !args["org-ids"]) fail("required_out_policy_org_ids");
+  if (args["refresh-staged"] && args["refresh-staged"] !== "true") fail("invalid_refresh_staged_flag");
+  if (args["refresh-staged"] && (args["staged-selection"] || args["inspect-staged"] || args["interval-minutes"] || args["org-ids"].split(",").length !== 1)) fail("invalid_refresh_staged_scope");
   return args;
 }
 
@@ -158,7 +160,8 @@ export async function run(args, deps = {}) {
       if (fs.existsSync(file(key))) fs.unlinkSync(file(key));
     delete state.failure;
     try {
-      return await qualify({ ids, policy, env, coverage, previous, originalState, intervalMinutes, inspect, save, state, request: deps.request,
+      return await qualify({ ids, policy, env, coverage, previous, originalState, intervalMinutes, inspect,
+        refreshStaged: args["refresh-staged"] === "true", save, state, request: deps.request,
         probes: checkpointBudget(state, save, deps.read, deps.now) });
     } catch (error) {
       state.failure = safeReason(error);

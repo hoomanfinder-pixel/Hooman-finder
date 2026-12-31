@@ -178,6 +178,26 @@ with no failures or dog writes. Counts may vary by at most 10% of the
 selected roster rounded down, capped at five, from selection and between
 observations. They are aggregate ingestion evidence only.
 
+If the signed selection or qualification expires, do not replay it or
+carry its observation timestamps forward. For one already staged source,
+start a fresh, read-only selection with the current exact-scope policy:
+
+```sh
+npm run qualify:expansion -- \
+  --env="$HF_DOTENV" --policy="$PRIVATE/current-policy.json" \
+  --org-ids="$ID" --out="$PRIVATE/fresh-staged-$ID" --refresh-staged=true
+```
+
+This mode accepts only the exact source when it is still enabled, private,
+has the expected observation marker and successful latest sync, matches its
+existing shelter identity, and has no dog rows attached. It derives a new
+selection from the fresh complete roster and coverage snapshot. It does not
+change source flags or count old observations. After that selection, obtain
+two new complete zero-write observations at least 720 minutes apart, then
+run the ordinary staged requalification command above using the new selection.
+Promotion still requires a current operator grant, fresh sharing eligibility,
+individual listing checks and production readiness.
+
 ```sh
 npm run qualify:expansion -- \
   --env="$HF_DOTENV" --policy="$PRIVATE/policy.json" \

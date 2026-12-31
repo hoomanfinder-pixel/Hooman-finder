@@ -60,6 +60,16 @@ test("zero-inventory target states outrank thin states with preferred order as t
   assert.equal(result.target_state_policy.thin_inventory_states.includes("NC"), true);
 });
 
+test("known organizations remain excluded unless a single exact staged requalification scope allows them", () => {
+  const existing = org({ org_id: "123", state: "GA", already_known: true });
+  const other = org({ org_id: "456", state: "AL", already_known: true });
+  const discovery = discoveryReport([existing, other]);
+  assert.equal(selectOrganizations(discovery, coverageReport(), { now: NOW }).selected.length, 0);
+  const result = selectOrganizations(discovery, coverageReport(), { now: NOW, maxOrganizations: 1, allowKnownOrgIds: ["123"] });
+  assert.deepEqual(result.selected.map(row => row.org_id), ["123"]);
+  assert.ok(result.rejected.find(row => row.org_id === "456").reasons.includes("already_known_source"));
+});
+
 test("strict source and candidate-dog limits are honored without partial organizations", () => {
   const discovery = discoveryReport([
     org({ org_id: "ga", state: "GA", estimated_publishable_dogs: 140 }),

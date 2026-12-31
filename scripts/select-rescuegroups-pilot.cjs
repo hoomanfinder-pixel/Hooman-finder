@@ -136,13 +136,14 @@ function selectOrganizations(discovery, coverage, options = {}) {
   const preferredStates = (config.preferredStates || DEFAULTS.preferredStates).map((state) => String(state).toUpperCase());
   const preferredRank = config.coveragePriority ?? new Map(preferredStates.map((state, index) => [state, index]));
   const duplicateFlags = candidateIdentityIssues(discovery.organizations);
-  const candidates = discovery.organizations.map((org, index) => {
+  const assessed = discovery.organizations.map((org, index) => {
     const identity = duplicateFlags[index];
     const targetTier = zeroStates.includes(org.state) ? 0 : thinStates.includes(org.state) ? 1 : null;
     const candidateDogs = Number(org.estimated_publishable_dogs);
     const qualityReasons = [...(org.rejection_reasons || [])];
     if (!org.qualified) qualityReasons.push("source_quality_thresholds_not_met");
-    if (org.already_known) qualityReasons.push("already_known_source");
+    const explicitlyAllowedKnown = (config.allowKnownOrgIds || []).map(String).includes(String(org.org_id));
+    if (org.already_known && !explicitlyAllowedKnown) qualityReasons.push("already_known_source");
     if (identity.duplicate_org_id) qualityReasons.push("duplicate_or_missing_organization_id");
     if (identity.duplicate_name_and_state) qualityReasons.push("ambiguous_duplicate_name_and_state");
     if (Number(org.identity_issue_count || 0) > 0) qualityReasons.push("animal_identity_issues");
@@ -150,7 +151,8 @@ function selectOrganizations(discovery, coverage, options = {}) {
     if (!Number.isFinite(candidateDogs) || candidateDogs < 1) qualityReasons.push("no_estimated_publishable_candidate_inventory");
     if (org.state_basis !== "organization_directory") qualityReasons.push("target_state_not_from_organization_directory");
     return { ...org, candidate_dogs: candidateDogs, target_tier: targetTier, preferred_rank: preferredRank.get(org.state) ?? Number.MAX_SAFE_INTEGER, manual_review_eligible: qualityReasons.length === 0 && targetTier !== null, manual_review_reasons: [...new Set(qualityReasons)] };
-  }).filter((org) => org.manual_review_eligible)
+  });
+  const candidates = assessed.filter((org) => org.manual_review_eligible)
     .sort((a, b) => a.target_tier - b.target_tier || a.preferred_rank - b.preferred_rank || b.score - a.score || b.candidate_dogs - a.candidate_dogs || String(a.org_id).localeCompare(String(b.org_id)));
 
   const selected = [];
@@ -165,7 +167,7 @@ function selectOrganizations(discovery, coverage, options = {}) {
   }
   const selectedIds = new Set(selected.map((org) => String(org.org_id)));
   const rejected = discovery.organizations.filter((org) => !selectedIds.has(String(org.org_id))).map((org) => {
-    const found = candidates.find((candidate) => String(candidate.org_id) === String(org.org_id));
+    const found = assessed.find((candidate) => String(candidate.org_id) === String(org.org_id));
     const reasons = found?.manual_review_reasons?.length ? found.manual_review_reasons : [
       found?.target_tier === null ? "state_not_zero_or_thin" : "source_or_dog_limit_reached",
     ];

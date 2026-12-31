@@ -157,7 +157,7 @@ export function rank(rows) {
     (b.screening_only?.suitable || 0) - (a.screening_only?.suitable || 0) || b.score - a.score || a.org_id.localeCompare(b.org_id));
 }
 
-export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, originalState, intervalMinutes, inspect = false }) {
+export async function qualify({ ids, env, policy, coverage, save, state, request = fetch, probes = probeBudget(), previous, originalState, intervalMinutes, inspect = false, refreshStaged = false }) {
   checkScope(policy, ids);
   if (inspect && (!previous || ids.length !== 1)) fail("invalid_inspection_scope");
   for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "RESCUEGROUPS_API_KEY", "SUPABASE_SERVICE_ROLE_KEY"])
@@ -228,10 +228,27 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       }
       selection = previous;
     } else {
-      if (org.already_known || registry.some(s => normalize(s.display_name) === normalize(org.name))) reasons.push("existing_source");
-      if (shelter.action !== "create" || shelters.some(s => normalize(s.name) === normalize(org.name))) reasons.push("shelter_conflict");
-      selection = selectOrganizations({ ...discovery, organizations: [org] }, baseline, { maxOrganizations: 1, preferredStates });
-      if (!selection.selected.length && !reasons.length) reasons.push("state_not_zero_or_thin");
+      if (refreshStaged) {
+        const match = shelters.find(s => s.id === source?.shelter_id);
+        if (!source || !match || source.enabled !== true || source.publication_eligible !== false ||
+            source.disabled_reason !== "Controlled multistate pilot: observing rosters without dog writes" ||
+            source.last_sync_status !== "success" || source.display_name !== org.name ||
+            shelter.action !== "match_by_org_id" || shelter.shelter_id !== match.id ||
+            match.website !== org.organization_url || match.name !== org.name || match.state !== org.state ||
+            match.city !== org.organization_city || String(match.rescuegroups_org_id) !== id)
+          fail("refresh_requires_matching_private_staged_source");
+        if (existing.some(d => d.ingestion_source_id === source.id || d.shelter_id === match.id ||
+            String(d.rescuegroups_org_id) === id)) fail("private_inventory_exposure");
+        selection = selectOrganizations({ ...discovery, organizations: [org] }, baseline,
+          { maxOrganizations: 1, preferredStates, allowKnownOrgIds: [id] });
+        if (selection.selected.length !== 1 || String(selection.selected[0].org_id) !== id ||
+            selection.selected[0].dog_count !== dogs.length) fail("refresh_selection_not_current_and_complete");
+      } else {
+        if (org.already_known || registry.some(s => normalize(s.display_name) === normalize(org.name))) reasons.push("existing_source");
+        if (shelter.action !== "create" || shelters.some(s => normalize(s.name) === normalize(org.name))) reasons.push("shelter_conflict");
+        selection = selectOrganizations({ ...discovery, organizations: [org] }, baseline, { maxOrganizations: 1, preferredStates });
+        if (!selection.selected.length && !reasons.length) reasons.push("state_not_zero_or_thin");
+      }
     }
     const rights = grantIssue(org, grant);
     if (rights) reasons.push(rights);

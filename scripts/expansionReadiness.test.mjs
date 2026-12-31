@@ -28,7 +28,7 @@ test("12 hours is measured finish to start inside one unextended 24-hour window"
   assert.equal(verify(725).elapsed_ms,43200000);
   assert.throws(()=>verify(724.99),/pending/);
   assert.throws(()=>verify(725,719),/required/);
-  assert.throws(()=>verify(801),/mismatch/);
+  assert.throws(()=>verify(801),/two_observations_required/);
   selection.generated_at = at(1440);
   assert.throws(()=>verify(725),/selection_invalid/);
 });
