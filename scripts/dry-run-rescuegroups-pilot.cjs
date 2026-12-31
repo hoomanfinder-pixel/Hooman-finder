@@ -90,6 +90,14 @@ function parseList(value) {
 
 const PROVIDER_REVALIDATION_MS = 30 * 24 * 60 * 60 * 1000;
 
+function authorizationLifecycleExpiresAt(env) {
+  const checkedAt = parseTime(env.RG_RESCUEGROUPS_AUTHORIZATION_REVALIDATED_AT || env.RG_RESCUEGROUPS_AUTHORIZATION_ISSUED_AT);
+  const hasProviderExpiry = Boolean(env.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT);
+  const providerExpiresAt = hasProviderExpiry ? parseTime(env.RG_RESCUEGROUPS_PROVIDER_EXPIRES_AT) : null;
+  if (checkedAt === null || (hasProviderExpiry && providerExpiresAt === null)) return null;
+  return Math.min(checkedAt + PROVIDER_REVALIDATION_MS, providerExpiresAt ?? Infinity);
+}
+
 function verifyRescueGroupsAuthorization(env, organizationIds, now = Date.now(), action = "dry-run") {
   // Registration provenance is standing and revocable. It has no synthetic
   // daily expiry. A provider-imposed expiry is enforced when one is supplied.
@@ -339,4 +347,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { assertPrivateOutput, buildReport, classifyShelter, createBoundedFetch, runDryRun, validateSelection, verifyRescueGroupsAuthorization };
+module.exports = { assertPrivateOutput, authorizationLifecycleExpiresAt, buildReport, classifyShelter, createBoundedFetch, runDryRun, validateSelection, verifyRescueGroupsAuthorization };
