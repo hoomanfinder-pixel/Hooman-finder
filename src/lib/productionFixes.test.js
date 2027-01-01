@@ -957,3 +957,16 @@ test("structured source ties remain deterministic", () => {
   assert.deepEqual(results.map((result) => result.dog.name), ["Alpha", "Zulu"]);
   assert.deepEqual(results.map((result) => result.scorePct), [100, 100]);
 });
+
+test("an unscored record never receives a fit label or invented compatibility",async()=>{
+  const {matchTierFromActivePct}=await import("./matchingLogic.js");
+  const [missing]=computeRankedMatches([{name:"Unscored"}],{age_preference:["adult"],pets_in_home:["dogs","cats"]});
+  assert.equal(missing.scorePct,null);
+  assert.equal(missing.breakdown.emptyReason,"no_dog_evidence");
+  assert.equal(missing.breakdown.tierLabel,"Limited information");
+  assert.equal(missing.breakdown.limitedInformation,true);
+  assert.equal(matchTierFromActivePct(null).label,"Quiz needed");
+  assert.equal(matchTierFromActivePct("").label,"Quiz needed");
+  assert.equal(matchTierFromActivePct(0).label,"Potential fit");
+  assert.equal(matchTierFromActivePct(85).label,"Strong potential fit");
+});
