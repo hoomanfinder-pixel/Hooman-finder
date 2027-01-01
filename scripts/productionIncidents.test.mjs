@@ -333,3 +333,77 @@ test("malformed or wildcard IDs never acknowledge a repeated source",()=>{
     assert.ok(classifyIncidents({...a,acknowledgements:bad}).alert);
   }
 });
+
+test("unchanged containment keeps a failing gate but deduplicates annotations until escalation",()=>{
+  const first=fixture();
+  const repeat=next(first);
+  repeat.acknowledgements="";
+  const r=buildOperationsReport(repeat);
+  applyIncidentPolicy(r,repeat);
+  const t=r.state.incident_timeline;
+  assert.equal(r.incidents.alert,true);
+  assert.equal(t.annotate,false);
+  assert.equal(t.open[0].observations,2);
+  assert.equal(t.open[0].affected,0);
+  assert.equal(t.open[0].first,iso(first.now));
+  assert.equal(t.open[0].latest,iso(repeat.now));
+  assert.match(renderOperationsSummary(r),/unchanged 1/);
+  const mixed=next(repeat,[0,1]);
+  mixed.acknowledgements="";
+  const report=buildOperationsReport(mixed);
+  applyIncidentPolicy(report,mixed);
+  assert.equal(report.state.incident_timeline.annotate,true);
+  assert.deepEqual(report.state.incident_timeline.open.map(e=>e.change),["unchanged","new"]);
+  const healed=next(repeat,[]);
+  const healthy=buildOperationsReport(healed);
+  applyIncidentPolicy(healthy,healed);
+  assert.equal(healthy.state.incident_timeline.closed.length,1);
+  assert.equal(healthy.state.incident_timeline.log.length,3);
+  repeat.previousState.incident_timeline.open[0].first=iso(now-8*24*hour);
+  applyIncidentPolicy(r,repeat);
+  assert.equal(r.state.incident_timeline.annotate,true);
+  assert.equal(r.state.incident_timeline.open[0].escalation,true);
+});
+
+test("independent security, journey, inventory, authorization, quota and sitemap failures remain visible",()=>{
+  const input=fixture([0,1]);
+  input.monitoring.checks[3].status="fail";
+  input.monitoring.checks[9].status="fail";
+  input.sync.sources[0].error_category="upstream_http_401";
+  input.sync.sources[1].error_category="upstream_http_429";
+  input.snapshot.stale=1;
+  input.snapshot.sitemap[0].extra=1;
+  const report=buildOperationsReport(input);
+  applyIncidentPolicy(report,input);
+  assert.equal(report.incidents.classification,"critical");
+  for(const kind of ["adoption journey","security or privacy","authorization","resource limit","inventory freshness","sitemap"])
+    assert.ok(report.state.incident_timeline.open.some(e=>e.kind===kind && e.escalation));
+});
+
+test("snapshot retry is a single GET with no retry on denials, throttling, or Retry-After",async()=>{
+  const {recoveringRead}=await import("./incidentTimeline.mjs");
+  for(const status of [401,403,429,502,503,504]){
+    const events=[];
+    let calls=0;
+    const request=recoveringRead(async()=>new Response(null,{status:++calls===2?200:status}),events,async()=>{});
+    const options={method:"GET",redirect:"error"};
+    await request("https://example.org",options);
+    assert.equal(events.length,status>=502?1:0);
+    if(events.length){
+      assert.equal(events[0].recovered,true);
+      assert.equal((await request("https://example.org",options)).status,status);
+      assert.equal(calls,3);
+    }
+  }
+  const events=[];
+  await recoveringRead(async()=>new Response(null,{status:503,headers:{"Retry-After":"5"}}),events)("url",{method:"GET",redirect:"error"});
+  assert.equal(events.length,0);
+});
+
+test("public movement uses verified sitemap membership counts even with equal totals",async()=>{
+  const {listingMovement}=await import("./publicContainment.mjs");
+  assert.deepEqual(await listingMovement(sha,xml,async()=>new Response(xml.replace("dog-id","other"))),{added:1,removed:1});
+  assert.equal(await listingMovement("bad",xml,()=>assert.fail()),null);
+  const snapshot=inspectPublic({registry:fixture().snapshot.sources,now,dogs:[{...dog,shelter_id:"s"}],maps:[xml,xml]});
+  assert.equal(snapshot.shelters,1); assert.equal(snapshot.states,1);
+});
