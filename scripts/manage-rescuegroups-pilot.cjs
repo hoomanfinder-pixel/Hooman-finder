@@ -17,6 +17,7 @@ const STAGING_REASON = "Controlled multistate pilot: observing rosters without d
 const CONFIRMATIONS = new Map([
   ["register-disabled", "REGISTER-DISABLED"],
   ["stage-cohort", "STAGE"],
+  ["enroll-private", "ENROLL-PRIVATE"],
   ["enable-cohort", "ENABLE"],
 ]);
 const MODES = new Set(["status", ...CONFIRMATIONS.keys(), "disable-cohort"]);
@@ -33,7 +34,7 @@ function parseArguments(argv) {
   const confirmation = confirmArgument?.slice("--confirm-production-change=".length) || null;
   const quarantineConfirmation = quarantineArgument?.slice("--emergency-quarantine=".length) || null;
   if (!MODES.has(mode)) throw new Error("unsupported_mode");
-  if (["stage-cohort", "enable-cohort"].includes(mode) && Boolean(cohort) === Boolean(orgIds.length)) throw new Error("activation_requires_explicit_scope");
+  if (["stage-cohort", "enable-cohort", "enroll-private"].includes(mode) && Boolean(cohort) === Boolean(orgIds.length)) throw new Error("activation_requires_explicit_scope");
   if (mode === "disable-cohort" && (orgIds.length === 0 && !cohort || quarantineConfirmation !== EMERGENCY_CONFIRMATION)) throw new Error("emergency_quarantine_confirmation_required");
   return { mode, cohort, orgIds: [...new Set(orgIds)], confirmation, quarantineConfirmation };
 }
@@ -64,7 +65,7 @@ function verifySourceChangeAuthorization(env, orgIds, action, now = Date.now()) 
 
 function selectedForMutation(selection, args) {
   if (args.mode === "register-disabled") return selection.selected;
-  if (["stage-cohort", "enable-cohort"].includes(args.mode)) {
+  if (["stage-cohort", "enable-cohort", "enroll-private"].includes(args.mode)) {
     const cohort = args.cohort && selection.cohorts.find(entry => entry.name === args.cohort);
     if (args.cohort && (!cohort?.organizations?.length || args.orgIds?.length)) fail("cohort_not_found");
     // Always take metadata from the validated selection, never the cohort copy.
@@ -175,8 +176,9 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
   const status = await loadStatus(client, organizations);
   const byId = new Map(status.map(row => [String(row.external_org_id), row]));
   if (status.length !== organizations.length || byId.size !== status.length) fail("source_not_registered");
+  const enrolling = mode === "enroll-private";
   const staging = mode === "stage-cohort";
-  if (staging && qualification.reconciliation) fail("fresh_staging_evidence_required");
+  if ((staging || enrolling) && qualification.reconciliation) fail("fresh_staging_evidence_required");
   // Preflight every source before changing the first. A concurrent disable must win.
   for (const org of organizations) {
     const row = byId.get(String(org.org_id));
@@ -185,19 +187,22 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
         row.last_sync_status !== (staging ? "disabled" : "success")) fail("unexpected_pilot_state");
     if (staging) {
       if (row.last_sync_attempt_at || row.last_successful_sync_at) fail("source_already_attempted");
-    } else {
+    } else if (!enrolling) {
       const grant = pilotGrant(env.RG_PILOT_PUBLIC_POLICY, org.org_id, org.state, now);
       await verifyPromotion(client, row, selection, qualification, env, grant, now);
     }
   }
   for (const row of status) {
-    if (staging) {
+    if (staging || enrolling) {
       let policy;
       try { policy = JSON.parse(env.RG_PILOT_PUBLIC_POLICY || ""); } catch { fail("pilot_policy_required"); }
-      const { createObservationWindow } = await import("./privateObservationScheduler.mjs");
+      const { createObservationWindow, enrollObservationWindow } = await import("./privateObservationScheduler.mjs");
       const org = organizations.find(item => String(item.org_id) === String(row.external_org_id));
-      const window = createObservationWindow({ source:row, org, selection, qualification, policy, now });
-      const { data, error } = await client.rpc("stage_private_expansion_observation_window", {
+      const window = enrolling
+        ? enrollObservationWindow({source:row,org,selection,qualification,policy,now,env})
+        : createObservationWindow({ source:row, org, selection, qualification, policy, now });
+      const { data, error } = await client.rpc(enrolling ? "enroll_private_expansion_observation" : "stage_private_expansion_observation_window", {
+        ...(enrolling ? {p_previous_finish:row.last_successful_sync_at} : {}),
         p_source_id:window.source_id,
         p_external_org_id:window.external_org_id,
         p_shelter_id:window.shelter_id,
@@ -256,7 +261,7 @@ async function runManager({ args, selection, qualificationReport, env = process.
   if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) fail("missing_database_configuration");
   const client = createDbClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   if (plan.mode === "register-disabled") await registerDisabled(client, selectedForMutation(selection, args));
-  if (["stage-cohort", "enable-cohort"].includes(plan.mode)) {
+  if (["stage-cohort", "enable-cohort", "enroll-private"].includes(plan.mode)) {
     if (plan.mode === "enable-cohort") {
       const result = await checkReadiness(env);
       if (result?.inventory_ready !== true || !Number.isSafeInteger(result.public_dogs) ||

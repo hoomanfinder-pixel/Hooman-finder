@@ -338,7 +338,7 @@ function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public
         selection_generated_at:stageSelection.generated_at, selection_fingerprint:stageSelection.generated_at+":"+id } : qualification,
       now, env, checkReadiness, createDbClient:()=>client,
     args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) }); };
-  return { row, run, qualification, env, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
+  return { row, run, qualification, env, client, stageSelection, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
     now, selection, first, observationWindows, race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
 }
 
@@ -579,4 +579,28 @@ test("ordinary daily sync cannot claim a new private source without a window",as
   const result=await syncConfiguredRescues(options);
   assert.equal(result.sourceOutcomes[0].status,"deferred");
   assert.deepEqual(calls,[]);
+});
+
+test("manager only enrolls a signed private refresh under separately scoped authority",async()=>{
+  const {row,env,client,stageSelection:selection,qualification:q,now,observationWindows}=pilotFixture();
+  const id=row.external_org_id, stamp=h=>new Date(now-h*3600000).toISOString();
+  Object.assign(row,{enabled:true,last_sync_status:"success",last_successful_sync_at:stamp(13),
+    last_sync_attempt_at:stamp(13.1),disabled_reason:"Controlled multistate pilot: observing rosters without dog writes"});
+  const qualificationReport={...q,selection_generated_at:selection.generated_at,selection_fingerprint:selection.generated_at+":"+id,
+    reconciliation:undefined,organizations:[{...q.organizations[0],fetched:40}],
+    private_enrollment:{source:row.id,shelter:row.shelter_id,previous_finish:row.last_successful_sync_at,
+      started:now-360000,...impactEvidence(40,40,28,false,{suitable:69,strong:27,underserved:22},"standard")}};
+  qualificationReport.pilot_signature=require("./pilot-observations.cjs").signReport(env.RESCUEGROUPS_API_KEY,
+    selection,qualificationReport,JSON.parse(env.RG_PILOT_PUBLIC_POLICY).organizations[id]);
+  const invoke=()=>manager.runManager({selection,qualificationReport,env,now,createDbClient:()=>client,
+    args:manager.parseArguments(["node","manage","enroll-private","--org-ids="+id,"--confirm-production-change=ENROLL-PRIVATE"])});
+  await assert.rejects(invoke(),/authorization_scope_mismatch/);
+  assert.equal(observationWindows.length,0);
+  env.RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS="enroll-private";
+  env.RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT=stamp(-23);
+  await invoke();
+  assert.equal(observationWindows.length,1);
+  assert.equal(observationWindows[0].name,"enroll_private_expansion_observation");
+  assert.equal(observationWindows[0].args.p_previous_finish,stamp(13));
+  assert.equal(row.publication_eligible,false);
 });

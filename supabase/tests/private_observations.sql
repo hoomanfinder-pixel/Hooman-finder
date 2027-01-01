@@ -5,7 +5,7 @@ create role anon;
 create role authenticated;
 create role service_role bypassrls;
 create table public.shelters(id uuid primary key);
-create table public.dogs(id uuid primary key, source text, external_id text, rescuegroups_id text, rescuegroups_org_id text);
+create table public.dogs(id uuid primary key, shelter_id uuid, source text, external_id text, rescuegroups_id text, rescuegroups_org_id text);
 -- Exercise the real source/run schema. The foundation seeds known shelter IDs.
 insert into public.shelters select unnest(array[:shelter_ids]::uuid[]);
 \ir ../migrations/20260916000000_add_phase1_ingestion_foundation.sql
@@ -14,6 +14,9 @@ grant select,insert,update on public.ingestion_runs to service_role;
 insert into public.ingestion_runs(ingestion_source_id) select id from public.ingestion_sources limit 1;
 \ir ../migrations/20270101010000_add_private_expansion_observation_evidence.sql
 \ir ../migrations/20270101010000_add_private_expansion_observation_evidence.sql
+grant select on public.dogs to service_role;
+\ir ../migrations/20270101020000_enroll_private_expansion_observation.sql
+\ir ../migrations/20270101020000_enroll_private_expansion_observation.sql
 do $$
 declare
   user_name text;
@@ -24,7 +27,7 @@ begin
   foreach user_name in array array['anon','authenticated'] loop
     assert not has_table_privilege(user_name,'public.expansion_observation_windows','select,insert,update,delete');
     for proc in select oid from pg_proc where proname in
-        ('stage_private_expansion_observation_window','claim_private_expansion_observation') loop
+        ('stage_private_expansion_observation_window','claim_private_expansion_observation','enroll_private_expansion_observation') loop
       assert not has_function_privilege(user_name,proc,'execute');
       assert has_function_privilege('service_role',proc,'execute');
     end loop;
@@ -77,6 +80,50 @@ begin
     assert not (select publication_eligible from public.ingestion_sources where id=src.id);
   end loop;
   assert (select count(*)=3 from public.ingestion_runs);
+end $$;
+update public.expansion_observation_windows set status='revoked';
+update public.ingestion_sources set enabled=true,disabled_reason='Controlled multistate pilot: observing rosters without dog writes',
+  last_sync_status='success',last_sync_attempt_at=now()-interval '14 hours',
+  last_successful_sync_at=now()-interval '13 hours' where external_org_id='70003';
+insert into public.ingestion_runs(ingestion_source_id,started_at,finished_at,status,fetched_count,filtered_count)
+  select id,last_sync_attempt_at,last_successful_sync_at,'success',40,40 from public.ingestion_sources where external_org_id='70003';
+do $$
+declare
+  s public.ingestion_sources;
+  w uuid;
+  a text := repeat('a',64);
+  b text := repeat('b',64);
+begin
+  select * into strict s from public.ingestion_sources where external_org_id='70003';
+  begin
+    perform public.enroll_private_expansion_observation(s.id,s.external_org_id,s.shelter_id,'test',a,b,
+      now(),40,now()+interval '17 hours',s.last_successful_sync_at);
+    raise exception 'short window accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'private_enrollment_timing' then raise; end if;
+  end;
+  update public.ingestion_runs set inserted_count=1 where ingestion_source_id=s.id;
+  begin
+    perform public.enroll_private_expansion_observation(s.id,s.external_org_id,s.shelter_id,'test',a,b,
+      now(),40,now()+interval '23 hours',s.last_successful_sync_at);
+    raise exception 'prior writes accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'private_enrollment_evidence' then raise; end if;
+  end;
+  update public.ingestion_runs set inserted_count=0 where ingestion_source_id=s.id;
+  w := public.enroll_private_expansion_observation(s.id,s.external_org_id,s.shelter_id,'test',a,b,
+    now(),40,now()+interval '23 hours',s.last_successful_sync_at);
+  assert (select status='active' and attempts=0 from public.expansion_observation_windows where id=w);
+  assert (select enabled and not publication_eligible and last_successful_sync_at=s.last_successful_sync_at
+    from public.ingestion_sources where id=s.id);
+  update public.expansion_observation_windows set status='revoked' where id=w;
+  begin
+    perform public.enroll_private_expansion_observation(s.id,s.external_org_id,s.shelter_id,'test',b,a,
+      now(),40,now()+interval '23 hours',s.last_successful_sync_at);
+    raise exception 'closed window reopened';
+  exception when raise_exception then
+    if sqlerrm <> 'private_enrollment_state' then raise; end if;
+  end;
 end $$;
 reset role;
 do $$ begin assert (select count(*)=0 from public.dogs); end $$;

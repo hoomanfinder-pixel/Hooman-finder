@@ -346,6 +346,12 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     } else {
       const report = buildReport(selection, [{ organization: org, dogs: screened }], shelters, existing);
       validateQualificationReport(report, selection, selection.selected);
+      if (refreshStaged) {
+        report.private_enrollment = {source:source.id,shelter:source.shelter_id,previous_finish:source.last_successful_sync_at,
+          started:state.started,
+          ...impactEvidence(dogs.length,candidateable,row.verified,stateUncovered,row.gains,threshold.pathway)};
+        report.pilot_signature = signReport(env.RESCUEGROUPS_API_KEY,selection,report,grant);
+      }
       if (delta) {
         const registrationExpires = authorizationLifecycleExpiresAt(policy.authorization);
         if (!Number.isFinite(registrationExpires)) fail("registration_revalidation_invalid");
