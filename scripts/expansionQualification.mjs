@@ -16,7 +16,7 @@ import { DAY, probeBudget, verifyListing } from "./inventoryProviders.mjs";
 import { fetchPublicInventorySnapshot } from "./publicCoverageInventory.mjs";
 import { buildNationwideCoverageReport } from "./nationwideCoverageReport.mjs";
 import { getEnrichmentEligibilityReason } from "./enrich-dogs-ai.cjs";
-import { evaluateExpansionThresholds } from "./expansionThresholds.cjs";
+import { evaluateExpansionThresholds, impactEvidence } from "./expansionThresholds.cjs";
 import { REALISTIC_PROFILE_COUNT } from "./realistic-match-profiles.mjs";
 
 const endpoint = "https://api.rescuegroups.org/v5/public/animals/search/available/dogs";
@@ -342,8 +342,7 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
         if (!(Date.now() < expires)) fail("expired_reconciliation");
         report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations,
           source: source.id, shelter: source.shelter_id, started: state.proofWindow, expires,
-          fetched: dogs.length, candidateable, verified: row.verified, state_uncovered: stateUncovered,
-          scenario_count: REALISTIC_PROFILE_COUNT, gains: row.gains, pathway: threshold.pathway };
+          ...impactEvidence(dogs.length, candidateable, row.verified, stateUncovered, row.gains, threshold.pathway) };
         report.pilot_signature = signReport(env.RESCUEGROUPS_API_KEY, selection, report, grant);
       }
       save(id + "-qualification", report);
