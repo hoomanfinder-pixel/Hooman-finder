@@ -154,6 +154,16 @@ function rosterTokens(key, id, dogs, grant, legacy) {
   });
 }
 
+export function listingQuality(dogs,org) {
+  const fields = ["good_with_kids","good_with_cats","good_with_dogs","potty_trained","first_time_friendly"];
+  return {
+    substantive_bios:dogs.filter(d=>String(d.description || "").trim().length>=80).length,
+    structured_household_evidence:dogs.filter(d=>fields.some(k=>typeof d[k]==="boolean")).length,
+    attributed:dogs.filter(d=>d.shelter_name===org.name && !!org.organization_url &&
+      d.shelter_website===org.organization_url && d.rescuegroups_org_id===org.org_id && !!d.adoption_url).length,
+  };
+}
+
 export function rank(rows) {
   return [...rows].sort((a,b) => b.gains.suitable - a.gains.suitable || b.gains.strong - a.gains.strong ||
     b.gains.underserved - a.gains.underserved || b.verified - a.verified ||
@@ -310,6 +320,7 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     }
     row.candidateable = candidateable;
     row.verified = candidates.length;
+    row.quality = listingQuality(candidates,org);
     if (!row.verified && !reasons.length) reasons.push("no_verified_listings");
     if (reasons.length) continue;
     stage("measure_" + id);

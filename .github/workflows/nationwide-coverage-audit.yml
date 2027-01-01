@@ -34,7 +34,7 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
       - name: Compute report compatibility key
         id: revisions
@@ -271,6 +271,23 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+      - name: Summarize scheduled private workflow elapsed time
+        if: always() && !cancelled() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api 'repos/{owner}/{repo}/actions/workflows/private-rescuegroups-observations.yml/runs?event=schedule&branch=main&status=completed&per_page=100' |
+            node --input-type=module -e '
+              import fs from "node:fs";
+              import { schedulerUsage } from "./scripts/expansionPriorities.mjs";
+              const data = JSON.parse(fs.readFileSync(0, "utf8"));
+              const usage = schedulerUsage(data, Number(process.env.GITHUB_REPOSITORY_ID), Date.now());
+              fs.writeFileSync("scheduler-usage.json", JSON.stringify(usage), {flag:"wx"});
+            '
+
       - name: Create weekly founder operations briefing
         id: weekly-operations
         if: always()
@@ -278,6 +295,7 @@ jobs:
         run: >-
           node scripts/run-operations-coordinator.mjs
           --mode=weekly
+          --usage=scheduler-usage.json
           --inventory=${{ steps.inventory.outcome != 'skipped' && 'inventory-output/report.json' || '' }}
           --daily=operations-input/daily/report.json
           --coverage=coverage-output/report.json
