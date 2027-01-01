@@ -2,9 +2,11 @@
 import { PUBLICATION_CHECK_MAX_AGE_MS, isBlockedRescueGroupsAnimalId } from "../src/lib/dogVisibility.js";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
 
 const requireProof = (condition, code) => { if (!condition) throw new Error(code); };
 const idPattern = /^[a-z0-9-]{1,64}$/i;
+const { US_STATES } = createRequire(import.meta.url)("./select-rescuegroups-pilot.cjs");
 
 export async function exactRows(read) {
   const rows = [], seen = new Set();
@@ -37,12 +39,16 @@ export function inspectPublic({ registry, dogs, maps, now }) {
     names.add(name);
     orgs.add(org);
   }
-  let stale = 0;
+  let stale = 0, unresolvedPlacement = 0;
+  const publicDogsByState = Object.fromEntries(US_STATES.map(state => [state, 0]));
   const ids = new Set();
   for (const dog of dogs) {
     const id = String(dog.id ?? "");
     requireProof(idPattern.test(id) && !ids.has(id), "ambiguous_dog");
     ids.add(id);
+    if (/^[A-Z]{2}$/.test(String(dog.placement_state || "")))
+      publicDogsByState[dog.placement_state] = (publicDogsByState[dog.placement_state] || 0) + 1;
+    else unresolvedPlacement++;
     if (String(dog.source).trim().toLowerCase() !== "rescuegroups" && !dog.rescuegroups_org_id && !dog.rescuegroups_id) continue;
     const row = byId.get(String(dog.ingestion_source_id));
     requireProof(row?.enabled && row.publication_eligible === true && String(row.external_org_id) === String(dog.rescuegroups_org_id)
@@ -68,7 +74,9 @@ export function inspectPublic({ registry, dogs, maps, now }) {
     const extra = [...found].filter(id => !ids.has(id)).length;
     return { count: found.size, extra, missing: ids.size - found.size + extra };
   });
-  return { checked_at: new Date(now).toISOString(), rows: ids.size, stale, sitemap, sources: [...byId.values()] };
+  return { checked_at: new Date(now).toISOString(), rows: ids.size, stale, sitemap,
+    public_dogs_by_state: publicDogsByState,
+    unresolved_public_placements: unresolvedPlacement, sources: [...byId.values()] };
 }
 
 export async function readPublic(env, request = fetch) {
@@ -97,7 +105,7 @@ export async function readPublic(env, request = fetch) {
   });
   const [registry, dogs, ...maps] = await Promise.all([
     table("ingestion_sources?source_type=eq.rescuegroups&select=id,external_org_id,display_name,enabled,publication_eligible,last_sync_status,last_successful_sync_at"),
-    table("dogs?select=id,source,rescuegroups_id,rescuegroups_org_id,ingestion_source_id,last_checked_at"),
+    table("dogs?select=id,source,rescuegroups_id,rescuegroups_org_id,ingestion_source_id,last_checked_at,placement_state"),
     ...["dog-sitemap.xml","sitemap.xml"].map(async file => (await get("https://hoomanfinder.com/" + file)).text()),
   ]);
   return inspectPublic({ registry, dogs, maps, now: Date.now() });

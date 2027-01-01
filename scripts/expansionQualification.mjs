@@ -16,6 +16,8 @@ import { DAY, probeBudget, verifyListing } from "./inventoryProviders.mjs";
 import { fetchPublicInventorySnapshot } from "./publicCoverageInventory.mjs";
 import { buildNationwideCoverageReport } from "./nationwideCoverageReport.mjs";
 import { getEnrichmentEligibilityReason } from "./enrich-dogs-ai.cjs";
+import { evaluateExpansionThresholds } from "./expansionThresholds.cjs";
+import { REALISTIC_PROFILE_COUNT } from "./realistic-match-profiles.mjs";
 
 const endpoint = "https://api.rescuegroups.org/v5/public/animals/search/available/dogs";
 const normalize = value => String(value || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
@@ -253,6 +255,13 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     const rights = grantIssue(org, grant);
     if (rights) reasons.push(rights);
     const filters = dogs.map(d => listingIssue(d, org, identities, repeated));
+    // Candidateable is the complete roster minus only universal publication
+    // filters. Destination failures, duplicates and placement failures stay in
+    // the denominator so they cannot make the small-source exception easier.
+    const candidateable = filters.filter(reason => reason !== "publication_filter").length;
+    const stateCoverage = baseline.nationwide_coverage.state_inventory.find(row => row.state === org.state);
+    const stateUncovered = stateCoverage && Number.isSafeInteger(stateCoverage.public_dogs)
+      ? stateCoverage.public_dogs === 0 : null;
     if (filters.every(reason => reason === "roster_duplicate")) reasons.push("shared_identifiers_or_media");
     if (filters.includes("existing_duplicate") || filters.includes("identity_mismatch")) reasons.push("identity_conflict");
     // Structural opportunity only, with no display rights, listing probes or
@@ -297,19 +306,22 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
       if (reason) row.withheld[reason] = (row.withheld[reason] || 0) + 1;
       screened.push({ ...dog, _publicationFilterReason: reason });
     }
+    row.candidateable = candidateable;
     row.verified = candidates.length;
     if (!row.verified && !reasons.length) reasons.push("no_verified_listings");
     if (reasons.length) continue;
     stage("measure_" + id);
     row.gains = measureGains(snapshot.public_dogs, candidates, baseline);
+    const threshold = evaluateExpansionThresholds({ fetched: dogs.length, candidateable, verified: row.verified,
+      gains: row.gains, stateUncovered, scenarioCount: REALISTIC_PROFILE_COUNT });
+    row.onboarding_pathway = threshold.pathway;
+    row.threshold_reasons = threshold.reasons;
+    if (!threshold.eligible) reasons.push(...threshold.reasons);
     checkScope(policy, [id]);
     validateSelection(selection);
     gapOrder(baseline, Date.now());
     if (state.started > Date.now() || Date.now() - state.started >= DAY) fail("checkpoint_expired");
     if (delta) {
-      if (row.verified < 25) reasons.push("below_25_dogs");
-      if (row.gains.suitable < 60) reasons.push("below_60_scenarios");
-      if (row.verified * 10 < row.raw * 7) reasons.push("verified_share_below_70pct");
       if (row.aligned !== row.raw) reasons.push("unresolved_placement");
       if (state.budget.blocked.length || row.withheld.rights) reasons.push("verification_scope_or_host_failure");
       if (row.withheld.roster_duplicate) reasons.push("duplicate_in_staged_roster");
@@ -328,14 +340,14 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
           registrationExpires,
           Date.parse(baseline.verification.reference_timestamp) + DAY);
         if (!(Date.now() < expires)) fail("expired_reconciliation");
-        report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations, source: source.id, shelter: source.shelter_id,
-          started: state.proofWindow, expires, suitable: row.gains.suitable };
+        report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations,
+          source: source.id, shelter: source.shelter_id, started: state.proofWindow, expires,
+          fetched: dogs.length, candidateable, verified: row.verified, state_uncovered: stateUncovered,
+          scenario_count: REALISTIC_PROFILE_COUNT, gains: row.gains, pathway: threshold.pathway };
         report.pilot_signature = signReport(env.RESCUEGROUPS_API_KEY, selection, report, grant);
       }
       save(id + "-qualification", report);
     }
-    if (!delta && row.verified < 25) reasons.push("below_25_dogs");
-    if (!delta && row.gains.suitable < 60) reasons.push("below_60_scenarios");
   }
   const report = { generated_at: new Date().toISOString(), mode: inspect ? "inspection_only" : "read_only", baseline: snapshot.public_dogs.length,
     coverage_at: baseline.verification.reference_timestamp, identity_rows: existing.length,

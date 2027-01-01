@@ -1,6 +1,7 @@
 // Shared by the read-only qualifier and the production transition. Never infer
 // membership from a count. Historical observations attest to ingestion only.
 const { createHmac } = require("node:crypto");
+const { evaluateExpansionThresholds } = require("./expansionThresholds.cjs");
 const MINIMUM_MINUTES = 12 * 60;
 const DAY = 86400000;
 const fail = code => { throw Object.assign(Error(code), { code }); };
@@ -75,12 +76,15 @@ async function verifyPromotion(client, row, selection, report, env, grant, now) 
     fail("staging_signed_qualification_required");
   const org = selection.selected[0], evidence = report.organizations[0];
   const at = Date.parse(report.generated_at);
+  const threshold = evaluateExpansionThresholds({ fetched: proof.fetched, candidateable: proof.candidateable,
+    verified: proof.verified, gains: proof.gains, stateUncovered: proof.state_uncovered,
+    scenarioCount: proof.scenario_count });
   if (selection.selected.length !== 1 || proof.source !== row.id || proof.shelter !== row.shelter_id ||
       proof.previous !== org.dog_count || proof.current !== evidence.fetched ||
       !(proof.started <= at && at <= now && now < proof.expires && proof.expires <= proof.started + DAY) ||
       now - at > 15 * 60000 || evidence.accepted !== report.summary.exact_expected_public_increase ||
-      evidence.accepted < 25 || evidence.accepted * 10 < evidence.fetched * 7 ||
-      !Number.isSafeInteger(proof.suitable) || proof.suitable < 60 || proof.suitable > 128)
+      proof.fetched !== evidence.fetched || proof.verified !== evidence.accepted ||
+      !threshold.eligible || proof.pathway !== threshold.pathway || proof.suitable !== proof.gains?.suitable)
     fail("staging_qualification_mismatch");
   verifyDelta(proof.previous, proof.current, proof.retained);
   const observations = await checkStaging(client, row, selection, proof.minimum_minutes, proof.started);
