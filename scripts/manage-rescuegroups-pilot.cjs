@@ -250,9 +250,9 @@ async function quarantineByOrgIds(client, orgIds) {
   }
 }
 
-async function productionReadiness(env) {
+async function productionReadiness(env, selection) {
   const { readOperatorEvidence } = await import("./expansionReadiness.mjs");
-  return readOperatorEvidence(env, env.RG_PILOT_MONITOR_PATH, env.RG_PILOT_SYNC_STATUS_PATH);
+  return readOperatorEvidence(env, env.RG_PILOT_MONITOR_PATH, env.RG_PILOT_SYNC_STATUS_PATH, selection);
 }
 
 async function runManager({ args, selection, qualificationReport, env = process.env, now, createDbClient = createClient,
@@ -263,7 +263,7 @@ async function runManager({ args, selection, qualificationReport, env = process.
   if (plan.mode === "register-disabled") await registerDisabled(client, selectedForMutation(selection, args));
   if (["stage-cohort", "enable-cohort", "enroll-private"].includes(plan.mode)) {
     if (plan.mode === "enable-cohort") {
-      const result = await checkReadiness(env);
+      const result = await checkReadiness(env, selection);
       if (result?.inventory_ready !== true || !Number.isSafeInteger(result.public_dogs) ||
           result.public_dogs !== qualificationReport.reconciliation?.baseline) fail("expansion_not_ready");
       if (qualificationReport.reconciliation?.pathway === "small_uncovered_state") {
