@@ -45,7 +45,15 @@ function evaluateExpansionThresholds({
   return { eligible: false, pathway: null, reasons: [...new Set([...standardReasons, ...smallReasons])] };
 }
 
+// The signed report and the promotion verifier both require the original
+// suitable count as well as the full set of measured gains.
+function impactEvidence(fetched, candidateable, verified, stateUncovered, gains, pathway) {
+  return { fetched, candidateable, verified, state_uncovered: stateUncovered,
+    scenario_count: MATCH_SCENARIO_COUNT, suitable: gains.suitable, gains, pathway };
+}
+
 module.exports = {
+  impactEvidence,
   evaluateExpansionThresholds,
   STANDARD_MINIMUM_VERIFIED,
   STANDARD_MINIMUM_SUITABLE,

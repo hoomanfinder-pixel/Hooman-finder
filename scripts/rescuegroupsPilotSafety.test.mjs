@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { selectOrganizations, US_STATES } = require("./select-rescuegroups-pilot.cjs");
 const dryRun = require("./dry-run-rescuegroups-pilot.cjs");
+const { impactEvidence } = require("./expansionThresholds.cjs");
 const manager = require("./manage-rescuegroups-pilot.cjs");
 
 function fixtures(now = Date.now()) {
@@ -295,9 +296,8 @@ function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public
     RESCUEGROUPS_API_KEY:"test-provider", RG_PILOT_PUBLIC_POLICY:grantFixture(now,id) };
   const first={...run,started_at:stamp(12*3600000+20000),finished_at:stamp(12*3600000+10000)};
   const observationWindows=[];
-  qualification.reconciliation = { baseline:888, previous:40, current:39, retained:39, suitable:69, minimum_minutes:720,
-    fetched:39, candidateable:39, verified:28, state_uncovered:false, scenario_count:128,
-    gains:{suitable:69,strong:27,underserved:22}, pathway:"standard",
+  qualification.reconciliation = { baseline:888, previous:40, current:39, retained:39, minimum_minutes:720,
+    ...impactEvidence(39, 39, 28, false, {suitable:69,strong:27,underserved:22}, "standard"),
     source:row.id, shelter:row.shelter_id, started:now-500, expires:now+5000, runs:[{...run},first] };
   qualification.pilot_signature = require("./pilot-observations.cjs").signReport(env.RESCUEGROUPS_API_KEY,
     selection, qualification, JSON.parse(env.RG_PILOT_PUBLIC_POLICY).organizations[id]);
@@ -404,9 +404,8 @@ test("the impact-based small-source pathway still requires the state to remain u
   org.dog_count=18; org.estimated_publishable_dogs=15; f.selection.estimated_candidate_dogs=15; f.selection.expected_qualified_dogs=15;
   evidence.fetched=18; evidence.accepted=8; f.qualification.summary.exact_expected_public_increase=8;
   f.run.fetched_count=18; f.run.filtered_count=18; f.first.fetched_count=18; f.first.filtered_count=18;
-  f.qualification.reconciliation={ baseline:888, previous:18, current:18, retained:18, suitable:72, minimum_minutes:720,
-    fetched:18, candidateable:15, verified:8, state_uncovered:true, scenario_count:128,
-    gains:{suitable:72,strong:28,underserved:28}, pathway:"small_uncovered_state",
+  f.qualification.reconciliation={ baseline:888, previous:18, current:18, retained:18, minimum_minutes:720,
+    ...impactEvidence(18, 15, 8, true, {suitable:72,strong:28,underserved:28}, "small_uncovered_state"),
     source:f.qualification.reconciliation.source, shelter:f.qualification.reconciliation.shelter,
     started:Date.now()-500, expires:Date.now()+5000, runs:[{...f.run},{...f.first}] };
   f.qualification.pilot_signature=require("./pilot-observations.cjs").signReport(f.env.RESCUEGROUPS_API_KEY,
