@@ -34,7 +34,7 @@ function verifiedSources({ monitoring, sync, snapshot, now, runId, attempt }) {
 
 // Local read-only readiness has no Actions run ID. The incident coordinator
 // still requires its original workflow identity check above.
-export function verifyInventoryChecks({ monitoring, sync, snapshot, now }) {
+export function verifyInventoryChecks({ monitoring, sync, snapshot, now }, privatePair = null) {
   check(monitoring?.baseUrl === "https://hoomanfinder.com" && fresh(monitoring.checkedAt, now, evidenceLimit) &&
     Array.isArray(monitoring.checks), "monitor_unverified");
   const checks = new Map(monitoring.checks.map(c => [c.name, c.status]));
@@ -59,6 +59,22 @@ export function verifyInventoryChecks({ monitoring, sync, snapshot, now }) {
     check(!issueIds.has(issueId), "ambiguous_source_name");
     issueIds.add(issueId);
     const last = Date.parse(row.last_successful_sync_at);
+    if (row.status==="deferred") {
+      const due=Date.parse(row.deferred_until);
+      const current=Date.parse(source.last_successful_sync_at);
+      const paired=privatePair?.source===source.id && privatePair.first===last && privatePair.latest===current &&
+        privatePair.latest>=due && privatePair.latest<=now;
+      check(row.error_category==="private_observation_interval_pending" && row.publication_eligible===false &&
+        source.publication_eligible===false && source.exposed===0 && source.last_sync_status==="success" &&
+        [row.fetched_count,row.inserted_count,row.updated_count,row.failed_count].every(n=>n===0) &&
+        fresh(row.last_successful_sync_at,now,SOURCE_SYNC_MAX_AGE_MS) && last<=Date.parse(sync.generated_at) &&
+        due===last+12*3600000 && due>Date.parse(sync.generated_at) &&
+        Date.parse(monitoring.checkedAt)>=last && checks.get(prefix+row.source)==="pass" &&
+        ((last===current && now<due) || paired), "private_interval_unverified");
+      enabled.push({identity:digest([source.id,source.external_org_id,row.source]),
+        name:row.source,failed:false,deferred:true,last});
+      continue;
+    }
     check(fresh(row.last_successful_sync_at, now, Infinity) && last <= Date.parse(sync.generated_at) &&
       Math.abs(Date.parse(source.last_successful_sync_at) - last) <= 60000 &&
       source.last_sync_status === row.status && Number.isSafeInteger(source.exposed) && source.exposed >= 0 &&
@@ -128,7 +144,7 @@ export function classifyIncidents(input) {
     return { classification: "critical", alert: true, reasons: [...reasons, reason], recoveries: [],
       history: { version: 1, open, weekly } };
   }
-  const unsafe = sources.some(s => s.failed && !s.safe) || sources.every(s => s.failed);
+  const unsafe = sources.some(s => s.failed && !s.safe) || sources.every(s => s.failed || s.deferred);
   if (unsafe) reasons.push("uncontained_source_failure");
   const ids = acknowledgements.split(",").map(id => id.trim());
   const accepted = new Set(ids.every(validKey) ? ids : []);
@@ -137,7 +153,7 @@ export function classifyIncidents(input) {
     const before = prior.open.find(x => x.identity === item.identity);
     if (!item.failed) {
       if (before) {
-        if (item.last <= Date.parse(before.started)) {
+        if (item.deferred || item.last <= Date.parse(before.started)) {
           reasons.push("recovery_unverified");
           open.push(before);
         } else {
