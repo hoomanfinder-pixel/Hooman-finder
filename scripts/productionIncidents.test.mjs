@@ -139,7 +139,7 @@ test("an intervening gap in proof invalidates a previously acknowledged conditio
   assert.equal(classifyIncidents(after).alert,true);
 });
 const dog = { id:"dog-id", source:"rescuegroups", rescuegroups_id:"35", rescuegroups_org_id:"102",
-  ingestion_source_id:"3", last_checked_at:iso(now-hour) };
+  ingestion_source_id:"3", last_checked_at:iso(now-hour), placement_state:"NY" };
 const xml = '<urlset xmlns="test"><url><loc>https://hoomanfinder.com/dog/dog-id</loc></url></urlset>';
 test("anonymous stale exposure is visible before filters, including future and absent dates, and sitemap IDs must match", () => {
   const inspect = (stamp, map=xml) => inspectPublic({ registry:fixture().snapshot.sources, now,
@@ -148,6 +148,14 @@ test("anonymous stale exposure is visible before filters, including future and a
   for (const stamp of [null,iso(now+1),iso(now-72*hour-1)]) assert.equal(inspect(stamp).stale,1);
   assert.deepEqual(inspect(iso(now),xml.replace("dog-id","other")).sitemap[1],{count:1,extra:1,missing:1});
   assert.throws(()=>inspect(iso(now),"garbage"));
+});
+test("public inventory state counts include verified zeroes and expose unresolved placements", () => {
+  const result=inspectPublic({registry:fixture().snapshot.sources,now,dogs:[dog],maps:[xml,xml]});
+  assert.equal(result.public_dogs_by_state.NY,1);
+  assert.equal(result.public_dogs_by_state.WI,0);
+  assert.equal(result.unresolved_public_placements,0);
+  const unresolved=inspectPublic({registry:fixture().snapshot.sources,now,dogs:[{...dog,placement_state:null}],maps:[xml,xml]});
+  assert.equal(unresolved.unresolved_public_placements,1);
 });
 test("pagination rejects missing counts, duplicates, incomplete snapshots and changed totals", async () => {
   for (const page of [{data:[],count:0},{data:[dog]},{data:[dog],count:2},{data:[dog,dog],count:2}]) {

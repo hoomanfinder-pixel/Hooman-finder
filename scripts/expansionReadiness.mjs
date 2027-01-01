@@ -77,6 +77,8 @@ export function assessReadiness({ monitoring, sync, snapshot, staleCandidates, r
   }
   const checks = evaluateIngestionHealth({ sources, staleCandidates, overdueRuns: running }, { now });
   return { checked_at: new Date(now).toISOString(), inventory_ready: true, public_dogs: snapshot.rows,
+    public_dogs_by_state: snapshot.public_dogs_by_state,
+    unresolved_public_placements: snapshot.unresolved_public_placements,
     contained_partial_sources: exceptions.size, contained_stale: [...exceptions.values()].reduce((n,x) => n+x.stale,0),
     superseded_runs: running.length, monitoring: checks };
 }

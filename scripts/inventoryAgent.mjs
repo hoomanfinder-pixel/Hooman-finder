@@ -7,7 +7,7 @@ import { fetchCompleteRescueGroupsRoster } from "./rescuegroups-roster.cjs";
 import { fetchDogsForRescue } from "../sync-rescuegroups-dogs.cjs";
 import { getCoverageReportRevisions, isValidAggregateCoverageReport } from "./nationwideCoverageReport.mjs";
 import { fetchPublicInventorySnapshot } from "./publicCoverageInventory.mjs";
-import { buildRealisticMatchProfiles } from "./realistic-match-profiles.mjs";
+import { buildRealisticMatchProfiles, REALISTIC_PROFILE_COUNT } from "./realistic-match-profiles.mjs";
 import { computeRankedMatches } from "../src/lib/matchingLogic.js";
 import { filterDogItems } from "../src/lib/dogListFilters.js";
 import { isPubliclyVisibleDog } from "../src/lib/dogVisibility.js";
@@ -16,6 +16,8 @@ export { trustedFetch };
 import { DAY, verifyListing } from "./inventoryProviders.mjs";
 
 const profiles = buildRealisticMatchProfiles();
+if (profiles.length !== REALISTIC_PROFILE_COUNT || new Set(profiles.map(profile => profile.id)).size !== profiles.length)
+  throw Error("duplicate_matching_scenarios");
 const clean = name => String(name || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 const fail = reason => { throw Error(reason); };
 
@@ -70,6 +72,9 @@ export function measureGains(current, candidates, coverage) {
     if (counts.missing !== base.scenarios_without_suitable_matches ||
         counts.strong !== base.scenarios_without_strong_matches) fail("snapshot_changed");
   }
+  if ([totals.suitable, totals.strong, totals.underserved].some(value =>
+    !Number.isSafeInteger(value) || value < 0 || value > REALISTIC_PROFILE_COUNT) ||
+      totals.underserved > totals.suitable) throw Error("duplicate_matching_scenarios");
   return totals;
 }
 

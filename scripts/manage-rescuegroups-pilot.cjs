@@ -242,6 +242,11 @@ async function runManager({ args, selection, qualificationReport, env = process.
       const result = await checkReadiness(env);
       if (result?.inventory_ready !== true || !Number.isSafeInteger(result.public_dogs) ||
           result.public_dogs !== qualificationReport.reconciliation?.baseline) fail("expansion_not_ready");
+      if (qualificationReport.reconciliation?.pathway === "small_uncovered_state") {
+        const org = selectedForMutation(selection, args)[0];
+        if (!org || result.public_dogs_by_state?.[org.state] !== 0 || result.unresolved_public_placements !== 0)
+          fail("small_source_state_coverage_changed");
+      }
       // I/O may cross the authorization or selection deadline.
       validateOperation({ args, selection, qualificationReport, env, now });
     }
