@@ -38,6 +38,7 @@ create unique index if not exists expansion_observation_windows_one_active_sourc
   where status = 'active';
 
 alter table public.expansion_observation_windows enable row level security;
+revoke all on public.expansion_observation_windows from public;
 revoke all on public.expansion_observation_windows from anon, authenticated;
 grant all on public.expansion_observation_windows to service_role;
 
@@ -77,6 +78,10 @@ begin
     raise exception 'private_observation_window_exceeds_selection_freshness';
   end if;
 
+  -- Serialize admission so concurrent registrations cannot exceed capacity.
+  lock table public.expansion_observation_windows in share row exclusive mode;
+  update public.expansion_observation_windows set status='expired', updated_at=clock_timestamp()
+    where status='active' and expires_at <= clock_timestamp();
   select count(*) into active_count
     from public.expansion_observation_windows
    where status = 'active' and expires_at > clock_timestamp();
@@ -119,3 +124,49 @@ revoke all on function public.stage_private_expansion_observation_window(
 grant execute on function public.stage_private_expansion_observation_window(
   uuid, text, uuid, text, text, text, timestamptz, integer, timestamptz
 ) to service_role;
+
+-- Claim the exact planned attempt and start its run in the same transaction.
+-- Concurrent callers must present the same version, so only one can win.
+create or replace function public.claim_private_expansion_observation(
+  p_window_id uuid, p_attempts integer, p_source_id uuid, p_external_org_id text,
+  p_shelter_id uuid, p_authorization_fingerprint text, p_selection_fingerprint text
+) returns uuid language plpgsql security invoker set search_path = public as $$
+declare
+  started timestamptz;
+  run_id uuid;
+begin
+  perform 1 from public.expansion_observation_windows
+    where id = p_window_id and source_id = p_source_id and external_org_id = p_external_org_id
+      and shelter_id = p_shelter_id and status = 'active' and attempts = p_attempts and attempts < 4
+      and authorization_fingerprint = p_authorization_fingerprint
+      and selection_fingerprint = p_selection_fingerprint
+    for update;
+  if not found then return null; end if;
+
+  perform 1 from public.ingestion_sources
+    where id = p_source_id and source_type = 'rescuegroups' and external_org_id = p_external_org_id
+      and shelter_id = p_shelter_id and enabled and not publication_eligible
+      and disabled_reason = 'Controlled multistate pilot: observing rosters without dog writes'
+      and last_sync_status in ('never','failed','partial','success')
+      and (last_successful_sync_at is null or last_successful_sync_at <= clock_timestamp() - interval '12 hours')
+      and (last_sync_status <> 'success' or last_successful_sync_at is not null)
+    for update;
+  if not found then return null; end if;
+
+  started := date_trunc('milliseconds', clock_timestamp());
+  update public.expansion_observation_windows set attempts = attempts + 1,
+    updated_at = started, status_reason = null
+    where id = p_window_id and selection_generated_at <= started
+      and expires_at > started and expires_at <= selection_generated_at + interval '24 hours';
+  if not found then return null; end if;
+  update public.ingestion_sources set last_sync_status = 'running',
+    last_sync_attempt_at = started, last_error = null where id = p_source_id;
+  insert into public.ingestion_runs(ingestion_source_id, started_at, status)
+    values (p_source_id, started, 'running') returning id into run_id;
+  return run_id;
+end;
+$$;
+revoke all on function public.claim_private_expansion_observation(uuid,integer,uuid,text,uuid,text,text)
+  from public, anon, authenticated;
+grant execute on function public.claim_private_expansion_observation(uuid,integer,uuid,text,uuid,text,text)
+  to service_role;

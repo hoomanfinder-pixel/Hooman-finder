@@ -1229,7 +1229,35 @@ async function loadManagedRescues(configuredRescues, client = supabase) {
   return mergeManagedRescues(configuredRescues, managedRows, shelters);
 }
 
+// Scheduled private work cannot fall through to the ordinary write path
+// even if the registry changed between planning and process startup.
+function bindObservationPlan(rescues, raw, scope) {
+  const plan = JSON.parse(raw);
+  if (!Array.isArray(plan) || !plan.length || plan.length > 2 || plan.length !== rescues.length ||
+      plan.map(item => item.org).join(",") !== scope || new Set(plan.map(item => item.org)).size !== plan.length)
+    throw Error("private_observation_scope_invalid");
+  for (const rescue of rescues) {
+    const item = plan.find(entry => entry.org === String(rescue.rescueGroupsOrgId));
+    const window = rescue.privateObservationWindow;
+    if (!item || !window || window.id !== item.id || window.attempts !== item.attempts ||
+        !Number.isSafeInteger(item.attempts) || item.attempts < 0 || item.attempts >= 4 ||
+        !rescue.enabled || rescue.publicationEligible !== false || rescue.ingestionSourceState.publication_eligible !== false ||
+        rescue.disabledReason !== STAGED_OBSERVATION_MARKER)
+      throw Error("private_observation_plan_changed");
+  }
+}
+
 async function startIngestionRun(rescue) {
+  if (rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+    const w = rescue.privateObservationWindow;
+    const { data, error } = await supabase.rpc("claim_private_expansion_observation", {
+      p_window_id:w.id, p_attempts:w.attempts, p_source_id:rescue.ingestionSourceId,
+      p_external_org_id:String(rescue.rescueGroupsOrgId), p_shelter_id:rescue.supabaseShelterId,
+      p_authorization_fingerprint:w.authorization_fingerprint, p_selection_fingerprint:w.selection_fingerprint,
+    });
+    if (error || !data) throw Error("private_observation_claim_rejected");
+    return data;
+  }
   const now = new Date().toISOString();
   const { error: sourceError } = await supabase
     .from("ingestion_sources")
@@ -1262,7 +1290,7 @@ async function finishIngestionRun(rescue, runId, outcome) {
     stale_marked_count: Number(outcome.staleResult?.staleMarked || 0),
     failed_count: failed,
     error_summary: errorSummary,
-    roster_fingerprint: outcome.roster?.rosterFingerprint || outcome.error?.roster?.rosterFingerprint || null,
+    ...(outcome.roster?.rosterFingerprint ? { roster_fingerprint: outcome.roster.rosterFingerprint } : {}),
   };
   const { error: runError } = await supabase.from("ingestion_runs").update(runUpdate).eq("id", runId);
   if (runError) console.error(`Could not finalize ingestion run ${runId}: ${runError.message}`);
@@ -1547,6 +1575,16 @@ async function main() {
     }
     managedRescues = managedRescues.filter((source) => requestedIds.has(String(source.rescueGroupsOrgId)));
   }
+  const { RG_PRIVATE_OBSERVATION_PLAN: plan, RG_PRIVATE_OBSERVATION_ORG_IDS: scope } = process.env;
+  if (plan !== undefined || scope !== undefined) {
+    if (!plan || !scope || orgIdsArgument !== "--org-ids=" + scope) throw Error("private_observation_scope_invalid");
+    bindObservationPlan(managedRescues, plan, scope);
+  } else {
+    // Only the bounded scheduler may consume a managed observation window.
+    for (const source of managedRescues) {
+      if (source.disabledReason === STAGED_OBSERVATION_MARKER) source.privateObservationWindow = null;
+    }
+  }
   const enabledCount = managedRescues.filter((rescue) => rescue.enabled !== false).length;
   console.log(`Enabled rescues: ${enabledCount}; disabled: ${managedRescues.length - enabledCount}`);
 
@@ -1605,6 +1643,7 @@ module.exports = {
   markMissingDogsUnavailableForRescue,
   mergeManagedRescues,
   privateObservationDeferral,
+  bindObservationPlan,
   loadManagedRescues,
   syncConfiguredRescues,
   sourceOutcome,

@@ -1,0 +1,29 @@
+name: Private observation database rehearsal
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/private-observation-rehearsal.yml
+      - supabase/tests/private_observations.sql
+      - supabase/migrations/*private_expansion_observation*.sql
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rehearse twice on an isolated PostgreSQL cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          export PGHOST="$(mktemp -d)" PGDATABASE=postgres
+          initdb -D "$PGHOST/db" --auth-local=trust --auth-host=reject
+          pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -c listen_addresses=''" -w start
+          trap 'pg_ctl -D "$PGHOST/db" -m fast -w stop' EXIT
+          ids=$(grep -Eo "'[a-f0-9-]{36}'" supabase/migrations/20260916000000_add_phase1_ingestion_foundation.sql | sort -u | paste -sd, -)
+          psql -X -v shelter_ids="$ids" -f supabase/tests/private_observations.sql

@@ -327,8 +327,17 @@ function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public
       disabled_reason:"Controlled multistate pilot: observing rosters without dog writes"});
     return {data:"11111111-1111-4111-8111-111111111111",error:null};
   }};
-  const advance = mode => manager.runManager({ selection, qualificationReport:qualification, now, env, checkReadiness, createDbClient:()=>client,
-    args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) });
+  // Staging precedes both observations. Only promotion receives reconciliation evidence.
+  const stageSelection = structuredClone(selection);
+  for (const key of ["generated_at","source_report_generated_at","coverage_report_generated_at"])
+    stageSelection[key] = stamp(5*60000);
+  const advance = mode => {
+    const staging = mode === "stage-cohort" && qualification.reconciliation;
+    return manager.runManager({ selection:staging ? stageSelection : selection,
+      qualificationReport:staging ? { ...qualification, reconciliation:undefined, pilot_signature:undefined,
+        selection_generated_at:stageSelection.generated_at, selection_fingerprint:stageSelection.generated_at+":"+id } : qualification,
+      now, env, checkReadiness, createDbClient:()=>client,
+    args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) }); };
   return { row, run, qualification, env, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
     now, selection, first, observationWindows, race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
 }
@@ -539,4 +548,21 @@ test("pilot location data is state-only and an all-withheld refresh remains part
   assert.equal(f.calls[0][0].source_location_state,"GA");
   assert.equal(f.calls[0][0].source_location_latitude,undefined);
   assert.doesNotMatch(JSON.stringify(f.calls),/restricted/);
+});
+
+test("a private plan refuses a promotion, swapped window, stale attempt, or unrelated org before provider I/O",async()=>{
+  const {bindObservationPlan}=require("../sync-rescuegroups-dogs.cjs");
+  const {options}=await authorizedPrivateSyncFixture();
+  const rescue=options.rescues[0];
+  rescue.privateObservationWindow.attempts=0;
+  const plan=JSON.stringify([{id:"window",org:"1001",attempts:0}]);
+  bindObservationPlan([rescue],plan,"1001");
+  for (const change of [
+    r=>{r.publicationEligible=true;},r=>{r.ingestionSourceState.publication_eligible=true;},
+    r=>{r.privateObservationWindow.id="other";},r=>{r.privateObservationWindow.attempts=1;},
+    r=>{r.rescueGroupsOrgId="1234";},r=>{r.disabledReason="";},
+  ]) {
+    const changed=structuredClone(rescue); change(changed);
+    assert.throws(()=>bindObservationPlan([changed],plan,"1001"),/plan_changed/);
+  }
 });

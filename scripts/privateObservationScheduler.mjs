@@ -88,7 +88,7 @@ export function planObservation({ window, source, runs = [], policy, now = Date.
   const status = (kind, reason) => ({ action: kind, reason });
   if (window.status !== "active") return status("skip", "window_not_active");
   const expiresAt = Date.parse(window.expires_at), selectedAt = Date.parse(window.selection_generated_at);
-  if (!Number.isFinite(expiresAt) || !Number.isFinite(selectedAt) || expiresAt <= selectedAt)
+  if (!Number.isFinite(expiresAt) || !Number.isFinite(selectedAt) || selectedAt > now || expiresAt > selectedAt + OBSERVATION_DAY_MS || expiresAt <= selectedAt)
     return status("revoke", "window_time_invalid");
   if (now >= expiresAt) return status("expire", "observation_window_expired");
   if (!source || source.id !== window.source_id || String(source.external_org_id) !== String(window.external_org_id) ||
@@ -103,15 +103,18 @@ export function planObservation({ window, source, runs = [], policy, now = Date.
   }
   if (!Number.isSafeInteger(window.attempts) || window.attempts < 0 || window.attempts > MAX_OBSERVATION_ATTEMPTS)
     return status("revoke", "observation_attempt_count_invalid");
-  if (source.last_sync_status === "running" || runs.some(run => run.status === "running"))
+  if (source.last_sync_status === "running" || runs.some(run => run.status === "running" && Date.parse(run.started_at) >= selectedAt))
     return status("defer", "observation_already_running");
   const ordered = [...runs].filter(run => Date.parse(run.started_at) >= selectedAt)
     .sort((a,b) => Date.parse(a.started_at) - Date.parse(b.started_at));
   const last = ordered.at(-1);
+  if (ordered.some(run => [run.inserted_count, run.updated_count, run.stale_marked_count].some(n => n !== 0)))
+    return status("expire", "nonzero_or_unknown_writes");
+  if (last && !(Date.parse(last.started_at) < Date.parse(last.finished_at) && Date.parse(last.finished_at) <= now))
+    return status("revoke", "invalid_run_time");
   if (last && Date.parse(last.started_at) === Date.parse(source.last_sync_attempt_at) &&
       last.status === "success" && Date.parse(last.finished_at) !== Date.parse(source.last_successful_sync_at))
     return status("revoke", "latest_observation_timestamp_mismatch");
-  if (last && !last.finished_at) return status("defer", "latest_observation_not_finished");
   const tail = ordered.slice(-2);
   if (tail.length === 2 && tail.every(run => completeRun(run, window.selected_dog_count))) {
     const selection = { generated_at: window.selection_generated_at,
@@ -136,8 +139,8 @@ export function planObservation({ window, source, runs = [], policy, now = Date.
   }
   if (now < dueAt) return { action: "defer", reason: "observation_interval_pending", due_at: new Date(dueAt).toISOString() };
   const remaining = expiresAt - now;
-  const needed = (successes.length ? 0 : MINIMUM_MINUTES * 60_000) +
-    OBSERVATION_SCHEDULE_INTERVAL_MS + OBSERVATION_SYNC_SLACK_MS;
+  const needed = (last && completeRun(last, window.selected_dog_count)
+    ? 0 : MINIMUM_MINUTES * 60_000 + OBSERVATION_SCHEDULE_INTERVAL_MS) + OBSERVATION_SYNC_SLACK_MS;
   if (remaining <= needed) return status("expire", "insufficient_time_for_complete_observation_pair");
   return { action: "run", reason: "complete_zero_write_observation_due", org_id: window.external_org_id };
 }
@@ -149,7 +152,7 @@ export function requestBudgetForWindows(count) {
 }
 
 export async function prepareScheduledObservations({ env = process.env, now = Date.now(), createDbClient = createClient } = {}) {
-  if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.RESCUEGROUPS_API_KEY ||
+  if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY ||
       !env.RG_PILOT_PUBLIC_POLICY) fail("private_observation_configuration_missing");
   let policy;
   try { policy = JSON.parse(env.RG_PILOT_PUBLIC_POLICY); } catch { fail("private_observation_policy_invalid"); }
@@ -160,7 +163,7 @@ export async function prepareScheduledObservations({ env = process.env, now = Da
     .eq("status","active").order("expires_at",{ascending:true}).limit(MAX_ACTIVE_OBSERVATION_WINDOWS+1);
   if(windowError) fail("observation_window_read_failed");
   if((windows||[]).length>MAX_ACTIVE_OBSERVATION_WINDOWS) fail("observation_window_capacity_exceeded");
-  const due=[];
+  const due=[], plan=[];
   for(const window of windows||[]) {
     const {data:sourceRows,error:sourceError}=await client.from("ingestion_sources")
       .select("id,external_org_id,shelter_id,enabled,publication_eligible,last_sync_status,last_sync_attempt_at,last_successful_sync_at,disabled_reason,shelters(state)")
@@ -175,23 +178,21 @@ export async function prepareScheduledObservations({ env = process.env, now = Da
     if(["complete","expire","revoke"].includes(action.action)) {
       const status=action.action==="complete"?"observations_complete":action.action==="expire"?"expired":"revoked";
       const {data,error}=await client.from("expansion_observation_windows").update({status,status_reason:action.reason,
-        updated_at:new Date(now).toISOString()}).eq("id",window.id).eq("status","active").select("id").maybeSingle();
+        updated_at:new Date(now).toISOString()}).eq("id",window.id).eq("attempts",window.attempts).eq("status","active").select("id").maybeSingle();
       if(error) fail("observation_window_transition_failed");
       if(data?.id!==window.id) fail("observation_window_transition_raced");
       continue;
     }
     if(action.action!=="run") continue;
-    const {data,error}=await client.from("expansion_observation_windows").update({attempts:window.attempts+1,
-      status_reason:null,updated_at:new Date(now).toISOString()}).eq("id",window.id).eq("status","active")
-      .eq("attempts",window.attempts).select("id").maybeSingle();
-    if(error) fail("observation_attempt_claim_failed");
-    if(data?.id!==window.id) continue;
+    // Planning never consumes an attempt. The database claims the exact
+    // window version and starts the run together just before provider I/O.
+    plan.push({ id:window.id, attempts:window.attempts, org:String(window.external_org_id) });
     due.push(String(window.external_org_id));
   }
   if(due.length>MAX_ACTIVE_OBSERVATION_WINDOWS || due.some(id=>!/^\d{1,12}$/.test(id)))
     fail("private_observation_scope_invalid");
-  if(due.length && due.length*5>20) fail("private_observation_request_budget_exceeded");
-  return {orgIds:due,windowsProcessed:(windows||[]).length,maximumProviderRequests:due.length*5};
+  if(due.length && due.length*5>MAX_ACTIVE_OBSERVATION_WINDOWS*5) fail("private_observation_request_budget_exceeded");
+  return {orgIds:due,plan,windowsProcessed:(windows||[]).length,maximumProviderRequests:due.length*5};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -199,6 +200,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if(process.argv.length>3) fail("invalid_arguments");
   if(envFile) Object.assign(process.env,dotenv.parse(fs.readFileSync(path.resolve(envFile))));
   const result=await prepareScheduledObservations();
-  if(process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,`org_ids=${result.orgIds.join(",")}\n`);
-  console.log(JSON.stringify({...result,orgIds:result.orgIds.length?result.orgIds:["none"]}));
+  if(process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,`org_ids=${result.orgIds.join(",")}\nplan=${JSON.stringify(result.plan)}\n`);
+  console.log(JSON.stringify({windows:result.windowsProcessed,due:result.orgIds.length,maximumProviderRequests:result.maximumProviderRequests}));
 }

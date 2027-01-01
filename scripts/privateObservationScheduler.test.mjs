@@ -110,7 +110,7 @@ test("partial, failed, or nonzero-write observations cannot complete the pair",(
     policy:f.policy,now:f.now+2*3600000}).action,"expire");
 });
 
-function schedulerClient(f, claimWins=true) {
+function schedulerClient(f) {
   const updates=[];
   const windowId=f.window.id||"window-1";
   const client={from(table){
@@ -119,7 +119,7 @@ function schedulerClient(f, claimWins=true) {
       select(){return query;}, order(){return query;}, limit(){return query;},
       eq(field,value){state.filters.push([field,value]);return query;},
       update(value){state.update=value;updates.push({table,value});return query;},
-      maybeSingle(){return Promise.resolve({data:claimWins?{id:windowId}:null,error:null});},
+      maybeSingle(){return Promise.resolve({data:{id:windowId},error:null});},
       then(resolve,reject){
         let data=[];
         if(table==="expansion_observation_windows") data=[{...f.window,id:windowId}];
@@ -132,16 +132,14 @@ function schedulerClient(f, claimWins=true) {
   return {client,updates};
 }
 
-test("scheduled observation claiming is compare-and-set and skips a window when another run wins",async()=>{
+test("planning binds the version and source without spending an attempt before atomic startup",async()=>{
   const f=fixture();
   const env={VITE_SUPABASE_URL:"https://db.example",SUPABASE_SERVICE_ROLE_KEY:"synthetic-service-key",
-    RESCUEGROUPS_API_KEY:"synthetic-provider-key",RG_PILOT_PUBLIC_POLICY:JSON.stringify(f.policy)};
-  const winner=schedulerClient(f,true);
-  const accepted=await prepareScheduledObservations({env,now:f.now,createDbClient:()=>winner.client});
-  assert.deepEqual(accepted.orgIds,[f.id]);
-  assert.equal(winner.updates.length,1);
-  assert.equal(winner.updates[0].value.attempts,1);
-  const loser=schedulerClient(f,false);
-  const skipped=await prepareScheduledObservations({env,now:f.now,createDbClient:()=>loser.client});
-  assert.deepEqual(skipped.orgIds,[]);
+    RG_PILOT_PUBLIC_POLICY:JSON.stringify(f.policy)};
+  const mock=schedulerClient(f);
+  const result=await prepareScheduledObservations({env,now:f.now,createDbClient:()=>mock.client});
+  assert.deepEqual(result.orgIds,[f.id]);
+  assert.deepEqual(result.plan,[{id:"window-1",org:f.id,attempts:0}]);
+  assert.equal(mock.updates.length,0);
+  assert.equal(result.maximumProviderRequests,5);
 });

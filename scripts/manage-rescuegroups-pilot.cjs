@@ -176,7 +176,7 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
   const byId = new Map(status.map(row => [String(row.external_org_id), row]));
   if (status.length !== organizations.length || byId.size !== status.length) fail("source_not_registered");
   const staging = mode === "stage-cohort";
-  const windowedStage = staging && !qualification.reconciliation;
+  if (staging && qualification.reconciliation) fail("fresh_staging_evidence_required");
   // Preflight every source before changing the first. A concurrent disable must win.
   for (const org of organizations) {
     const row = byId.get(String(org.org_id));
@@ -191,7 +191,7 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
     }
   }
   for (const row of status) {
-    if (windowedStage) {
+    if (staging) {
       let policy;
       try { policy = JSON.parse(env.RG_PILOT_PUBLIC_POLICY || ""); } catch { fail("pilot_policy_required"); }
       const { createObservationWindow } = await import("./privateObservationScheduler.mjs");
@@ -211,16 +211,14 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
       if (error || typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) fail("private_observation_window_stage_failed");
       continue;
     }
-    const update = staging
-      ? { enabled: true, publication_eligible: false, last_sync_status: "never", disabled_reason: STAGING_REASON }
-      : { publication_eligible: true, disabled_reason: PILOT_MARKER };
+    const update = { publication_eligible: true, disabled_reason: PILOT_MARKER };
     let query = client.from("ingestion_sources").update(update).eq("id", row.id)
       .eq("source_type", "rescuegroups").eq("external_org_id", row.external_org_id)
       .eq("shelter_id", row.shelter_id).eq("display_name", row.display_name)
       .eq("enabled", row.enabled).eq("publication_eligible", false)
       .eq("last_sync_status", row.last_sync_status).eq("disabled_reason", row.disabled_reason);
     for (const field of ["last_sync_attempt_at", "last_successful_sync_at"]) {
-      query = staging ? query.is(field, null) : query.eq(field, row[field]);
+      query = query.eq(field, row[field]);
     }
     const { data, error } = await query.select("id").single();
     if (error || data?.id !== row.id) fail("pilot_transition_failed_check_cohort_status");
