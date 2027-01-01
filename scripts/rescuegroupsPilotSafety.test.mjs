@@ -295,6 +295,7 @@ function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public
     RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS:"stage-cohort,enable-cohort", RG_SOURCE_CHANGE_AUTHORIZED_ORG_IDS:id,
     RESCUEGROUPS_API_KEY:"test-provider", RG_PILOT_PUBLIC_POLICY:grantFixture(now,id) };
   const first={...run,started_at:stamp(12*3600000+20000),finished_at:stamp(12*3600000+10000)};
+  const observationWindows=[];
   qualification.reconciliation = { baseline:888, previous:40, current:39, retained:39, minimum_minutes:720,
     ...impactEvidence(39, 39, 28, false, {suitable:69,strong:27,underserved:22}, "standard"),
     source:row.id, shelter:row.shelter_id, started:now-500, expires:now+5000, runs:[{...run},first] };
@@ -320,11 +321,25 @@ function pilotFixture(checkReadiness = async () => ({inventory_ready:true,public
         return {data:{...target}};
       },
     };
+  }, rpc(name,args){
+    observationWindows.push({name,args});
+    Object.assign(row,{enabled:true,publication_eligible:false,last_sync_status:"never",
+      disabled_reason:"Controlled multistate pilot: observing rosters without dog writes"});
+    return {data:"11111111-1111-4111-8111-111111111111",error:null};
   }};
-  const advance = mode => manager.runManager({ selection, qualificationReport:qualification, now, env, checkReadiness, createDbClient:()=>client,
-    args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) });
+  // Staging precedes both observations. Only promotion receives reconciliation evidence.
+  const stageSelection = structuredClone(selection);
+  for (const key of ["generated_at","source_report_generated_at","coverage_report_generated_at"])
+    stageSelection[key] = stamp(5*60000);
+  const advance = mode => {
+    const staging = mode === "stage-cohort" && qualification.reconciliation;
+    return manager.runManager({ selection:staging ? stageSelection : selection,
+      qualificationReport:staging ? { ...qualification, reconciliation:undefined, pilot_signature:undefined,
+        selection_generated_at:stageSelection.generated_at, selection_fingerprint:stageSelection.generated_at+":"+id } : qualification,
+      now, env, checkReadiness, createDbClient:()=>client,
+    args:manager.parseArguments(["node","manage",mode,"--org-ids="+id,"--confirm-production-change="+(mode==="stage-cohort"?"STAGE":"ENABLE")]) }); };
   return { row, run, qualification, env, stage:()=>advance("stage-cohort"), enable:()=>advance("enable-cohort"),
-    selection, first, race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
+    now, selection, first, observationWindows, race:()=>{race=true;}, finish:()=>Object.assign(row,{last_sync_status:"success",last_sync_attempt_at:run.started_at,last_successful_sync_at:run.finished_at}) };
 }
 
 test("a failed production readiness check leaves the pilot private", async () => {
@@ -372,6 +387,25 @@ test("disabled registration must first be staged and observed, then separately a
   await assert.rejects(f.enable(), /unexpected_pilot_state/);
 });
 
+test("a fresh manager staging action atomically stores an expiring private observation window", async () => {
+  const f=pilotFixture();
+  const selectedAt=f.now-5*60000;
+  for(const key of ["generated_at","source_report_generated_at","coverage_report_generated_at"])
+    f.selection[key]=new Date(selectedAt).toISOString();
+  f.qualification.selection_generated_at=f.selection.generated_at;
+  f.qualification.selection_fingerprint=f.selection.generated_at+":"+f.selection.selected[0].org_id;
+  delete f.qualification.reconciliation;
+  delete f.qualification.pilot_signature;
+  await f.stage();
+  assert.equal(f.row.enabled,true);
+  assert.equal(f.row.publication_eligible,false);
+  assert.equal(f.observationWindows.length,1);
+  assert.equal(f.observationWindows[0].name,"stage_private_expansion_observation_window");
+  assert.equal(f.observationWindows[0].args.p_external_org_id,"synthetic-1001");
+  assert.equal(f.observationWindows[0].args.p_selected_dog_count,40);
+  assert.equal(Date.parse(f.observationWindows[0].args.p_expires_at),selectedAt+24*60*60*1000);
+});
+
 test("the impact-based small-source pathway still requires the state to remain uncovered at promotion", async () => {
   const checkReadiness = async () => ({ inventory_ready:true, public_dogs:888, public_dogs_by_state:{ GA:0 }, unresolved_public_placements:0 });
   const f = pilotFixture(checkReadiness);
@@ -417,7 +451,10 @@ test("staging rejects ambiguous scope, stale evidence, changed totals, failed ru
 function syncFixture(publish=false) {
   const org="1001";
   const row={ id:"src", external_org_id:org, display_name:"Fixture", enabled:true, source_type:"rescuegroups",
-    publication_eligible:publish, shelter_id:"shelter", disabled_reason:publish?PILOT_MARKER:"observing" };
+    publication_eligible:publish, shelter_id:"shelter", disabled_reason:publish?PILOT_MARKER:"Controlled multistate pilot: observing rosters without dog writes" };
+  row.private_observation_window={id:"window",source_id:row.id,external_org_id:org,shelter_id:"shelter",
+    status:"active",selection_generated_at:new Date(Date.now()-1000).toISOString(),
+    expires_at:new Date(Date.now()+86400000).toISOString(),selected_dog_count:2,authorization_fingerprint:""};
   const rescues=mergeManagedRescues([], [row], [{id:"shelter",state:"GA"}]);
   const dogs=["101","102"].map(id=>({rescuegroups_id:id, external_id:id, rescuegroups_org_id:org, name:"Scout",
     shelter_name:"Fixture", shelter_website:"https://fixture.example", description:"Active", _sourceLocationStatus:"resolved",
@@ -430,23 +467,33 @@ function syncFixture(publish=false) {
     fetchDogs:async()=>({roster,dogs}), attachShelters:()=>calls.push("attach"), markUnavailable:()=>calls.push("stale"),
     upsert:async rows=>{calls.push(rows);return {inserted:rows.filter(d=>!d._publicationFilterReason).length,updated:0};},
     readIdentities:async()=>[], pilotPolicy:grantFixture(Date.now(),org),
+    providerApiKey:"synthetic-provider-key",
     pilotGet:async url=>({body:url.includes("cdn.")?png:Buffer.from("Adopt Scout "+url.split("/").pop()),
       response:{headers:new Headers({"content-type":url.includes("cdn.")?"image/png":"text/html"})}}) };
   return { options, roster, dogs, calls, summary };
 }
 
-test("private sync records only aggregates and cannot touch a shelter, dog or missing ID", async () => {
+async function authorizedPrivateSyncFixture() {
   const f=syncFixture();
+  const {authorizationFingerprint}=await import("./privateObservationScheduler.mjs");
+  f.options.rescues[0].privateObservationWindow.authorization_fingerprint=
+    authorizationFingerprint(JSON.parse(f.options.pilotPolicy),"1001","GA");
+  return f;
+}
+
+test("private sync records only aggregates and cannot touch a shelter, dog or missing ID", async () => {
+  const f=await authorizedPrivateSyncFixture();
   const result=await syncConfiguredRescues(f.options);
   assert.equal(result.totalUpserted,0);
   assert.equal(result.sourceOutcomes[0].fetched_count,2);
   assert.equal(f.summary[0].upsertResult.filtered,2);
   assert.equal(f.summary[0].staleResult.skipped,true);
+  assert.match(f.summary[0].roster.rosterFingerprint,/^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(result),/Scout|adopt.example/);
   assert.deepEqual(f.calls,[]);
   for (const mutate of [x=>{x.roster.complete=false;},x=>{x.roster.count=0;},x=>{x.dogs.pop();},
     x=>{x.dogs[0].rescuegroups_org_id="other";},x=>{x.options.fetchDogs=async()=>x.dogs;}]) {
-    const bad=syncFixture(); mutate(bad);
+    const bad=await authorizedPrivateSyncFixture(); mutate(bad);
     await assert.rejects(syncConfiguredRescues(bad.options),/refresh failed/);
     assert.deepEqual(bad.calls,[]);
     assert.ok(bad.summary[0].error);
@@ -478,6 +525,16 @@ test("missing or expired permissions and foreign source identities stop writes a
   }
 });
 
+test("private observation fails before provider transport when organization eligibility is missing or expired", async () => {
+  for (const policy of ["", (()=>{const p=JSON.parse(grantFixture(Date.now(),"1001"));delete p.organizations["1001"].eligibility;return JSON.stringify(p);})()]) {
+    const f=await authorizedPrivateSyncFixture(); f.options.pilotPolicy=policy;
+    f.options.fetchDogs=async()=>{throw Error("provider_transport_must_not_start");};
+    await assert.rejects(syncConfiguredRescues(f.options),/refresh failed/);
+    assert.deepEqual(f.calls,[]);
+    assert.equal(f.summary.length,0);
+  }
+});
+
 test("pilot location data is state-only and an all-withheld refresh remains partial", async () => {
   const { buildRequestBody } = require("../sync-rescuegroups-dogs.cjs");
   const f=syncFixture(true);
@@ -491,4 +548,35 @@ test("pilot location data is state-only and an all-withheld refresh remains part
   assert.equal(f.calls[0][0].source_location_state,"GA");
   assert.equal(f.calls[0][0].source_location_latitude,undefined);
   assert.doesNotMatch(JSON.stringify(f.calls),/restricted/);
+});
+
+test("a private plan refuses a promotion, swapped window, stale attempt, or unrelated org before provider I/O",async()=>{
+  const {bindObservationPlan}=require("../sync-rescuegroups-dogs.cjs");
+  const {options}=await authorizedPrivateSyncFixture();
+  const rescue=options.rescues[0];
+  rescue.privateObservationWindow.attempts=0;
+  const plan=JSON.stringify([{id:"window",org:"1001",attempts:0}]);
+  bindObservationPlan([rescue],plan,"1001");
+  for (const change of [
+    r=>{r.publicationEligible=true;},r=>{r.ingestionSourceState.publication_eligible=true;},
+    r=>{r.privateObservationWindow.id="other";},r=>{r.privateObservationWindow.attempts=1;},
+    r=>{r.rescueGroupsOrgId="1234";},r=>{r.disabledReason="";},
+  ]) {
+    const changed=structuredClone(rescue); change(changed);
+    assert.throws(()=>bindObservationPlan([changed],plan,"1001"),/plan_changed/);
+  }
+});
+
+test("ordinary daily sync cannot claim a new private source without a window",async()=>{
+  const {existingDailyObservation}=require("../sync-rescuegroups-dogs.cjs");
+  const {options,calls}=await authorizedPrivateSyncFixture();
+  const rescue=options.rescues[0];
+  rescue.privateObservationWindow=null;
+  rescue.ingestionSourceState.no_window_history=true;
+  const daily={GITHUB_WORKFLOW:"Sync RescueGroups Dogs",GITHUB_REF:"refs/heads/main",GITHUB_REPOSITORY_ID:"1120202596"};
+  assert.equal(existingDailyObservation(rescue,daily),false);
+  options.fetchDogs=()=>assert.fail("unclaimed roster request");
+  const result=await syncConfiguredRescues(options);
+  assert.equal(result.sourceOutcomes[0].status,"deferred");
+  assert.deepEqual(calls,[]);
 });

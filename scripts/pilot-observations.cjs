@@ -36,7 +36,7 @@ function checkObservations(runs, source, selection, minutes, started) {
 
 async function checkStaging(db, source, selection, minutes, started) {
   const { data, error } = await db.from("ingestion_runs")
-    .select("started_at,finished_at,status,fetched_count,filtered_count,failed_count,inserted_count,updated_count,stale_marked_count")
+    .select("started_at,finished_at,status,fetched_count,filtered_count,failed_count,inserted_count,updated_count,stale_marked_count,roster_fingerprint")
     .eq("ingestion_source_id", source.id).order("started_at", { ascending: false }).limit(2);
   if (error) fail("observation_read_failed");
   return checkObservations(data, source, selection, minutes, started);
