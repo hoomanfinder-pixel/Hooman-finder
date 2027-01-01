@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const fail = code => { throw Error(code); };
 
-function privatePath(file) {
+export function privatePath(file) {
   const target = assertPrivateOutput(file, root);
   if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) fail("unsafe_path");
   let ancestor = target;

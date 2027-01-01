@@ -1,0 +1,128 @@
+{
+  "as_of": "2027-01-01T19:52:16.639Z",
+  "total": 100,
+  "passed": 1,
+  "blocked": 11,
+  "states": {
+    "MO": {
+      "leads": 8,
+      "unassessed": 8
+    },
+    "AL": {
+      "leads": 6,
+      "unassessed": 3
+    },
+    "KS": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "NY": {
+      "leads": 7,
+      "unassessed": 4
+    },
+    "TN": {
+      "leads": 4,
+      "unassessed": 3
+    },
+    "ME": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "GA": {
+      "leads": 5,
+      "unassessed": 4
+    },
+    "WA": {
+      "leads": 3,
+      "unassessed": 3
+    },
+    "LA": {
+      "leads": 4,
+      "unassessed": 4
+    },
+    "SC": {
+      "leads": 3,
+      "unassessed": 3
+    },
+    "MD": {
+      "leads": 7,
+      "unassessed": 7
+    },
+    "MS": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "OR": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "IN": {
+      "leads": 4,
+      "unassessed": 3
+    },
+    "NM": {
+      "leads": 3,
+      "unassessed": 3
+    },
+    "MA": {
+      "leads": 3,
+      "unassessed": 2
+    },
+    "CO": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "MT": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "AK": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "OH": {
+      "leads": 12,
+      "unassessed": 11
+    },
+    "ND": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "KY": {
+      "leads": 4,
+      "unassessed": 4
+    },
+    "DE": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "AR": {
+      "leads": 5,
+      "unassessed": 5
+    },
+    "NV": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "WV": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "WY": {
+      "leads": 1,
+      "unassessed": 1
+    },
+    "NE": {
+      "leads": 2,
+      "unassessed": 2
+    },
+    "WI": {
+      "leads": 2,
+      "unassessed": 1
+    },
+    "CT": {
+      "leads": 1,
+      "unassessed": 1
+    }
+  }
+}

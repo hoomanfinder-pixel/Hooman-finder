@@ -6,6 +6,7 @@ import path from "node:path";
 import { inventoryBriefing, buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
 import { verifyOperationsArtifactProvenance } from "./operationsArtifactProvenance.mjs";
 
+import { prioritize, expansionLines, progressLines, privateProgress, usageLines } from "./expansionPriorities.mjs";
 import { qualityLines } from "./nationwideCoverageReport.mjs";
 const args = Object.fromEntries(process.argv.slice(2).map((argument) => {
   const match = argument.match(/^--([a-z-]+)=(.*)$/);
@@ -87,6 +88,7 @@ async function dailyReport() {
   const sync = verified("sync", artifacts.sync?.run_id) &&
     artifacts.sync.repository === process.env.GITHUB_REPOSITORY &&
     artifacts.sync.head_sha === meta.sync.head_sha && artifacts.sync.run_attempt === meta.sync.run_attempt ? artifacts.sync : null;
+  report.private_refresh = privateProgress(sync);
   const retries=[];
   let readError;
   const snapshot = await readPublic(process.env, recoveringRead(fetch,retries),
@@ -110,7 +112,19 @@ if (mode === "weekly" && args.inventory) {
 }
 const quality = mode === "weekly" && report.systems.matching_coverage.status === "verified"
   ? qualityLines(artifacts.coverage) : [];
-const summary = [renderOperationsSummary(report),...quality].join("\n");
+const expansion = [];
+if (quality.length) {
+  const seed = JSON.parse(fs.readFileSync(new URL("./nationalLeadTotals.json", import.meta.url), "utf8"));
+  const priorities = prioritize(seed, artifacts.coverage);
+  report.expansion = {historical_screen:seed, priorities};
+  expansion.push(...expansionLines(seed, priorities));
+}
+if (mode==="weekly") {
+  report.scheduler_usage = readJson(args.usage);
+  expansion.push(...usageLines(report.scheduler_usage));
+}
+const progress = mode==="daily" || report.daily_report_status==="current" ? progressLines(report.private_refresh) : [];
+const summary = [renderOperationsSummary(report),...progress,...expansion,...quality].join("\n");
 const output = path.resolve(args.output || "operations-output");
 fs.mkdirSync(output, { recursive: true });
 writePrivateJson(path.join(output, "state.json"), report.state);
