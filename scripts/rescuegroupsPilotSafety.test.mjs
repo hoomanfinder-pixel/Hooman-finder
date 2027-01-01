@@ -566,3 +566,17 @@ test("a private plan refuses a promotion, swapped window, stale attempt, or unre
     assert.throws(()=>bindObservationPlan([changed],plan,"1001"),/plan_changed/);
   }
 });
+
+test("ordinary daily sync cannot claim a new private source without a window",async()=>{
+  const {existingDailyObservation}=require("../sync-rescuegroups-dogs.cjs");
+  const {options,calls}=await authorizedPrivateSyncFixture();
+  const rescue=options.rescues[0];
+  rescue.privateObservationWindow=null;
+  rescue.ingestionSourceState.no_window_history=true;
+  const daily={GITHUB_WORKFLOW:"Sync RescueGroups Dogs",GITHUB_REF:"refs/heads/main",GITHUB_REPOSITORY_ID:"1120202596"};
+  assert.equal(existingDailyObservation(rescue,daily),false);
+  options.fetchDogs=()=>assert.fail("unclaimed roster request");
+  const result=await syncConfiguredRescues(options);
+  assert.equal(result.sourceOutcomes[0].status,"deferred");
+  assert.deepEqual(calls,[]);
+});

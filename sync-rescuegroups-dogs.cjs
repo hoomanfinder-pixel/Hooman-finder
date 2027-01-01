@@ -1,6 +1,7 @@
 // sync-rescuegroups-dogs.cjs
 
 const fs = require("node:fs/promises");
+const { createHash } = require("node:crypto");
 
 console.log("SYNC FILE STARTED");
 
@@ -1208,12 +1209,16 @@ async function loadManagedRescues(configuredRescues, client = supabase) {
     .eq("source_type", "rescuegroups");
   if (error) throw new Error(`Could not load ingestion source controls: ${error.message}`);
 
-  const { data: windows, error: windowError } = await client.from("expansion_observation_windows")
+  const privateIds = (data || []).filter(row => row.enabled && !row.publication_eligible).map(row => row.id);
+  const { data: windows, error: windowError } = !privateIds.length ? {data:[]} : await client.from("expansion_observation_windows")
     .select("id,source_id,external_org_id,shelter_id,selection_fingerprint,authorization_fingerprint,selection_generated_at,selected_dog_count,expires_at,attempts,status")
-    .eq("status", "active");
+    .in("source_id", privateIds);
   if (windowError) console.error("Private observation window data unavailable; staged private sources will be deferred.");
   const windowsBySource = new Map((windowError ? [] : windows || []).map(window => [String(window.source_id), window]));
-  const managedRows = (data || []).map(row => ({...row,private_observation_window:windowsBySource.get(String(row.id)) || null}));
+  const managedRows = (data || []).map(row => ({ ...row,
+    private_observation_window:windowsBySource.get(String(row.id)) || null,
+    no_window_history:!windowError && Array.isArray(windows) && !windowsBySource.has(String(row.id)),
+  }));
 
   const shelterIds = [...new Set(managedRows.map((row) => row.shelter_id).filter(Boolean))];
   let shelters = [];
@@ -1247,8 +1252,21 @@ function bindObservationPlan(rescues, raw, scope) {
   }
 }
 
+// Retain the existing daily, aggregate-only observation for the one private
+// source already operating before windows existed. No new source or scheduler
+// can use this path. Any window history, including revocation, rules it out.
+function existingDailyObservation(rescue, env = process.env) {
+  const row = rescue.ingestionSourceState;
+  return env.GITHUB_WORKFLOW === "Sync RescueGroups Dogs" && env.GITHUB_REF === "refs/heads/main" &&
+    env.GITHUB_REPOSITORY_ID === "1120202596" && !env.RG_PRIVATE_OBSERVATION_PLAN &&
+    row?.no_window_history === true && row.enabled === true && row.publication_eligible === false &&
+    row.disabled_reason === STAGED_OBSERVATION_MARKER && !rescue.privateObservationWindow &&
+    createHash("sha256").update(JSON.stringify([row.id,row.external_org_id,row.shelter_id])).digest("hex") ===
+      "9dadc8a8d91525ac6b8f6116ea1b4bd1742f2ca9436e40c2ed68212181c0a7e1";
+}
+
 async function startIngestionRun(rescue) {
-  if (rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+  if (rescue.disabledReason === STAGED_OBSERVATION_MARKER && !existingDailyObservation(rescue)) {
     const w = rescue.privateObservationWindow;
     const { data, error } = await supabase.rpc("claim_private_expansion_observation", {
       p_window_id:w.id, p_attempts:w.attempts, p_source_id:rescue.ingestionSourceId,
@@ -1357,8 +1375,9 @@ async function syncConfiguredRescues({
 
       const observing = observationOnly(rescue);
       const pilot = !observing && rescue.disabledReason === PILOT_MARKER;
+      const windowed = observing && rescue.disabledReason === STAGED_OBSERVATION_MARKER && !existingDailyObservation(rescue);
       let observationGrant = null;
-      if (observing && rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+      if (windowed) {
         const window = rescue.privateObservationWindow;
         const selectedAt = Date.parse(window?.selection_generated_at || "");
         const expiresAt = Date.parse(window?.expires_at || "");
@@ -1403,7 +1422,7 @@ async function syncConfiguredRescues({
                   String(dog.rescuegroups_org_id) !== String(rescue.rescueGroupsOrgId))) {
               throw new Error("Unverified pilot roster");
             }
-            if (observing && rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+            if (windowed) {
               if (!observationGrant || rescue.disabledReason !== STAGED_OBSERVATION_MARKER)
                 throw Error("private_observation_authorization_invalid");
               roster.rosterFingerprint = rosterFingerprint(providerApiKey,
@@ -1644,6 +1663,7 @@ module.exports = {
   mergeManagedRescues,
   privateObservationDeferral,
   bindObservationPlan,
+  existingDailyObservation,
   loadManagedRescues,
   syncConfiguredRescues,
   sourceOutcome,
