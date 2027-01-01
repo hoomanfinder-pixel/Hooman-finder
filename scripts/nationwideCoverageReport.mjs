@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { computeRankedMatches, MATCH_WEIGHTS } from "../src/lib/matchingLogic.js";
+import { computeRankedMatches, matchTierFromActivePct, MATCH_WEIGHTS } from "../src/lib/matchingLogic.js";
 import { ALL_QUESTIONS } from "../src/lib/quizQuestions.js";
 import { filterDogItems } from "../src/lib/dogListFilters.js";
 import { buildRealisticMatchProfiles } from "./realistic-match-profiles.mjs";
@@ -258,16 +258,91 @@ function summarizeGeography(dogs, candidateRows, states, referenceTime) {
   };
 }
 
-function enrichStateScenarios(geography, dogs, profiles) {
+// One aggregate outcome per synthetic profile in the pinned profile order.
+export function scenarioOutcome(state, rows, dogs) {
+  if (rows.length>dogs || rows.some(row =>
+    normalizedState(row.dog?.placement_state)!==state ||
+    (row.scorePct===null ? (row.breakdown?.emptyReason!=="no_dog_evidence" ||
+      row.breakdown.evidenceCoveredWeight!==0 || row.breakdown.enoughQuizInfo!==false ||
+      !["Potential fit","Limited information","Quiz needed"].includes(row.breakdown.tierLabel)) :
+      !Number.isFinite(row.scorePct) || row.scorePct<0 || row.scorePct>100 ||
+    matchTierFromActivePct(row.scorePct,{limitedInformation:row.breakdown?.limitedInformation===true}).label !== row.breakdown?.tierLabel)))
+    return "X";
+  if (!dogs) return "E";
+  if (!rows.length) return "N";
+  if (rows.some(isProductionStrongTier)) return "S";
+  if (rows.some(r=>r.breakdown.tierLabel==="Good potential fit")) return "G";
+  return rows.every(r=>r.scorePct===null || r.breakdown.limitedInformation===true) ? "L" : "W";
+}
+
+export function diagnoseScenarios(matrix, profiles) {
+  const counts={E:0,N:0,L:0,W:0,G:0,S:0,X:0};
+  const gaps=new Map();
+  for(const state of US_STATE_CODES) {
+    const codes=matrix[state];
+    if(typeof codes!=="string" || codes.length!==profiles.length || /[^ENLWGSX]/.test(codes))
+      throw Error("invalid_scenario_matrix");
+    for(const [i,code] of [...codes].entries()) {
+      counts[code]++;
+      if(!"NLWG".includes(code)) continue;
+      const label=profiles[i].archetype;
+      if (!gaps.has(label)) gaps.set(label,{scenario:label,no_eligible:0,limited:0,weak:0,good_only:0});
+      gaps.get(label)[{N:"no_eligible",L:"limited",W:"weak",G:"good_only"}[code]]++;
+    }
+  }
+  const priority=x=>x.no_eligible+x.weak+x.limited;
+  return {matrix,counts,priorities:[...gaps.values()].sort((a,b)=>priority(b)-priority(a) ||
+    b.good_only-a.good_only || a.scenario.localeCompare(b.scenario)).slice(0,5)};
+}
+
+function recurringScenarios(current, previous) {
+  const a=current.realistic_matching.diagnostics?.matrix;
+  const b=previous.realistic_matching.diagnostics?.matrix;
+  const profiles=buildRealisticMatchProfiles();
+  if(!a || !b) return null;
+  try { diagnoseScenarios(a,profiles); diagnoseScenarios(b,profiles); } catch { return null; }
+  const totals={empty:0,no_eligible:0,limited:0,weak:0,good_only:0};
+  const groups=new Map();
+  for(const state of US_STATE_CODES) for(const [i,code] of [...a[state]].entries()) {
+    if (code!==b[state][i] || !"ENLWG".includes(code)) continue;
+    totals[{E:"empty",N:"no_eligible",L:"limited",W:"weak",G:"good_only"}[code]]++;
+    if(code==="E") continue;
+    const key=state+" · "+profiles[i].archetype;
+    groups.set(key,(groups.get(key)||0)+1);
+  }
+  return {...totals,clusters:[...groups].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,5)};
+}
+
+export function qualityLines(report) {
+  const diagnostics=report?.realistic_matching?.diagnostics;
+  if(!diagnostics) return [];
+  const {E,N,L,W,G,S,X}=diagnostics.counts;
+  const repeats=report.comparison?.recurring;
+  return ["## Matching gaps","",
+    "Across all 50 states, "+E+" scenarios have no local inventory. In represented states, "+N+" have no eligible dog.",
+    "Only limited information was available in "+L+" scenarios. Another "+W+" had eligible dogs below Good. "+G+" reached Good only and "+S+" reached Strong.",
+    ...(report.match_confidence.unscored_fit_labels ? ["Review the scorer. "+report.match_confidence.unscored_fit_labels+
+      " unscored dog and profile pairs carried a Potential fit label despite missing evidence. None count as suitable."] : []),
+    X ? "Review "+X+" inconsistent placement, score or tier results before using these figures." :
+      "All numeric tiers and placement filters passed consistency checks.",
+    ...diagnostics.priorities.slice(0,3).map(row=>"- "+row.scenario+" — "+row.no_eligible+" without an eligible dog, "+row.limited+" limited by evidence, "+row.weak+" below Good."),
+    repeats ? "Repeated in both comparable reports for the same state and profile — "+repeats.no_eligible+" no eligible dog, "+repeats.limited+" limited, "+repeats.weak+" below Good, "+repeats.good_only+" Good only." :
+      "Recurrence requires two comparable reports with profile-level outcomes.",
+    ...(repeats?.clusters || []).map(([key,n])=>"- "+key+" — "+n+" variants with repeated gaps."),""];
+}
+
+function enrichStateScenarios(geography, dogs, profiles, recordConfidence, matrix) {
   const byState = new Map(geography.states.map((row) => [row.state, row]));
   const archetypes = new Map();
   for (const profile of profiles) {
     const ranked = computeRankedMatches(dogs, profile.answers);
+    recordConfidence(ranked);
     for (const state of US_STATE_CODES) {
       const stateRow = byState.get(state);
       const rows = filterDogItems(ranked, { stateFilter: state }, (item) => item.dog);
       const suitable = rows.filter((row) => ["Good potential fit", "Strong potential fit"].includes(row.breakdown?.tierLabel));
       const strong = rows.filter(isProductionStrongTier);
+      matrix[state] += scenarioOutcome(state,rows,stateRow.public_dogs);
       stateRow.scenario_count += 1;
       if (!rows.length) stateRow.scenarios_without_eligible_dogs += 1;
       if (!suitable.length) stateRow.scenarios_without_suitable_matches += 1;
@@ -319,10 +394,11 @@ function enrichStateScenarios(geography, dogs, profiles) {
   })).sort((a, b) => b.no_strong_match_pct_in_covered_states - a.no_strong_match_pct_in_covered_states || a.adopter_scenario.localeCompare(b.adopter_scenario));
 }
 
-function summarizeMatchConfidence(dogs, profiles) {
+function confidenceAccumulator(profiles) {
   const output = {
     scenario_count: profiles.length,
     evaluated_dog_scenario_pairs: 0,
+    unscored_fit_labels: 0,
     raw_compatibility_observations: 0,
     raw_compatibility_ge_90: 0,
     raw_compatibility_ge_90_below_60_evidence: 0,
@@ -337,13 +413,13 @@ function summarizeMatchConfidence(dogs, profiles) {
   };
   const dimensionEvidence = {};
 
-  for (const profile of profiles) {
-    const ranked = computeRankedMatches(dogs, profile.answers);
+  function record(ranked) {
     for (const row of ranked) {
       const breakdown = row.breakdown || {};
       output.evaluated_dog_scenario_pairs += 1;
       if (breakdown.limitedInformation === true) output.limited_information_labels += 1;
       const tier = breakdown.tierLabel || "Unknown";
+      if (row.scorePct===null && tier==="Potential fit") output.unscored_fit_labels++;
       output.production_tier_counts[tier] = (output.production_tier_counts[tier] || 0) + 1;
       if (Number(row.scorePct) >= 90) output.displayed_score_ge_90 += 1;
       const bandScore = (score, distribution) => {
@@ -353,7 +429,7 @@ function summarizeMatchConfidence(dogs, profiles) {
         else if (score < 90) distribution.from_70_to_89 += 1;
         else distribution.from_90_to_100 += 1;
       };
-      bandScore(Number(row.scorePct), output.displayed_score_distribution);
+      if(row.scorePct!==null) bandScore(Number(row.scorePct), output.displayed_score_distribution);
 
       const rawPct = Number(breakdown.rawCompatibilityPct);
       const evidencePct = Number(breakdown.evidenceCoveragePct);
@@ -387,13 +463,16 @@ function summarizeMatchConfidence(dogs, profiles) {
       }
     }
   }
-  output.high_score_low_evidence_proportions = {
-    below_60_pct: pct(output.raw_compatibility_ge_90_below_60_evidence, output.raw_compatibility_ge_90),
-    below_80_pct: pct(output.raw_compatibility_ge_90_below_80_evidence, output.raw_compatibility_ge_90),
-    threshold_60_is_existing_limited_information_boundary: true,
-  };
-  output.evidence_by_dimension = dimensionEvidence;
-  return output;
+  function finish() {
+    output.high_score_low_evidence_proportions = {
+      below_60_pct: pct(output.raw_compatibility_ge_90_below_60_evidence, output.raw_compatibility_ge_90),
+      below_80_pct: pct(output.raw_compatibility_ge_90_below_80_evidence, output.raw_compatibility_ge_90),
+      threshold_60_is_existing_limited_information_boundary: true,
+    };
+    output.evidence_by_dimension = dimensionEvidence;
+    return output;
+  }
+  return {record,finish};
 }
 
 export function buildNationwideCoverageReport({
@@ -413,8 +492,10 @@ export function buildNationwideCoverageReport({
 
   const ref = Date.parse(referenceTimestamp);
   const geography = summarizeGeography(publicDogs, candidateRows, US_STATE_CODES, ref);
-  const archetypes = enrichStateScenarios(geography, publicDogs, profiles);
-  const matchConfidence = summarizeMatchConfidence(publicDogs, profiles);
+  const matrix=Object.fromEntries(US_STATE_CODES.map(state=>[state,""]));
+  const confidence=confidenceAccumulator(profiles);
+  const archetypes = enrichStateScenarios(geography, publicDogs, profiles, confidence.record, matrix);
+  const matchConfidence = confidence.finish();
   const publicStateRows = geography.states.filter((row) => row.public_dogs > 0);
   const sourceStats = summarizeSources(candidateRows, publicDogs, ref);
   const candidateFreshness = summarizeCandidateCheckFreshness(candidateRows, ref);
@@ -480,6 +561,7 @@ export function buildNationwideCoverageReport({
     realistic_matching: {
       profile_set_version: revisions.profile_set_version,
       profiles: profiles.length,
+      diagnostics: diagnoseScenarios(matrix, profiles),
       state_scenarios: profiles.length * US_STATE_CODES.length,
       state_scenarios_without_eligible_dogs: geography.states.reduce((sum, row) => sum + row.scenarios_without_eligible_dogs, 0),
       state_scenarios_without_suitable_matches: geography.states.reduce((sum, row) => sum + row.scenarios_without_suitable_matches, 0),
@@ -628,6 +710,7 @@ export function compareCoverageReports(current, previous) {
   add(staleCandidateDelta > 0, regressions, `${staleCandidateDelta} more stale RescueGroups candidate records`);
   return {
     status: "comparable",
+    recurring: recurringScenarios(current,previous),
     previous_reference_timestamp: previous.verification.reference_timestamp,
     improvements,
     regressions,
@@ -709,6 +792,7 @@ export function renderFounderSummary(report) {
     "",
     `Unscored quiz questions: ${report.unscored_questions.map((question) => question.id).join(", ")}.`,
     "",
+    ...qualityLines(report),
     "## Recommended next actions",
     "",
     "1. Recruit or validate public source coverage in zero-inventory states; review disabled source records without automatically activating them.",

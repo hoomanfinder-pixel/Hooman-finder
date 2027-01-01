@@ -52,11 +52,14 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'nationwide-coverage-audit.yml',
-              status: 'success',
+              branch: 'main', status: 'success',
               per_page: 100,
             });
             for (const run of data.workflow_runs || []) {
-              if (run.id === context.runId) continue;
+              if (run.id === context.runId || run.head_branch !== 'main' ||
+                  run.repository?.id !== context.payload.repository.id || run.head_repository?.id !== context.payload.repository.id ||
+                  !['schedule', 'workflow_dispatch'].includes(run.event) ||
+                  run.path !== '.github/workflows/nationwide-coverage-audit.yml') continue;
               const result = await github.rest.actions.listWorkflowRunArtifacts({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -64,7 +67,11 @@ jobs:
                 per_page: 100,
               });
               const artifact = (result.data.artifacts || []).find((item) =>
-                !item.expired && item.name.startsWith(prefix)
+                !item.expired && item.name === prefix + run.id + '-' + run.run_attempt &&
+                item.workflow_run?.id === run.id && item.workflow_run.head_sha === run.head_sha &&
+                item.workflow_run.repository_id === context.payload.repository.id &&
+                item.workflow_run.head_repository_id === context.payload.repository.id &&
+                item.workflow_run.head_branch === 'main' && item.size_in_bytes > 0 && item.size_in_bytes <= 5242880
               );
               if (artifact) {
                 core.setOutput('run_id', String(run.id));
