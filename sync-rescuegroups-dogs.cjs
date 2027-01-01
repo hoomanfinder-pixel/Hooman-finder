@@ -727,6 +727,8 @@ function describeError(error) {
 }
 
 function safeSourceErrorCategory(error) {
+  if (/authorization|organization_eligibility|pilot_rights|pilot_policy/.test(error?.message || "")) return "authorization_unverified";
+  if (/request_budget|page_limit|probe_budget/.test(error?.message || "")) return "request_budget_exceeded";
   if (error?.status) return `upstream_http_${Number(error.status)}`;
   if (error?.retryableResponse) return "incomplete_upstream_response";
   if (error?.name === "AbortError") return "upstream_timeout";

@@ -1,3 +1,4 @@
+import { founderPulse } from "./incidentTimeline.mjs";
 import { isValidAggregateCoverageReport } from "./nationwideCoverageReport.mjs";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -371,7 +372,7 @@ function incidentSummary(report) {
       ...(events.length ? [] : ["No verified repeats or recoveries recorded."]), ""];
   }
   return ["## Production status — " + markdownText(classification), "",
-    "Immediate alert — " + (report.incidents.alert ? reasons.map(markdownText).join(", ") : "none"),
+    "Immediate alert — " + (report.incidents.alert ? [...new Set(reasons)].map(markdownText).join(", ") : "none"),
     proof ? "Anonymous listings checked " + proof.rows + ", stale " + proof.stale +
       ", sitemap differences " + proof.sitemap.reduce((n,s) => n + s.extra + s.missing, 0) + "." : "Public containment unverified.",
     "Verified source recoveries: " + recoveries.length + ".",
@@ -390,6 +391,7 @@ export function renderOperationsSummary(report) {
     "",
     `Generated ${report.generated_at}. This coordinator is deterministic and read-only; it does not retry providers, publish inventory, spend on AI, or change source states.`,
     "",
+    ...founderPulse(report),
     ...incidentSummary(report),
     "## Input status",
     "",

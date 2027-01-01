@@ -1,3 +1,4 @@
+import { incidentTimeline } from "./incidentTimeline.mjs";
 import { sourceIssueId } from "./operationsCoordinator.mjs";
 import { createHash } from "node:crypto";
 import { PUBLICATION_CHECK_MAX_AGE_MS } from "../src/lib/dogVisibility.js";
@@ -168,12 +169,14 @@ export function applyIncidentPolicy(report, input) {
   }
   report.incidents = { ...decision, public_check: sources ? summary : null };
   report.state.notification_history = history;
+  report.state.incident_timeline = incidentTimeline({...input,decision,history});
   if (decision.classification === "contained") {
     for (const entry of history.open) {
       const issue = report.active_issues.find(i => i.id === sourceIssueId({ source: entry.name }));
       if (!issue) continue;
       issue.priority = entry.acknowledged ? "routine" : "high";
-      issue.escalation_required = false;
+      issue.escalation_required = report.state.incident_timeline.open.some(e =>
+        e.key === "source-"+entry.identity && e.escalation);
       issue.category = "contained_source_degradation";
       issue.recommended_action = entry.acknowledged ? "Continue daily verification and weekly review." :
         "Review the quarantined roster and acknowledge this occurrence only after verification.";

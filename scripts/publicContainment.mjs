@@ -59,6 +59,19 @@ export function inspectPublic({ registry, dogs, maps, now }) {
     if (!Number.isFinite(age) || age < 0 || age > PUBLICATION_CHECK_MAX_AGE_MS) stale++;
   }
   const sitemap = maps.map((xml, index) => {
+    const found = sitemapIds(xml, index);
+    const extra = [...found].filter(id => !ids.has(id)).length;
+    return { count: found.size, extra, missing: ids.size - found.size + extra };
+  });
+  const shelters = dogs.every(d=>idPattern.test(String(d.shelter_id ?? ""))) ?
+    new Set(dogs.map(d=>d.shelter_id)).size : null;
+  return { checked_at: new Date(now).toISOString(), rows: ids.size, stale, sitemap, shelters,
+    states: US_STATES.filter(state => publicDogsByState[state]>0).length,
+    public_dogs_by_state: publicDogsByState,
+    unresolved_public_placements: unresolvedPlacement, sources: [...byId.values()] };
+}
+
+function sitemapIds(xml,index) {
     requireProof(xml.includes("<urlset ") && xml.trimEnd().endsWith("</urlset>"), "invalid_sitemap");
     const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)];
     requireProof(locations.length === xml.split("<url>").length - 1 &&
@@ -71,15 +84,21 @@ export function inspectPublic({ registry, dogs, maps, now }) {
       requireProof(id && !found.has(id), "invalid_sitemap_entry");
       found.add(id);
     }
-    const extra = [...found].filter(id => !ids.has(id)).length;
-    return { count: found.size, extra, missing: ids.size - found.size + extra };
-  });
-  return { checked_at: new Date(now).toISOString(), rows: ids.size, stale, sitemap,
-    public_dogs_by_state: publicDogsByState,
-    unresolved_public_placements: unresolvedPlacement, sources: [...byId.values()] };
+    return found;
 }
 
-export async function readPublic(env, request = fetch) {
+// Compare against the trusted pre-sync revision. Persist counts only.
+export async function listingMovement(sha, current, request=fetch) {
+  if (!/^[a-f0-9]{40}$/.test(sha)) return null;
+  const response=await request("https://raw.githubusercontent.com/hoomanfinder-pixel/Hooman-finder/"+sha+"/public/dog-sitemap.xml",
+    {method:"GET",redirect:"error",signal:AbortSignal.timeout(8000)});
+  if (!response.ok) return null;
+  const before=sitemapIds(await response.text(),0), after=sitemapIds(current,0);
+  if(!before.size || !after.size) return null;
+  return {added:[...after].filter(id=>!before.has(id)).length,removed:[...before].filter(id=>!after.has(id)).length};
+}
+
+export async function readPublic(env, request = fetch, preSyncSha = null) {
   const key = env.VITE_SUPABASE_ANON_KEY || "";
   const base = env.VITE_SUPABASE_URL || "";
   requireProof(/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(base), "invalid_public_origin");
@@ -105,10 +124,13 @@ export async function readPublic(env, request = fetch) {
   });
   const [registry, dogs, ...maps] = await Promise.all([
     table("ingestion_sources?source_type=eq.rescuegroups&select=id,external_org_id,display_name,enabled,publication_eligible,last_sync_status,last_successful_sync_at"),
-    table("dogs?select=id,source,rescuegroups_id,rescuegroups_org_id,ingestion_source_id,last_checked_at,placement_state"),
+    table("dogs?select=id,source,rescuegroups_id,rescuegroups_org_id,ingestion_source_id,last_checked_at,placement_state,shelter_id"),
     ...["dog-sitemap.xml","sitemap.xml"].map(async file => (await get("https://hoomanfinder.com/" + file)).text()),
   ]);
-  return inspectPublic({ registry, dogs, maps, now: Date.now() });
+  const snapshot=inspectPublic({ registry, dogs, maps, now: Date.now() });
+  if (preSyncSha && snapshot.sitemap.every(s=>!s.extra && !s.missing))
+    snapshot.movement=await listingMovement(preSyncSha,maps[0]).catch(()=>null);
+  return snapshot;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

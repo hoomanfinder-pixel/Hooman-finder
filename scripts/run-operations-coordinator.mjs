@@ -1,3 +1,4 @@
+import { recoveringRead } from "./incidentTimeline.mjs";
 import { readPublic } from "./publicContainment.mjs";
 import { applyIncidentPolicy, weeklyTotals } from "./productionIncidents.mjs";
 import fs from "node:fs";
@@ -77,7 +78,6 @@ async function dailyReport() {
     previousState: artifacts.state,
   });
   if (!gate) return report;
-  const snapshot = await readPublic(process.env).catch(() => null);
   const meta = provenance?.sources;
   const trusted = args["provenance-required"]?.split(",") || [];
   const verified = (key, id) => trusted.includes(key) && typeof id === "string" &&
@@ -86,7 +86,14 @@ async function dailyReport() {
   const sync = verified("sync", artifacts.sync?.run_id) &&
     artifacts.sync.repository === process.env.GITHUB_REPOSITORY &&
     artifacts.sync.head_sha === meta.sync.head_sha && artifacts.sync.run_attempt === meta.sync.run_attempt ? artifacts.sync : null;
-  applyIncidentPolicy(report, { snapshot, sync, previousState: verified("state", artifacts.state?.last_run_id) ? artifacts.state : null,
+  const retries=[];
+  let readError;
+  const snapshot = await readPublic(process.env, recoveringRead(fetch,retries),
+    sync?.repository === "hoomanfinder-pixel/Hooman-finder" ? sync.head_sha : null).catch(error=>{
+      readError=error.message;
+      return null;
+    });
+  applyIncidentPolicy(report, { snapshot, sync, retries, readError, previousState: verified("state", artifacts.state?.last_run_id) ? artifacts.state : null,
     monitoring: report.inputs.monitoring === "current" ? artifacts.monitoring : null,
     now: Date.now(), runId, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
     acknowledgements: process.env.MONITOR_ACKNOWLEDGEMENTS });
@@ -115,7 +122,7 @@ if (gate) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, "recoveries=" + report.incidents.recoveries.length + "\n");
   }
   if (report.incidents.alert !== false) {
-    if (process.env.GITHUB_ACTIONS === "true" && report.incidents.classification === "contained") {
+    if (process.env.GITHUB_ACTIONS === "true" && report.incidents.classification === "contained" && report.state.incident_timeline.annotate) {
       // Keep provider data and acknowledgement IDs out of annotations.
       console.error("::error title=RescueGroups freshness::The adoption journey passed. Unverified empty rosters remain quarantined. Review the affected sources in the daily summary.");
     }
