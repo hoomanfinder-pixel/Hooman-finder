@@ -1207,7 +1207,7 @@ function mergeManagedRescues(configuredRescues, registryRows, shelters) {
 async function loadManagedRescues(configuredRescues, client = supabase) {
   const { data, error } = await client
     .from("ingestion_sources")
-    .select("id,source_type,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_sync_attempt_at,last_sync_status,last_successful_sync_at,disabled_reason")
+    .select("id,source_type,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_sync_attempt_at,last_sync_status,last_successful_sync_at,disabled_reason,updated_at")
     .eq("source_type", "rescuegroups");
   if (error) throw new Error(`Could not load ingestion source controls: ${error.message}`);
 
@@ -1279,10 +1279,16 @@ async function startIngestionRun(rescue) {
     return data;
   }
   const now = new Date().toISOString();
-  const { error: sourceError } = await supabase
-    .from("ingestion_sources")
+  let start = supabase.from("ingestion_sources")
     .update({ last_sync_attempt_at: now, last_sync_status: "running", last_error: null, updated_at: now })
     .eq("id", rescue.ingestionSourceId);
+  if (rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+    const version = rescue.ingestionSourceState?.updated_at;
+    if (!version) throw Error("private_daily_snapshot_missing");
+    start = start.eq("updated_at",version).eq("enabled",true).eq("publication_eligible",false)
+      .eq("disabled_reason",STAGED_OBSERVATION_MARKER).select("id").single();
+  }
+  const { error: sourceError } = await start;
   if (sourceError) throw new Error(`Could not mark ${rescue.name} sync running: ${sourceError.message}`);
 
   const { data, error } = await supabase

@@ -1,7 +1,8 @@
+import {signReport} from "./pilot-observations.cjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  authorizationFingerprint, createObservationWindow, planObservation, prepareScheduledObservations, requestBudgetForWindows,
+  authorizationFingerprint, createObservationWindow, enrollObservationWindow, planObservation, prepareScheduledObservations, requestBudgetForWindows,
   OBSERVATION_MARKER, MAX_OBSERVATION_ATTEMPTS, MAX_OBSERVATION_PROVIDER_REQUESTS,
 } from "./privateObservationScheduler.mjs";
 
@@ -142,4 +143,50 @@ test("planning binds the version and source without spending an attempt before a
   assert.deepEqual(result.plan,[{id:"window-1",org:f.id,attempts:0}]);
   assert.equal(mock.updates.length,0);
   assert.equal(result.maximumProviderRequests,5);
+});
+
+test("private enrollment requires owner scope, signed current impact, and room for two new observations",()=>{
+  const f=fixture(), {now,id,policy,org,selection,qualification}=f;
+  const iso=ms=>new Date(ms).toISOString();
+  const source={...f.staged,last_sync_status:"success",last_successful_sync_at:iso(now-13*3600000)};
+  selection.source_report_generated_at=selection.coverage_report_generated_at=iso(now-90000);
+  const env={RESCUEGROUPS_API_KEY:"fixture",RG_SOURCE_CHANGE_AUTHORIZATION_STATUS:"verified",
+    RG_SOURCE_CHANGE_AUTHORIZATION_ID:"test",RG_SOURCE_CHANGE_AUTHORIZATION_ISSUED_AT:iso(now-1000),
+    RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT:iso(now+86400000),RG_SOURCE_CHANGE_AUTHORIZED_ORG_IDS:id,
+    RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS:"stage-cohort"};
+  qualification.summary={exact_expected_public_increase:8};
+  qualification.private_enrollment={source:source.id,shelter:source.shelter_id,started:now-90000,
+    previous_finish:source.last_successful_sync_at,fetched:18,candidateable:15,verified:8,state_uncovered:true,
+    scenario_count:128,suitable:72,gains:{suitable:72,strong:28,underserved:28},pathway:"small_uncovered_state"};
+  const sign=()=>qualification.pilot_signature=signReport("fixture",selection,qualification,policy.organizations[id]);
+  const enter=()=>enrollObservationWindow({source,selection,qualification,now,env,org,policy});
+  sign();
+  assert.throws(enter,/authorization_scope_mismatch/);
+  env.RG_SOURCE_CHANGE_AUTHORIZED_ACTIONS="enroll-private";
+  assert.equal(enter().attempts,0);
+  assert.equal(enter().expires_at,iso(now+86400000-90000));
+  qualification.private_enrollment.verified=7;
+  assert.throws(enter,/signature/);
+  sign();
+  assert.throws(enter,/mismatch/);
+  qualification.private_enrollment.verified=8;
+  sign();
+  env.RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT=iso(now+18*3600000);
+  assert.throws(enter,/timing/);
+  env.RG_SOURCE_CHANGE_AUTHORIZATION_EXPIRES_AT=iso(now+86400000);
+  source.last_successful_sync_at=qualification.private_enrollment.previous_finish=iso(now-3600000);
+  sign();
+  assert.throws(enter,/timing/);
+  source.publication_eligible=true;
+  assert.throws(enter,/window_evidence_invalid/);
+});
+
+test("the old private success can delay the first claim but cannot satisfy a new observation",()=>{
+  const f=fixture(), {now,window,policy}=f;
+  const source={...f.staged,last_sync_status:"success",last_successful_sync_at:new Date(now-9*3600000).toISOString()};
+  const due=now+3*3600000;
+  const plan=t=>planObservation({window,policy,source,now:t,runs:[]});
+  assert.equal(plan(now).due_at,new Date(due).toISOString());
+  assert.equal(plan(due).action,"run");
+  assert.equal(plan(now+10*3600000).action,"expire");
 });

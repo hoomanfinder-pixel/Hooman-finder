@@ -42,12 +42,48 @@ export function authorizationFingerprint(policy, orgId, state, now = Date.now())
   });
 }
 
-export function createObservationWindow({ source, org, selection, qualification, policy, now = Date.now() }) {
+export function createObservationWindow(input) {
+  return buildWindow(input,false);
+}
+
+// One-time handoff of an already private pilot. The old success imposes
+// a lower bound on the first attempt, but never counts toward the new pair.
+export function enrollObservationWindow({source,org,selection,qualification,policy,now=Date.now(),env}) {
+  const {signReport}=require("./pilot-observations.cjs");
+  const {evaluateExpansionThresholds}=require("./expansionThresholds.cjs");
+  const {verifySourceChangeAuthorization}=require("./manage-rescuegroups-pilot.cjs");
+  const owner=verifySourceChangeAuthorization(env,[String(org.org_id)],"enroll-private",now);
+  const proof=qualification.private_enrollment;
+  const grant=pilotGrant(JSON.stringify(policy),String(org.org_id),org.state,now);
+  if (!proof || qualification.reconciliation || qualification.pilot_signature!==
+      signReport(env.RESCUEGROUPS_API_KEY,selection,qualification,grant)) fail("private_enrollment_signature");
+  const threshold=evaluateExpansionThresholds({fetched:proof.fetched,candidateable:proof.candidateable,
+    verified:proof.verified,gains:proof.gains,stateUncovered:proof.state_uncovered,scenarioCount:proof.scenario_count});
+  const previous=Date.parse(source.last_successful_sync_at);
+  const selected=Date.parse(selection.generated_at);
+  if (source.disabled_reason!==OBSERVATION_MARKER || source.last_sync_status!=="success" ||
+      source.id!==proof.source || source.shelter_id!==proof.shelter ||
+      source.last_successful_sync_at!==proof.previous_finish || !(previous<proof.started && proof.started<=selected) ||
+      selection.selected?.[0]?.dog_count!==proof.fetched || proof.verified!==qualification.summary?.exact_expected_public_increase ||
+      !threshold.eligible || threshold.pathway!==proof.pathway || proof.suitable!==proof.gains?.suitable)
+    fail("private_enrollment_mismatch");
+  const window=buildWindow({source,org,selection,qualification,policy,now},true);
+  const expires=Math.min(Date.parse(window.expires_at),Date.parse(owner.expiresAt),
+    proof.started+OBSERVATION_DAY_MS,Date.parse(selection.coverage_report_generated_at)+OBSERVATION_DAY_MS,
+    Date.parse(selection.source_report_generated_at)+OBSERVATION_DAY_MS);
+  const first=Math.max(now,previous+MINIMUM_MINUTES*60000);
+  // Reserve both dispatch delays as well as the full finish-to-start interval.
+  if (!(expires-first>MINIMUM_MINUTES*60000+2*OBSERVATION_SCHEDULE_INTERVAL_MS+OBSERVATION_SYNC_SLACK_MS))
+    fail("private_enrollment_timing");
+  return {...window,expires_at:new Date(expires).toISOString()};
+}
+
+function buildWindow({ source, org, selection, qualification, policy, now = Date.now() },enrolled) {
   const selected = selection?.selected;
   const selectedAt = Date.parse(selection?.generated_at || "");
   const qualificationAt = Date.parse(qualification?.generated_at || "");
   const count = selected?.[0]?.dog_count;
-  if (!source?.id || !source.shelter_id || source.enabled !== false || source.publication_eligible !== false ||
+  if (!source?.id || !source.shelter_id || source.enabled !== enrolled || source.publication_eligible !== false ||
       String(source.external_org_id) !== String(org?.org_id) || selected?.length !== 1 ||
       String(selected[0].org_id) !== String(org.org_id) || !Number.isSafeInteger(count) || count < 1 || count > 250 ||
       !Number.isFinite(selectedAt) || selectedAt > now || !Number.isFinite(qualificationAt) || qualificationAt > now)
@@ -131,6 +167,9 @@ export function planObservation({ window, source, runs = [], policy, now = Date.
     return status("expire", "complete_observation_evidence_mismatch");
   if (window.attempts >= MAX_OBSERVATION_ATTEMPTS) return status("expire", "observation_attempt_limit_reached");
   let dueAt = selectedAt;
+  const previousFinish=Date.parse(source.last_successful_sync_at);
+  if (previousFinish < selectedAt)
+    dueAt=Math.max(dueAt,previousFinish+MINIMUM_MINUTES*60000);
   const successes = ordered.filter(run => completeRun(run, window.selected_dog_count));
   if (successes.length) dueAt = Date.parse(successes.at(-1).finished_at) + MINIMUM_MINUTES * 60_000;
   if (last && !completeRun(last, window.selected_dog_count)) {
