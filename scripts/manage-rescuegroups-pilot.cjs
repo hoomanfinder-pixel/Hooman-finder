@@ -176,6 +176,7 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
   const byId = new Map(status.map(row => [String(row.external_org_id), row]));
   if (status.length !== organizations.length || byId.size !== status.length) fail("source_not_registered");
   const staging = mode === "stage-cohort";
+  const windowedStage = staging && !qualification.reconciliation;
   // Preflight every source before changing the first. A concurrent disable must win.
   for (const org of organizations) {
     const row = byId.get(String(org.org_id));
@@ -190,6 +191,26 @@ async function advanceCohort(client, organizations, mode, qualification, now, se
     }
   }
   for (const row of status) {
+    if (windowedStage) {
+      let policy;
+      try { policy = JSON.parse(env.RG_PILOT_PUBLIC_POLICY || ""); } catch { fail("pilot_policy_required"); }
+      const { createObservationWindow } = await import("./privateObservationScheduler.mjs");
+      const org = organizations.find(item => String(item.org_id) === String(row.external_org_id));
+      const window = createObservationWindow({ source:row, org, selection, qualification, policy, now });
+      const { data, error } = await client.rpc("stage_private_expansion_observation_window", {
+        p_source_id:window.source_id,
+        p_external_org_id:window.external_org_id,
+        p_shelter_id:window.shelter_id,
+        p_display_name:org.name,
+        p_selection_fingerprint:window.selection_fingerprint,
+        p_authorization_fingerprint:window.authorization_fingerprint,
+        p_selection_generated_at:window.selection_generated_at,
+        p_selected_dog_count:window.selected_dog_count,
+        p_expires_at:window.expires_at,
+      });
+      if (error || typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) fail("private_observation_window_stage_failed");
+      continue;
+    }
     const update = staging
       ? { enabled: true, publication_eligible: false, last_sync_status: "never", disabled_reason: STAGING_REASON }
       : { publication_eligible: true, disabled_reason: PILOT_MARKER };

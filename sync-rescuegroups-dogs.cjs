@@ -9,8 +9,10 @@ require("dotenv").config({ path: ".env.local" });
 const { createClient } = require("@supabase/supabase-js");
 const { RESCUES } = require("./rescuegroups-rescues.cjs");
 const { PILOT_MARKER, pilotGrant, screenPilot } = require("./scripts/rescuegroups-pilot-policy.cjs");
+const { fingerprint: rosterFingerprint } = require("./scripts/rosterFingerprint.cjs");
 const STAGED_OBSERVATION_MARKER = "Controlled multistate pilot: observing rosters without dog writes";
 const PRIVATE_OBSERVATION_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const PRIVATE_OBSERVATION_API_MAX_ATTEMPTS = 1;
 const {
   fetchCompleteRescueGroupsRoster,
   planStaleDogs,
@@ -953,6 +955,7 @@ async function fetchDogsForRescue(rescue, fetchRoster = fetchCompleteRescueGroup
     maxPages: MAX_PAGES,
     timeoutMs: API_TIMEOUT_MS,
     allowVerifiedEmptyRoster: rescue.allowVerifiedEmptyRoster === true,
+    maxAttempts: observationOnly(rescue) ? PRIVATE_OBSERVATION_API_MAX_ATTEMPTS : API_MAX_ATTEMPTS,
   });
 
   const { getRescueGroupsPublicationIneligibilityReason, isBlockedRescueGroupsAnimalId } = await import(
@@ -1192,6 +1195,7 @@ function mergeManagedRescues(configuredRescues, registryRows, shelters) {
       publicationEligible: registry.publication_eligible === true,
       ingestionSourceId: registry.id,
       ingestionSourceState: registry,
+      privateObservationWindow: registry.private_observation_window || null,
       disabledReason: registry.disabled_reason || configured.disabledReason || null,
     };
   });
@@ -1200,11 +1204,18 @@ function mergeManagedRescues(configuredRescues, registryRows, shelters) {
 async function loadManagedRescues(configuredRescues, client = supabase) {
   const { data, error } = await client
     .from("ingestion_sources")
-    .select("id,source_type,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_successful_sync_at,disabled_reason")
+    .select("id,source_type,external_org_id,shelter_id,display_name,enabled,publication_eligible,last_sync_attempt_at,last_sync_status,last_successful_sync_at,disabled_reason")
     .eq("source_type", "rescuegroups");
   if (error) throw new Error(`Could not load ingestion source controls: ${error.message}`);
 
-  const shelterIds = [...new Set((data || []).map((row) => row.shelter_id).filter(Boolean))];
+  const { data: windows, error: windowError } = await client.from("expansion_observation_windows")
+    .select("id,source_id,external_org_id,shelter_id,selection_fingerprint,authorization_fingerprint,selection_generated_at,selected_dog_count,expires_at,attempts,status")
+    .eq("status", "active");
+  if (windowError) console.error("Private observation window data unavailable; staged private sources will be deferred.");
+  const windowsBySource = new Map((windowError ? [] : windows || []).map(window => [String(window.source_id), window]));
+  const managedRows = (data || []).map(row => ({...row,private_observation_window:windowsBySource.get(String(row.id)) || null}));
+
+  const shelterIds = [...new Set(managedRows.map((row) => row.shelter_id).filter(Boolean))];
   let shelters = [];
   if (shelterIds.length > 0) {
     const { data: shelterRows, error: shelterError } = await client
@@ -1215,7 +1226,7 @@ async function loadManagedRescues(configuredRescues, client = supabase) {
     shelters = shelterRows || [];
   }
 
-  return mergeManagedRescues(configuredRescues, data || [], shelters);
+  return mergeManagedRescues(configuredRescues, managedRows, shelters);
 }
 
 async function startIngestionRun(rescue) {
@@ -1251,6 +1262,7 @@ async function finishIngestionRun(rescue, runId, outcome) {
     stale_marked_count: Number(outcome.staleResult?.staleMarked || 0),
     failed_count: failed,
     error_summary: errorSummary,
+    roster_fingerprint: outcome.roster?.rosterFingerprint || outcome.error?.roster?.rosterFingerprint || null,
   };
   const { error: runError } = await supabase.from("ingestion_runs").update(runUpdate).eq("id", runId);
   if (runError) console.error(`Could not finalize ingestion run ${runId}: ${runError.message}`);
@@ -1279,6 +1291,7 @@ async function syncConfiguredRescues({
   onRunFinish = null,
   pilotPolicy = process.env.RG_PILOT_PUBLIC_POLICY,
   pilotGet,
+  providerApiKey = RESCUEGROUPS_API_KEY,
   readIdentities = async () => (await import("./scripts/inventoryAgent.mjs")).readAll(
     supabase, "dogs", "id,ingestion_source_id,source,rescuegroups_org_id,rescuegroups_id,external_id,adoption_url,photo_url"),
 }) {
@@ -1314,10 +1327,33 @@ async function syncConfiguredRescues({
         continue;
       }
 
-      if (onRunStart) runId = await onRunStart(rescue);
-
       const observing = observationOnly(rescue);
       const pilot = !observing && rescue.disabledReason === PILOT_MARKER;
+      let observationGrant = null;
+      if (observing && rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+        const window = rescue.privateObservationWindow;
+        const selectedAt = Date.parse(window?.selection_generated_at || "");
+        const expiresAt = Date.parse(window?.expires_at || "");
+        if (!window || window.status !== "active" || String(window.source_id) !== String(rescue.ingestionSourceId) ||
+            String(window.external_org_id) !== String(rescue.rescueGroupsOrgId) ||
+            String(window.shelter_id) !== String(rescue.supabaseShelterId) || !Number.isSafeInteger(window.selected_dog_count) ||
+            window.selected_dog_count < 1 || window.selected_dog_count > 250 || !Number.isFinite(selectedAt) ||
+            selectedAt > Date.now() || !Number.isFinite(expiresAt) || Date.now() >= expiresAt ||
+            Date.now() >= selectedAt + 24 * 60 * 60 * 1000) {
+          sourceOutcomes.push(sourceOutcome(rescue, "deferred", {error_category:"private_observation_window_missing_or_expired"}));
+          continue;
+        }
+        observationGrant = pilotGrant(pilotPolicy, rescue.rescueGroupsOrgId, rescue.state);
+        const { authorizationFingerprint } = await import("./scripts/privateObservationScheduler.mjs");
+        if (authorizationFingerprint(JSON.parse(pilotPolicy), rescue.rescueGroupsOrgId, rescue.state) !== window.authorization_fingerprint) {
+          failures.push({rescue,error:new Error("private_observation_authorization_scope_changed")});
+          sourceOutcomes.push(sourceOutcome(rescue,"unverified",{error_category:"private_observation_authorization_scope_changed"}));
+          continue;
+        }
+      }
+
+      if (onRunStart) runId = await onRunStart(rescue);
+
       if (pilot) {
         if (!rescue.ingestionSourceId || !rescue.supabaseShelterId) throw Error("missing_pilot_identity");
         pilotGrant(pilotPolicy, rescue.rescueGroupsOrgId, rescue.state);
@@ -1338,6 +1374,12 @@ async function syncConfiguredRescues({
                 dogs.some(dog => !roster.authoritativeIds.has(String(dog.rescuegroups_id)) ||
                   String(dog.rescuegroups_org_id) !== String(rescue.rescueGroupsOrgId))) {
               throw new Error("Unverified pilot roster");
+            }
+            if (observing && rescue.disabledReason === STAGED_OBSERVATION_MARKER) {
+              if (!observationGrant || rescue.disabledReason !== STAGED_OBSERVATION_MARKER)
+                throw Error("private_observation_authorization_invalid");
+              roster.rosterFingerprint = rosterFingerprint(providerApiKey,
+                rescue.rescueGroupsOrgId, dogs, observationGrant);
             }
             if (pilot) {
               const mappedDogs = await screenPilot({ rescue, dogs, existing: await readIdentities(),

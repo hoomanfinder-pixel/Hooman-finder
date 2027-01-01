@@ -18,6 +18,7 @@ import { buildNationwideCoverageReport } from "./nationwideCoverageReport.mjs";
 import { getEnrichmentEligibilityReason } from "./enrich-dogs-ai.cjs";
 import { evaluateExpansionThresholds } from "./expansionThresholds.cjs";
 import { REALISTIC_PROFILE_COUNT } from "./realistic-match-profiles.mjs";
+import { fingerprint as rosterFingerprint } from "./rosterFingerprint.cjs";
 
 const endpoint = "https://api.rescuegroups.org/v5/public/animals/search/available/dogs";
 const normalize = value => String(value || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
@@ -205,6 +206,7 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
     rows.push(row);
     let selection, observations, delta;
     const tokens = rosterTokens(env.RESCUEGROUPS_API_KEY, id, dogs, grant, false);
+    const qualifiedRosterFingerprint = rosterFingerprint(env.RESCUEGROUPS_API_KEY, id, dogs, grant);
     const source = known.get(id);
     if (previous && ids.length === 1) {
       validateSelection(previous);
@@ -343,7 +345,8 @@ export async function qualify({ ids, env, policy, coverage, save, state, request
         report.reconciliation = { baseline: snapshot.public_dogs.length, ...delta, ...observations,
           source: source.id, shelter: source.shelter_id, started: state.proofWindow, expires,
           fetched: dogs.length, candidateable, verified: row.verified, state_uncovered: stateUncovered,
-          scenario_count: REALISTIC_PROFILE_COUNT, gains: row.gains, pathway: threshold.pathway };
+          scenario_count: REALISTIC_PROFILE_COUNT, gains: row.gains, pathway: threshold.pathway,
+          qualified_roster_fingerprint: qualifiedRosterFingerprint };
         report.pilot_signature = signReport(env.RESCUEGROUPS_API_KEY, selection, report, grant);
       }
       save(id + "-qualification", report);

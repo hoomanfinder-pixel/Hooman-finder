@@ -1,0 +1,46 @@
+name: Scheduled private RescueGroups observations
+
+on:
+  schedule:
+    - cron: "0 */3 * * *"
+
+permissions:
+  contents: read
+
+# Share the daily sync lock so public syncs and private observations cannot overlap.
+concurrency:
+  group: daily-dog-refresh
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    if: github.repository_id == '1120202596' && github.event.repository.private == false && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Select currently due private observations
+        id: plan
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESCUEGROUPS_API_KEY: ${{ secrets.RESCUEGROUPS_API_KEY }}
+          RG_PILOT_PUBLIC_POLICY: ${{ secrets.RG_PILOT_PUBLIC_POLICY }}
+        run: node scripts/privateObservationScheduler.mjs
+      - name: Execute scoped zero-write private observations
+        if: steps.plan.outputs.org_ids != ''
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESCUEGROUPS_API_KEY: ${{ secrets.RESCUEGROUPS_API_KEY }}
+          RG_PILOT_PUBLIC_POLICY: ${{ secrets.RG_PILOT_PUBLIC_POLICY }}
+          RG_PRIVATE_OBSERVATION_ORG_IDS: ${{ steps.plan.outputs.org_ids }}
+        run: node sync-rescuegroups-dogs.cjs --org-ids="$RG_PRIVATE_OBSERVATION_ORG_IDS"
