@@ -5,6 +5,7 @@ import path from "node:path";
 import { inventoryBriefing, buildOperationsReport, buildWeeklyFounderBriefing, MAX_OPERATIONS_INPUT_BYTES, renderOperationsSummary } from "./operationsCoordinator.mjs";
 import { verifyOperationsArtifactProvenance } from "./operationsArtifactProvenance.mjs";
 
+import { qualityLines } from "./nationwideCoverageReport.mjs";
 const args = Object.fromEntries(process.argv.slice(2).map((argument) => {
   const match = argument.match(/^--([a-z-]+)=(.*)$/);
   if (!match) throw new Error(`Invalid argument: ${argument}`);
@@ -100,7 +101,9 @@ const report = mode === "weekly"
 if (mode === "weekly" && args.inventory) {
   report.inventory_briefing = inventoryBriefing(readJson(args.inventory), runId, process.env.GITHUB_RUN_ATTEMPT || "1");
 }
-const summary = renderOperationsSummary(report);
+const quality = mode === "weekly" && report.systems.matching_coverage.status === "verified"
+  ? qualityLines(artifacts.coverage) : [];
+const summary = [renderOperationsSummary(report),...quality].join("\n");
 const output = path.resolve(args.output || "operations-output");
 fs.mkdirSync(output, { recursive: true });
 writePrivateJson(path.join(output, "state.json"), report.state);

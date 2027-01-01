@@ -243,7 +243,9 @@ async function runNationwideMode(args) {
   const previous = readPreviousReport(args.previous);
   report.comparison = compareCoverageReports(report, previous);
   writeNationwideReport(args, report);
-  if (report.verification.status !== "verified") process.exitCode = 1;
+  if (report.match_confidence?.unscored_fit_labels)
+    console.warn("::warning title=Matching evidence::Unscored records carry a fit label. See the coverage report.");
+  if (report.verification.status !== "verified" || report.realistic_matching?.diagnostics?.counts.X) process.exitCode = 1;
 }
 
 function stable(value) {
