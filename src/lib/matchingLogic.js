@@ -1003,6 +1003,11 @@ function completedScoreableAnswerCount(answers) {
 }
 
 export function matchTierFromActivePct(scorePct, { limitedInformation = false } = {}) {
+  if (scorePct == null || scorePct === "") {
+    return limitedInformation
+      ? { label: "Limited information", pillClass: "bg-amber-100 text-amber-950" }
+      : { label: "Quiz needed", pillClass: "bg-white text-stone-950" };
+  }
   const percentage = Number(scorePct);
   if (!Number.isFinite(percentage)) return { label: "Quiz needed", pillClass: "bg-white text-stone-950" };
   if (limitedInformation) return { label: "Limited information", pillClass: "bg-amber-100 text-amber-950" };
@@ -1095,7 +1100,8 @@ export function computeRankedMatches(dogs, answersById, matchOptions = {}) {
     const evidencePresencePct = evidencePresence === null ? null : Math.round(evidencePresence * 100);
     const evidenceQualityPct = evidenceQuality === null ? null : Math.round(evidenceQuality * 100);
     const evidenceCoveragePct = coverageComponent === null ? null : Math.round(coverageComponent * 100);
-    const limitedInformation = meaningfulScoreAvailable && evidenceCoveragePct < LIMITED_INFORMATION_COVERAGE_PCT;
+    const limitedInformation = hasEnoughQuizInfo && requestedWeight > 0 &&
+      (knownWeight === 0 || evidenceCoveragePct < LIMITED_INFORMATION_COVERAGE_PCT);
 
     const positiveContributions = contributions
       .filter((entry) => entry.positive)
